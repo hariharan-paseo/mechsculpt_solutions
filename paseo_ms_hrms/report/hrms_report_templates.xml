@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================= Monthly overtime list ================= -->
+    <template id="report_monthly_ot">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="company" t-value="o.company_id"/>
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2>Overtime List - <span t-out="o.month" t-options='{"widget": "date", "format": "MMMM yyyy"}'/></h2>
+                        <p>
+                            Company: <b t-out="o.company_id.name"/><br/>
+                            Approver: <b t-out="o.approver_id.name"/><br/>
+                            Total: <b t-out="'%.2f' % o.total_hours"/> hours, <b t-out="o.employee_count"/> employee(s)
+                        </p>
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Employee</th><th>Date</th><th>Day type</th>
+                                    <th>Start</th><th>End</th><th class="text-end">Hours</th><th>Job No.</th><th>Work done</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-foreach="o.line_ids.sorted(lambda l: (l.employee_id.name or '', l.start_datetime))" t-as="l">
+                                    <tr>
+                                        <td><span t-out="l.employee_id.name"/></td>
+                                        <td><span t-out="l.date"/></td>
+                                        <td><span t-out="dict(l._fields['day_type'].selection).get(l.day_type)"/></td>
+                                        <td><span t-out="l.start_datetime" t-options='{"widget": "datetime"}'/></td>
+                                        <td><span t-out="l.end_datetime" t-options='{"widget": "datetime"}'/></td>
+                                        <td class="text-end"><span t-out="'%.2f' % l.hours"/></td>
+                                        <td><span t-out="l.job_number.display_name"/></td>
+                                        <td><span t-out="l.reason"/></td>
+                                    </tr>
+                                </t>
+                            </tbody>
+                        </table>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <!-- ================= Offer letter ================= -->
+    <template id="report_offer_letter">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="company" t-value="o.company_id"/>
+                <t t-set="v" t-value="o.sudo().version_id"/>
+                <t t-set="payroll" t-value="user.has_group('hr_payroll.group_hr_payroll_user')"/>
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <p t-out="context_timestamp(datetime.datetime.now()).strftime('%d %B %Y')"/>
+                        <h3 class="text-center">OFFER OF EMPLOYMENT</h3>
+                        <p>
+                            Dear <b t-out="o.name"/>,<br/>
+                            <span t-if="o.sudo().private_street" t-out="o.sudo().private_street"/>
+                        </p>
+                        <p>
+                            We are pleased to offer you the position of
+                            <b t-out="o.job_title or o.job_id.name"/>
+                            <t t-if="o.department_id"> in the <b t-out="o.department_id.name"/> department</t>
+                            at <b t-out="o.company_id.name"/>, on the following terms:
+                        </p>
+                        <table class="table table-sm">
+                            <tr><td width="35%">Date of joining</td>
+                                <td><span t-out="v.contract_date_start" t-options='{"widget": "date"}'/></td></tr>
+                            <tr t-if="v.contract_date_end"><td>Contract end date</td>
+                                <td><span t-out="v.contract_date_end" t-options='{"widget": "date"}'/></td></tr>
+                            <tr t-if="v.trial_date_end"><td>Probation until</td>
+                                <td><span t-out="v.trial_date_end" t-options='{"widget": "date"}'/></td></tr>
+                            <tr><td>Working schedule</td>
+                                <td><span t-out="v.resource_calendar_id.name"/>
+                                    (<span t-out="'%.0f' % v.resource_calendar_id.hours_per_week"/> hours / week)</td></tr>
+                            <tr t-if="payroll"><td>Basic salary (monthly)</td>
+                                <td><span t-out="v.wage" t-options='{"widget": "monetary", "display_currency": o.company_id.currency_id}'/></td></tr>
+                        </table>
+                        <t t-if="payroll">
+                            <h5>Overtime</h5>
+                            <ul>
+                                <li t-if="o.company_id.hrms_ot_monthly_cap">
+                                    Overtime paid as OT is limited to <span t-out="o.company_id.hrms_ot_monthly_cap"/> hours per month.
+                                </li>
+                                <li>Overtime on Sundays and public holidays is paid at the rates in the company overtime policy.</li>
+                            </ul>
+                        </t>
+                        <t t-if="o.sudo().hrms_education_ids">
+                            <h5>Education details</h5>
+                            <table class="table table-sm">
+                                <tr t-foreach="o.sudo().hrms_education_ids" t-as="e">
+                                    <td><span t-out="e.qualification"/></td><td><span t-out="e.institution"/></td>
+                                    <td><span t-out="e.year"/></td><td><span t-out="e.grade"/></td>
+                                </tr>
+                            </table>
+                        </t>
+                        <t t-if="o.sudo().hrms_experience_ids">
+                            <h5>Experience details</h5>
+                            <table class="table table-sm">
+                                <tr t-foreach="o.sudo().hrms_experience_ids" t-as="x">
+                                    <td><span t-out="x.employer"/></td><td><span t-out="x.designation"/></td>
+                                    <td><span t-out="x.date_from"/> - <span t-out="x.date_to"/></td>
+                                </tr>
+                            </table>
+                        </t>
+                        <p>Please sign and return a copy of this letter to confirm your acceptance.</p>
+                        <p class="mt-5">For <b t-out="o.company_id.name"/><br/><br/><br/>Authorised Signatory</p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <!-- ================= Experience letter ================= -->
+    <template id="report_experience_letter">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="company" t-value="o.company_id"/>
+                <t t-set="v" t-value="o.sudo().version_id"/>
+                <t t-set="payroll" t-value="user.has_group('hr_payroll.group_hr_payroll_user')"/>
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <p t-out="context_timestamp(datetime.datetime.now()).strftime('%d %B %Y')"/>
+                        <h3 class="text-center">EXPERIENCE CERTIFICATE</h3>
+                        <p>To whom it may concern,</p>
+                        <p>
+                            This is to certify that <b t-out="o.name"/> has worked with
+                            <b t-out="o.company_id.name"/> as <b t-out="o.job_title or o.job_id.name"/>
+                            from <b t-out="v.contract_date_start" t-options='{"widget": "date"}'/>
+                            to <b t-out="v.departure_date or v.contract_date_end" t-options='{"widget": "date"}'/>.
+                        </p>
+                        <h5>Employment history with the company</h5>
+                        <table class="table table-sm">
+                            <thead><tr><th>Effective from</th><th>Position</th><th>Contract</th>
+                                <th t-if="payroll" class="text-end">Basic salary</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="o.sudo().version_ids.sorted('date_version')" t-as="ver">
+                                    <td><span t-out="ver.date_version"/></td>
+                                    <td><span t-out="ver.job_id.name or ver.job_title"/></td>
+                                    <td><span t-out="ver.contract_date_start"/> - <span t-out="ver.contract_date_end"/></td>
+                                    <td t-if="payroll" class="text-end"><span t-out="ver.wage"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p>We wish <t t-out="o.name"/> every success in future endeavours.</p>
+                        <p class="mt-5">For <b t-out="o.company_id.name"/><br/><br/><br/>Authorised Signatory</p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

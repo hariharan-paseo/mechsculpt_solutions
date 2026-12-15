@@ -1,0 +1,315 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Fund transfers and cash returns are standard journal entries in the holder journal -->
+    <record id="view_petty_cash_move_list" model="ir.ui.view">
+        <field name="name">account.move.petty.cash.list</field>
+        <field name="model">account.move</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list string="Petty Cash Transfers" create="0" decoration-info="state == 'draft'"
+                  decoration-muted="state == 'cancel'">
+                <field name="company_currency_id" column_invisible="1"/>
+                <field name="date"/>
+                <field name="name"/>
+                <field name="journal_id" string="Cash Holder"/>
+                <field name="petty_cash_source_journal_id" string="Received From" optional="show"/>
+                <field name="ref" string="Purpose"/>
+                <field name="petty_cash_operation" widget="badge" optional="show"
+                       decoration-success="petty_cash_operation == 'issue'"
+                       decoration-warning="petty_cash_operation == 'return'"
+                       decoration-info="petty_cash_operation == 'transfer'"/>
+                <field name="petty_cash_transfer_move_id" string="Counterpart" optional="show"
+                       column_invisible="context.get('hide_counterpart')"/>
+                <field name="amount_total_signed" string="Amount" sum="Total"/>
+                <field name="state" widget="badge" decoration-info="state == 'draft'" decoration-success="state == 'posted'"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_petty_cash_move_search" model="ir.ui.view">
+        <field name="name">account.move.petty.cash.search</field>
+        <field name="model">account.move</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <search string="Petty Cash Transfers">
+                <field name="name"/>
+                <field name="ref"/>
+                <field name="journal_id" string="Cash Holder" domain="[('is_petty_cash', '=', True)]"/>
+                <field name="petty_cash_source_journal_id" string="Received From"/>
+                <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]"/>
+                <filter name="posted" string="Posted" domain="[('state', '=', 'posted')]"/>
+                <separator/>
+                <filter name="date" string="Date" date="date"/>
+                <group>
+                    <filter name="group_journal" string="Cash Holder" context="{'group_by': 'journal_id'}"/>
+                    <filter name="group_source" string="Received From" context="{'group_by': 'petty_cash_source_journal_id'}"/>
+                    <filter name="group_date" string="Month" context="{'group_by': 'date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_issue" model="ir.actions.act_window">
+        <field name="name">Fund Transfers</field>
+        <field name="res_model">account.move</field>
+        <field name="path">petty-cash-transfers</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('petty_cash_operation', '=', 'issue')]</field>
+        <field name="context">{}</field>
+        <field name="search_view_id" ref="view_petty_cash_move_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_petty_cash_move_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('account.view_move_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No funds sent yet</p>
+            <p>Use <b>Send Funds</b> to give cash to one or many holders.</p>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_return" model="ir.actions.act_window">
+        <field name="name">Cash Returns</field>
+        <field name="res_model">account.move</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('petty_cash_operation', '=', 'return')]</field>
+        <field name="context">{}</field>
+        <field name="search_view_id" ref="view_petty_cash_move_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_petty_cash_move_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('account.view_move_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No cash returned yet</p>
+            <p>Use <b>Return Cash</b> when a holder hands unused cash back.</p>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_transfer" model="ir.actions.act_window">
+        <field name="name">Holder Transfers</field>
+        <field name="res_model">account.move</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('petty_cash_operation', '=', 'transfer')]</field>
+        <field name="context">{}</field>
+        <field name="search_view_id" ref="view_petty_cash_move_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_petty_cash_move_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('account.view_move_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No holder-to-holder transfer yet</p>
+            <p>Use <b>Holder Transfer</b> when one employee hands petty cash to another.
+               Each transfer posts one entry in each holder journal.</p>
+        </field>
+    </record>
+
+    <!-- show the paired transfer entry on the standard journal entry form -->
+    <record id="view_move_form_petty_cash_transfer" model="ir.ui.view">
+        <field name="name">account.move.form.petty.cash.transfer</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_open_petty_cash_transfer_counterpart" type="object" class="oe_stat_button"
+                        icon="sync_alt" invisible="not petty_cash_transfer_move_id">
+                    <div class="o_stat_info">
+                        <span class="o_stat_value"><field name="petty_cash_transfer_move_id" readonly="1"/></span>
+                        <span class="o_stat_text">Counterpart Transfer</span>
+                    </div>
+                </button>
+            </div>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_all_entries" model="ir.actions.act_window">
+        <field name="name">All Petty Cash Entries</field>
+        <field name="res_model">account.move</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('journal_id.is_petty_cash', '=', True)]</field>
+        <field name="context">{}</field>
+        <field name="search_view_id" ref="view_petty_cash_move_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_petty_cash_move_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('account.view_move_form')})]"/>
+    </record>
+
+    <!-- ================= Vendor bills paid by the employee's petty cash ================= -->
+    <record id="view_move_form_petty_cash_bill" model="ir.ui.view">
+        <field name="name">account.move.form.petty.cash.bill</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@id='account_invoice_payment_btn']" position="before">
+                <button name="action_petty_cash_pay" type="object" string="Pay from Petty Cash" class="oe_highlight"
+                        icon="payments" data-hotkey="shift+p"
+                        groups="paseo_ms_petty_cash.group_petty_cash_manager"
+                        invisible="state != 'posted' or move_type != 'in_invoice'
+                                   or payment_state not in ('not_paid', 'partial')"/>
+            </xpath>
+            <field name="tax_cash_basis_origin_move_id" position="after">
+                <field name="petty_cash_journal_ids" string="Paid by Petty Cash"
+                       widget="many2many_tags" invisible="move_type not in ('in_invoice', 'in_refund')"
+                       readonly="state == 'cancel'" options="{'no_create': True}"
+                       placeholder="Cash holder(s) who paid in cash"/>
+                <field name="petty_cash_holder_currency_id" invisible="1"/>
+                <field name="petty_cash_holder_balance" string="Holders Cash In Hand"
+                       invisible="not petty_cash_journal_ids"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_petty_cash_bill_list" model="ir.ui.view">
+        <field name="name">account.move.petty.cash.bill.list</field>
+        <field name="model">account.move</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list string="Purchase Bills Paid by Petty Cash" decoration-info="state == 'draft'"
+                  decoration-muted="state == 'cancel'">
+                <field name="company_currency_id" column_invisible="1"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="invoice_date" string="Bill Date"/>
+                <field name="name"/>
+                <field name="ref" string="Bill Reference" optional="show"/>
+                <field name="partner_id" string="Vendor"/>
+                <field name="invoice_origin" string="Purchase Order" optional="show"/>
+                <field name="petty_cash_journal_ids" string="Paid by" widget="many2many_tags"/>
+                <field name="amount_untaxed_signed" string="Untaxed" sum="Total" optional="hide"/>
+                <field name="amount_total_signed" string="Total" sum="Total"/>
+                <field name="payment_state" widget="badge"
+                       decoration-success="payment_state in ('paid', 'in_payment')"
+                       decoration-warning="payment_state == 'partial'"
+                       decoration-danger="payment_state == 'not_paid'"/>
+                <field name="state" widget="badge" decoration-info="state == 'draft'" decoration-success="state == 'posted'"
+                       optional="show"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_petty_cash_bill_search" model="ir.ui.view">
+        <field name="name">account.move.petty.cash.bill.search</field>
+        <field name="model">account.move</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <search string="Purchase Bills">
+                <field name="invoice_origin" string="Purchase Order"/>
+                <field name="name"/>
+                <field name="partner_id" string="Vendor"/>
+                <field name="invoice_origin" string="Purchase Order" optional="show"/>
+                <field name="petty_cash_journal_ids" string="Paid by"/>
+                <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]"/>
+                <filter name="unpaid" string="To Pay" domain="[('state', '=', 'posted'), ('payment_state', 'in', ('not_paid', 'partial'))]"/>
+                <filter name="paid" string="Paid" domain="[('payment_state', 'in', ('paid', 'in_payment'))]"/>
+                <separator/>
+                <filter name="invoice_date" string="Bill Date" date="invoice_date"/>
+                <group>
+                    <filter name="group_holder" string="Paid by" context="{'group_by': 'petty_cash_journal_ids'}"/>
+                    <filter name="group_vendor" string="Vendor" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_month" string="Month" context="{'group_by': 'invoice_date:month'}"/>
+                    <filter name="group_company" string="Company" context="{'group_by': 'company_id'}"
+                            groups="base.group_multi_company"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_vendor_bills" model="ir.actions.act_window">
+        <field name="name">Purchase Bills</field>
+        <field name="res_model">account.move</field>
+        <field name="path">petty-cash-purchase-bills</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('move_type', 'in', ('in_invoice', 'in_refund')), ('petty_cash_journal_ids', '!=', False)]</field>
+        <field name="context">{'default_move_type': 'in_invoice', 'petty_cash_bill': True}</field>
+        <field name="search_view_id" ref="view_petty_cash_bill_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_petty_cash_bill_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('account.view_move_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No purchase bill paid by petty cash yet</p>
+            <p>Use <b>Operations › Pay Purchase Bills</b> to pay the bills of your purchase orders
+               from an employee's petty cash.</p>
+        </field>
+    </record>
+
+    <!-- Purchase bills (vendor bills of purchase orders) not paid yet -->
+    <record id="view_petty_cash_bill_to_pay_list" model="ir.ui.view">
+        <field name="name">account.move.petty.cash.bill.to.pay.list</field>
+        <field name="model">account.move</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list string="Purchase Bills to Pay" create="0" decoration-info="state == 'draft'"
+                  decoration-danger="invoice_date_due and invoice_date_due &lt; current_date">
+                <header>
+                    <button name="action_petty_cash_pay" type="object" string="Pay from Petty Cash"
+                            class="btn-primary" icon="payments"/>
+                </header>
+                <field name="company_currency_id" column_invisible="1"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="invoice_date" string="Bill Date"/>
+                <field name="name"/>
+                <field name="invoice_origin" string="Purchase Order"/>
+                <field name="partner_id" string="Vendor"/>
+                <field name="ref" string="Bill Reference" optional="show"/>
+                <field name="invoice_date_due" string="Due" widget="remaining_days" optional="show"/>
+                <field name="petty_cash_journal_ids" string="Paid by" widget="many2many_tags" optional="show"/>
+                <field name="amount_total_signed" string="Total" sum="Total" optional="hide"/>
+                <field name="amount_residual_signed" string="Amount Due" sum="Total" decoration-bf="1"/>
+                <field name="payment_state" widget="badge"
+                       decoration-warning="payment_state == 'partial'"
+                       decoration-danger="payment_state == 'not_paid'"/>
+                <field name="state" widget="badge" decoration-info="state == 'draft'"
+                       decoration-success="state == 'posted'" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_petty_cash_bill_to_pay_search" model="ir.ui.view">
+        <field name="name">account.move.petty.cash.bill.to.pay.search</field>
+        <field name="model">account.move</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <search string="Purchase Bills to Pay">
+                <field name="invoice_origin" string="Purchase Order"/>
+                <field name="partner_id" string="Vendor"/>
+                <field name="name"/>
+                <filter name="posted" string="Confirmed" domain="[('state', '=', 'posted')]"/>
+                <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]"/>
+                <separator/>
+                <filter name="overdue" string="Overdue" domain="[('invoice_date_due', '&lt;', context_today().strftime('%Y-%m-%d'))]"/>
+                <filter name="partial" string="Partially Paid" domain="[('payment_state', '=', 'partial')]"/>
+                <separator/>
+                <filter name="invoice_date" string="Bill Date" date="invoice_date"/>
+                <group>
+                    <filter name="group_vendor" string="Vendor" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_due" string="Due Date" context="{'group_by': 'invoice_date_due:week'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_purchase_bills_to_pay" model="ir.actions.act_window">
+        <field name="name">Purchase Bills to Pay</field>
+        <field name="res_model">account.move</field>
+        <field name="path">petty-cash-bills-to-pay</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('move_type', '=', 'in_invoice'), ('is_purchase_bill', '=', True),
+                              ('state', '!=', 'cancel'), ('payment_state', 'in', ('not_paid', 'partial'))]</field>
+        <field name="context">{'default_move_type': 'in_invoice', 'petty_cash_bill': True}</field>
+        <field name="search_view_id" ref="view_petty_cash_bill_to_pay_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_petty_cash_bill_to_pay_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('account.view_move_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Every purchase bill is paid</p>
+            <p>Vendor bills created from purchase orders appear here until they are paid.
+               Select them and click <b>Pay from Petty Cash</b> to pay them from an employee's cash.</p>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_vendor_bill_new" model="ir.actions.act_window">
+        <field name="name">Record Purchase Bill</field>
+        <field name="res_model">account.move</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="account.view_move_form"/>
+        <field name="context">{'default_move_type': 'in_invoice', 'petty_cash_bill': True}</field>
+        <field name="target">current</field>
+    </record>
+</odoo>

@@ -1,0 +1,321 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="action_report_indian_invoice" model="ir.actions.report">
+        <field name="name">Indian invoice - pdf</field>
+        <field name="model">account.move</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">paseo_ms_account.indian_invoive_report</field>
+        <!-- <field name="report_file">paseo_ms_account.indian_invoive_report</field> -->
+        <field name="print_report_name">'Tax Invoice - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="account.model_account_move"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="indian_invoive_report">
+        <t t-call="web.basic_layout">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="o" t-value="o.with_context(lang=o.partner_id.lang)"/>
+                <t t-set="company" t-value="o.company_id"/>
+                <div style="font-size:11px; border:1px solid #000;">
+                    <table style="width:100%; border-collapse:collapse; table-layout:fixed; font-size:11px; border:1px solid #000;">
+                        <tr>
+                            <td style="width:40%; border-right:1px solid #000; vertical-align:top; padding:8px;">
+                                <table class="table-borderless" style="width:100%; margin-bottom:8px;">
+                                    <tr>
+                                        <td style="width:80px; vertical-align:top;">
+                                            <img t-if="company.logo" t-att-src="image_data_uri(company.logo)" style="max-height:60px; max-width:70px;"/>
+                                        </td>
+                                        <td style="vertical-align:middle; padding-left:10px;">
+                                            <div style="font-size:16px; font-weight:bold;">
+                                                <span t-field="company.name"/>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </table>
+                                <div name="company_address">
+                                    <ul style="list-style:none; padding:0; margin:0;">
+                                        <li t-if="company.is_company_details_empty">
+                                            <span t-field="company.partner_id" t-options="{'widget': 'contact', 'fields': ['address'], 'no_marker': true}"/>
+                                        </li>
+                                        <li t-else="">
+                                            <span t-field="company.company_details"/>
+                                            <br/>
+                                            <strong>GSTIN: <span t-field="company.vat"/></strong>
+                                        </li>
+                                        <li t-if="not forced_vat"/>
+                                        <li t-else="">
+                                            <t t-esc="company.country_id.vat_label or 'Tax ID'"/>: <span t-esc="forced_vat"/>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </td>
+                            <td style="width:30%; border-right:1px solid #000; text-align:center; vertical-align:middle; background:#f5f5f5; padding:8px;">
+                                <div style="font-size:24px; font-weight:bold; margin-top:15px;">TAX INVOICE</div>
+                                <div style="font-size:10px; margin-top:10px; line-height:16px;">
+                                    <strong>( U/S 31(1) and Rule 46 of CGST Rules, 2017 )</strong>
+                                </div>
+                            </td>
+                            <td style="width:30%; vertical-align:top; padding:8px; font-size:11px;">
+                                <div style="margin-bottom:6px;">
+                                    <strong>Invoice No:</strong> <span t-field="o.name"/>
+                                </div>
+                                <div style="margin-bottom:6px;">
+                                    <strong>Date:</strong> <span t-esc="o.invoice_date.strftime('%d/%m/%Y') if o.invoice_date else ''"/>
+                                </div>
+                                <div style="margin-bottom:6px;">
+                                    <strong>IRN No:</strong> __________________
+                                </div>
+                                <div>
+                                    <strong>Ack No/Date:</strong> __________________
+                                </div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <table style="width:100%; border-collapse:collapse; table-layout:fixed; font-size:11px; border:1px solid #000;">
+                        <tr>
+                            <td style="width:50%; border-right:1px solid #000; vertical-align:top;">
+                                <div style="padding:5px; border-bottom:1px solid #000; font-weight:bold; background:#d9d9d9;">Bill To</div>
+                                <div style="padding:8px; min-height:120px;">
+                                    <address class="mb-0" t-field="o.partner_id" t-options="{'widget': 'contact', 'fields': ['address','name'], 'no_marker': True}"/>
+                                    <div t-if="o.partner_id.vat">
+                                        <strong>
+                                            <t t-if="o.company_id.account_fiscal_country_id.vat_label" t-out="o.company_id.account_fiscal_country_id.vat_label"/>
+                                            <t t-else="">Tax ID</t>:
+                                        </strong>
+                                        <span t-field="o.partner_id.vat"/>
+                                    </div>
+                                    <div t-if="o.partner_id.country_code == 'MA' and o.partner_id.company_registry">
+                                        <strong>ICE:</strong> <span t-field="o.partner_id.company_registry"/>
+                                    </div>
+                                </div>
+                            </td>
+                            <td style="width:50%; vertical-align:top;">
+                                <div style="padding:5px; border-bottom:1px solid #000; font-weight:bold; background:#d9d9d9;">Service / Ship To</div>
+                                <div style="padding:8px; min-height:120px;">
+                                    <div t-if="o.partner_shipping_id">
+                                        <div t-field="o.partner_shipping_id" t-options="{'widget': 'contact', 'fields': ['address','name'], 'no_marker': True}"/>
+                                        <p style="margin-top:8px; margin-bottom:0;">
+                                            <strong>GSTIN:</strong> <span t-field="o.partner_shipping_id.vat"/>
+                                        </p>
+                                    </div>
+                                    <div t-else="">
+                                        <div t-field="o.partner_id" t-options="{'widget': 'contact', 'fields': ['address','name'], 'no_marker': True}"/>
+                                        <p style="margin-top:8px; margin-bottom:0;">
+                                            <strong>GST No:</strong> <span t-field="o.partner_id.vat"/>
+                                        </p>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <table style="width:100%; border-collapse:collapse; font-size:12px;">
+                        <tr>
+                            <td style="width:16%; border:1px solid #000; padding:5px; font-weight:bold; vertical-align:top;">P.O / Order No &amp; Date</td>
+                            <td style="width:34%; border:1px solid #000; padding:5px; vertical-align:top;">
+                                <span>PO order No date</span>
+                            </td>
+                            <td style="width:16%; border:1px solid #000; padding:5px; font-weight:bold; vertical-align:top;">GeM Contract No &amp; Date</td>
+                            <td style="width:34%; border:1px solid #000; padding:5px; vertical-align:top;">
+                                <span>gem_contract_no_date</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="border:1px solid #000; padding:5px; font-weight:bold; vertical-align:top;">Other Reference</td>
+                            <td style="border:1px solid #000; padding:5px; vertical-align:top;">
+                                <span>x_studio_product_name</span>
+                            </td>
+                            <td style="border:1px solid #000; padding:5px; font-weight:bold; vertical-align:top;">Payment Terms</td>
+                            <td style="border:1px solid #000; padding:5px; vertical-align:top;">
+                                <span>x_studio_payment_terms_1</span>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div class="row no-gutters">
+                        <div class="col-12">
+                            <t t-set="lines_to_report" t-value="o._get_move_lines_to_report()"/>
+                            <t t-set="show_discount" t-value="any(line.discount for line in lines_to_report)"/>
+                            <table style="width:100%; border-collapse:collapse; table-layout:fixed; font-size:11px;">
+                                <colgroup>
+                                    <col style="width:5%;"/>
+                                    <col style="width:10%;"/>
+                                    <col style="width:28%;"/>
+                                    <col style="width:6%;"/>
+                                    <col style="width:6%;"/>
+                                    <col style="width:6%;"/>
+                                    <col style="width:8%;"/>
+                                    <t t-if="show_discount">
+                                        <col style="width:8%;"/>
+                                    </t>
+                                    <col style="width:10%;"/>
+                                    <col style="width:13%;"/>
+                                </colgroup>
+                                <thead style="display:table-header-group;">
+                                    <tr style="background:#d9d9d9;">
+                                        <th style="border:1px solid #000;padding:4px;text-align:center;">Item</th>
+                                        <th style="border:1px solid #000;padding:4px;text-align:center;">HSN/SAC Code</th>
+                                        <th style="border:1px solid #000;padding:4px;text-align:center;">Part No / Product Description</th>
+                                        <th style="border:1px solid #000;padding:4px;text-align:center;">PO Qty</th>
+                                        <th style="border:1px solid #000;padding:4px;text-align:center;">Invoice Qty</th>
+                                        <th style="border:1px solid #000;padding:4px;text-align:center;">UOM</th>
+                                        <th style="border:1px solid #000;padding:4px;text-align:center;">Tax</th>
+                                        <t t-if="show_discount">
+                                            <th style="border:1px solid #000;padding:4px;text-align:center;">Discount %</th>
+                                        </t>
+                                        <th style="border:1px solid #000;padding:4px;text-align:center;">Unit Price Rs</th>
+                                        <th style="border:1px solid #000;padding:4px;text-align:center;">Taxable Value Rs</th>
+                                    </tr>
+                                </thead>
+                                <tbody style="display:table-row-group;">
+                                    <t t-set="item_no" t-value="1"/>
+                                    <t t-foreach="lines_to_report" t-as="line">
+                                        <tr style="page-break-inside:auto;">
+                                            <td style="border:1px solid #000;padding:4px;text-align:center;">
+                                                <span t-esc="item_no"/>
+                                            </td>
+                                            <td style="border:1px solid #000;padding:4px;text-align:center;">
+                                                <span>line.l10n_in_hsn_code</span>
+                                            </td>
+                                            <td style="border:1px solid #000;padding:4px;">
+                                                <strong>
+                                                    <span t-esc="line.product_id.default_code or ''"/>
+                                                </strong>
+                                                <br/>
+                                                <span t-esc="line.name"/>
+                                            </td>
+                                            <td style="border:1px solid #000;padding:4px;text-align:center;">
+                                                <span t-esc="line.sale_line_ids.filtered(lambda l: l.product_id == line.product_id)[:1].product_uom_qty or 0"/>
+                                            </td>
+                                            <td style="border:1px solid #000;padding:4px;text-align:center;">
+                                                <span t-esc="line.quantity"/>
+                                            </td>
+                                            <td style="border:1px solid #000;padding:4px;text-align:center;">
+                                                <span t-esc="line.product_uom_id.name"/>
+                                            </td>
+                                            <td style="border:1px solid #000;padding:4px;text-align:center;">
+                                                <span t-esc="', '.join(line.tax_ids.mapped('name'))"/>
+                                            </td>
+                                            <t t-if="show_discount">
+                                                <td style="border:1px solid #000;padding:4px;text-align:center;">
+                                                    <span t-esc="line.discount"/>
+                                                </td>
+                                            </t>
+                                            <td style="border:1px solid #000;padding:4px;text-align:right;">
+                                                <span t-esc="'{:,.2f}'.format(line.price_unit)"/>
+                                            </td>
+                                            <td style="border:1px solid #000;padding:4px;text-align:right;">
+                                                <span t-esc="'{:,.2f}'.format(line.price_subtotal)"/>
+                                            </td>
+                                        </tr>
+                                        <t t-set="item_no" t-value="item_no + 1"/>
+                                    </t>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="row no-gutters" style="border-bottom:1px solid #000;">
+                        <div class="col-7" style="border-right:1px solid #000; padding:8px; min-height:170px;">
+                            <span t-field="o.narration"/>
+                        </div>
+                        <div class="col-5 p-0">
+                            <div id="total" class="clearfix row" style="padding:2px;">
+                                <div class="ms-auto">
+                                    <table class="o_total_table table table-bordered avoid-page-break-inside">
+                                        <t t-set="rounding_line" t-value="o.line_ids.filtered(lambda l: l.display_type == 'rounding')"/>
+                                        <tr>
+                                            <td>Untaxed Amount</td>
+                                            <td class="text-end">
+                                                <t t-if="rounding_line">
+                                                    <span t-out="o.amount_untaxed + rounding_line[0].balance" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
+                                                </t>
+                                                <t t-else="">
+                                                    <span t-field="o.amount_untaxed"/>
+                                                </t>
+                                            </td>
+                                        </tr>
+                                        <t t-foreach="sorted([l for l in o.line_ids if l.tax_line_id], key=lambda l: (0 if 'CGST' in l.tax_line_id.name.upper() else 1 if 'SGST' in l.tax_line_id.name.upper() else 2))" t-as="line">
+                                            <tr>
+                                                <td>
+                                                    <span t-out="''.join(c for c in line.tax_line_id.name if c.isalpha() or c == ' ').strip()"/> @
+                                                    <span t-out="('{:f}'.format(line.tax_line_id.amount)).rstrip('0').rstrip('.')"/>%
+                                                </td>
+                                                <td class="text-end">
+                                                    <span t-out="abs(line.balance)" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
+                                                </td>
+                                            </tr>
+                                        </t>
+                                        <t t-foreach="o.line_ids" t-as="line">
+                                            <t t-if="line.display_type == 'rounding'">
+                                                <tr>
+                                                    <td>Rounding</td>
+                                                    <td class="text-end">
+                                                        <span t-out="abs(line.balance)" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
+                                                    </td>
+                                                </tr>
+                                            </t>
+                                        </t>
+                                        <tr class="fw-bold">
+                                            <td>Total</td>
+                                            <td class="text-end">
+                                                <span t-field="o.amount_total"/>
+                                            </td>
+                                        </tr>
+                                        <t t-if="print_with_payments">
+                                            <t t-if="o.payment_state != 'invoicing_legacy'">
+                                                <t t-set="payments_vals" t-value="o.sudo().invoice_payments_widget and o.sudo().invoice_payments_widget['content'] or []"/>
+                                                <t t-foreach="payments_vals" t-as="payment_vals">
+                                                    <tr t-if="payment_vals['is_exchange'] == 0">
+                                                        <td>
+                                                            <i class="oe_form_field text-end oe_payment_label">
+                                                                <t t-if="payment_vals['is_refund']">Reversed on </t>
+                                                                <t t-else="">Paid on </t>
+                                                                <t t-out="payment_vals['date']" t-options="{'widget': 'date'}"/>
+                                                            </i>
+                                                        </td>
+                                                        <td class="text-end">
+                                                            <span t-out="payment_vals['amount']" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
+                                                        </td>
+                                                    </tr>
+                                                </t>
+                                                <t t-if="len(payments_vals) &gt; 0">
+                                                    <tr class="fw-bold">
+                                                        <td>Amount Due</td>
+                                                        <td class="text-end">
+                                                            <span t-field="o.amount_residual"/>
+                                                        </td>
+                                                    </tr>
+                                                </t>
+                                            </t>
+                                        </t>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row no-gutters" style="border-bottom:1px solid #000;">
+                        <div class="col-12 p-2">
+                            <strong>Amount In Words: <span t-field="o.amount_total_words"/></strong>
+                        </div>
+                    </div>
+
+                    <div class="row no-gutters">
+                        <div class="col-8" style="border-right:1px solid #000; padding:8px; min-height:140px;">
+                            <span>x_studio_terms_conditions</span>
+                        </div>
+                        <div class="col-4 text-center" style="padding:8px; min-height:140px;">
+                            <br/><br/><br/>
+                            <strong>For Mechsculpt Solutions Pvt. Ltd.</strong>
+                            <br/><br/><br/><br/>
+                            <strong>Authorised Signatory</strong>
+                        </div>
+                    </div>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

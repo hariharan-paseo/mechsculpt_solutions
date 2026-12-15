@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <template id="sales_report" inherit_id="sale.report_saleorder_document">
+            <xpath expr="//tr/th[@name='th_description']" position="before">
+                <t t-if="env.user.has_group('paseo_ms_line_seq_number.access_display_order_line_number')">
+                    <th name="th_d" class="text-start">No.</th>
+                </t>
+            </xpath>
+            
+           <xpath expr="//tbody[contains(@class, 'sale_tbody')]//tr[@name='tr_product']/td[1]" position="before">
+            <t t-if="env.user.has_group('paseo_ms_line_seq_number.access_display_order_line_number')">
+                    <td class="text-center">
+                        <span t-field="line.sale_sequence_number"/>
+                    </td>
+                </t>
+            </xpath>
+
+
+        </template>
+
+        <template id="purchase_report" inherit_id="purchase.report_purchaseorder_document">
+            <xpath expr="//tr/th[@name='th_description']" position="before">
+                <t t-if="env.user.has_group('paseo_ms_line_seq_number.access_display_order_line_number')">
+                    <th name="th_d" class="text-start">No.</th>
+                </t>
+            </xpath>
+            <xpath expr="//table[hasclass('o_main_table')]/tbody/t/tr/t/td[1]" position="before">
+                <t t-if="env.user.has_group('paseo_ms_line_seq_number.access_display_order_line_number')">
+                    <td>
+                        <span t-field="line.purchase_sequence_number" />
+                    </td>
+                </t>
+            </xpath>
+        </template>
+
+        <template id="purchase_quotation_report" inherit_id="purchase.report_purchasequotation_document">
+            <xpath expr="//tr/th[@name='th_description']" position="before">
+                <t t-if="env.user.has_group('paseo_ms_line_seq_number.access_display_order_line_number')">
+                    <th name="th_d" class="text-start">No.</th>
+                </t>
+            </xpath>
+            <xpath expr="//td[@id='product']" position="before">
+                <t t-if="env.user.has_group('paseo_ms_line_seq_number.access_display_order_line_number')">
+                    <td>
+                        <span t-field="order_line.purchase_sequence_number" />
+                    </td>
+                </t>
+            </xpath>
+        </template>
+
+        <template id="invoice_report" inherit_id="account.report_invoice_document">
+            <xpath expr="//tr/th[@name='th_description']" position="before">
+                <t t-if="env.user.has_group('paseo_ms_line_seq_number.access_display_order_line_number')">
+                    <th name="th_d" class="text-start">No.</th>
+                </t>
+            </xpath>
+            <xpath expr="//td[@name='account_invoice_line_name']" position="before">
+                <t t-if="env.user.has_group('paseo_ms_line_seq_number.access_display_order_line_number')">    
+                    <td>
+                        <span t-field="line.invoice_sequence_number" />
+                    </td>
+                </t>
+            </xpath>
+        </template>
+        
+    
+        <template id="stock_report" inherit_id="stock.report_picking">
+            <xpath expr="//table[1]/thead/tr/th[1]" position="before">
+                <t t-if="env.user.has_group('paseo_ms_line_seq_number.access_display_order_line_number')">
+                    <th name="th_d" class="text-start">No.</th>
+                </t>
+            </xpath>
+           <xpath expr="//table[1]/tbody/t/tr/td[1]" position="before">
+                <t t-if="env.user.has_group('paseo_ms_line_seq_number.access_display_order_line_number')">
+                    <td>
+                        <span t-field="move.stock_move_sequence" />
+                    </td>
+                </t>
+            </xpath>
+
+        </template>
+
+
+
+
+
+
+        <template id="mrp_report" inherit_id="mrp.report_mrp_production_components">
+            <xpath expr="//table[1]/thead/tr/th[1]" position="before">
+                <th name="th_d" class="text-start">No.</th>
+            </xpath>
+            <xpath expr="//table[1]/tbody/tr/td[1]" position="before">
+                <td>
+                    <span t-field="raw_line.mrp_sequence_no" />
+                </td>
+            </xpath>
+        </template>
+
+        <template id="purchase_agreement_report"
+            inherit_id="purchase_requisition.report_purchaserequisition_document">
+            <xpath expr="//table[1]/thead/tr/th[1]" position="before">
+                <th name="th_d" class="text-start">No.</th>
+            </xpath>
+            <xpath expr="//table[1]/tbody/tr/td[1]" position="before">
+                <td>
+                    <span t-field="line_id.purchase_requistion_sequence" />
+                </td>
+            </xpath>
+        </template>
+
+    </data>
+</odoo>

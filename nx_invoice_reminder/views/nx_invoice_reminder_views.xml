@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <template id="report_invoice_document_hide_due_date"  inherit_id="account.report_invoice_document">
+        <xpath expr="//div[@name='due_date']" position="attributes">
+            <attribute name="t-if">False</attribute>
+        </xpath>
+    </template>
+    
+    <record id="nx_reminder_view_list" model="ir.ui.view">
+        <field name="name">nx.reminder.list</field>
+        <field name="model">nx.reminder</field>
+        <field name="arch" type="xml">
+            <list string="Payment Reminders" create="0" decoration-muted="state == 'cancelled'">
+                <header>
+                    <button name="action_prepare" type="object" string="Prepare Reminders" display="always"/>
+                    <button name="action_send" type="object" string="Send" class="btn-primary"
+                            confirm="Send the selected reminders to the customers?"/>
+                    <button name="action_cancel" type="object" string="Cancel"/>
+                </header>
+                <field name="create_date" string="Prepared On"/>
+                <field name="partner_id"/>
+                <field name="email"/>
+                <field name="level_id"/>
+                <field name="invoice_count"/>
+                <field name="amount_due" sum="Total"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="sent_date" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <field name="state" widget="badge" decoration-info="state == 'draft'" decoration-success="state == 'sent'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="nx_reminder_view_form" model="ir.ui.view">
+        <field name="name">nx.reminder.form</field>
+        <field name="model">nx.reminder</field>
+        <field name="arch" type="xml">
+            <form string="Payment Reminder" create="0">
+                <header>
+                    <button name="action_send" type="object" string="Send" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_cancel" type="object" string="Cancel" invisible="state != 'draft'"/>
+                    <button name="action_reset" type="object" string="Reset to Draft" invisible="state != 'cancelled'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,sent"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-warning" role="alert" invisible="email or state != 'draft'">
+                        This customer has no email address: add one to send the reminder.
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="partner_id" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="email"/>
+                            <field name="level_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                        </group>
+                        <group>
+                            <field name="amount_due"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="sent_date" invisible="not sent_date"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Overdue Invoices" name="invoices">
+                            <field name="invoice_ids" readonly="state != 'draft'" options="{'no_create': True}">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="invoice_date"/>
+                                    <field name="invoice_date_due"/>
+                                    <field name="amount_total"/>
+                                    <field name="amount_residual" string="Amount Due"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="payment_state" widget="badge"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Email Preview" name="preview">
+                            <field name="preview" readonly="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="nx_reminder_view_search" model="ir.ui.view">
+        <field name="name">nx.reminder.search</field>
+        <field name="model">nx.reminder</field>
+        <field name="arch" type="xml">
+            <search string="Payment Reminders">
+                <field name="partner_id"/>
+                <field name="level_id"/>
+                <filter name="to_send" string="To Send" domain="[('state', '=', 'draft')]"/>
+                <filter name="sent" string="Sent" domain="[('state', '=', 'sent')]"/>
+                <filter name="no_email" string="Without Email" domain="[('email', '=', False)]"/>
+                <group>
+                    <filter name="group_by_level" string="Level" context="{'group_by': 'level_id'}"/>
+                    <filter name="group_by_partner" string="Customer" context="{'group_by': 'partner_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="nx_reminder_action" model="ir.actions.act_window">
+        <field name="name">Payment Reminders</field>
+        <field name="res_model">nx.reminder</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_to_send': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No reminder to send</p>
+            <p>Reminders for overdue invoices are prepared every day. Click <strong>Prepare Reminders</strong> to
+               prepare them now.</p>
+        </field>
+    </record>
+
+    <record id="nx_reminder_level_view_list" model="ir.ui.view">
+        <field name="name">nx.reminder.level.list</field>
+        <field name="model">nx.reminder.level</field>
+        <field name="arch" type="xml">
+            <list string="Reminder Levels" editable="bottom">
+                <field name="days"/>
+                <field name="name"/>
+                <field name="mail_template_id" options="{'no_create': True}"/>
+                <field name="attach_pdf"/>
+                <field name="auto_send"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="nx_reminder_level_action" model="ir.actions.act_window">
+        <field name="name">Reminder Levels</field>
+        <field name="res_model">nx.reminder.level</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <record id="nx_reminder_exclusion_view_list" model="ir.ui.view">
+        <field name="name">nx.reminder.exclusion.list</field>
+        <field name="model">nx.reminder.exclusion</field>
+        <field name="arch" type="xml">
+            <list string="Excluded Customers" editable="bottom">
+                <field name="partner_id"/>
+                <field name="reason"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="nx_reminder_exclusion_action" model="ir.actions.act_window">
+        <field name="name">Excluded Customers</field>
+        <field name="res_model">nx.reminder.exclusion</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No customer excluded</p>
+            <p>Customers listed here never receive payment reminders.</p>
+        </field>
+    </record>
+
+    <menuitem id="nx_reminder_menu" name="Payment Reminders" action="nx_reminder_action"
+              parent="account.menu_finance_receivables" groups="account.group_account_invoice" sequence="90"/>
+    <menuitem id="nx_reminder_menu_config" name="Payment Reminders" parent="account.menu_finance_configuration"
+              groups="account.group_account_invoice" sequence="90">
+        <menuitem id="nx_reminder_level_menu" name="Reminder Levels" action="nx_reminder_level_action" sequence="10"/>
+        <menuitem id="nx_reminder_exclusion_menu" name="Excluded Customers" action="nx_reminder_exclusion_action" sequence="20"/>
+    </menuitem>
+</odoo>

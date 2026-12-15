@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <data>
+
+    <record id="view_mech_app_version_list" model="ir.ui.view">
+      <field name="name">mech.app.version.list</field>
+      <field name="model">mech.app.version</field>
+      <field name="arch" type="xml">
+        <list decoration-muted="not published" decoration-danger="published and force_update">
+          <field name="platform" widget="badge"/>
+          <field name="version_name"/>
+          <field name="build_number"/>
+          <field name="release_date"/>
+          <field name="force_update"/>
+          <field name="min_supported_build" optional="show"/>
+          <field name="published" widget="boolean_toggle"/>
+          <field name="store_url" optional="hide"/>
+        </list>
+      </field>
+    </record>
+
+    <record id="view_mech_app_version_form" model="ir.ui.view">
+      <field name="name">mech.app.version.form</field>
+      <field name="model">mech.app.version</field>
+      <field name="arch" type="xml">
+        <form>
+          <sheet>
+            <div class="oe_button_box" name="button_box">
+              <button name="action_view_employees" type="object" class="oe_stat_button" icon="fa-users">
+                <field name="employee_count" widget="statinfo" string="Employees"/>
+              </button>
+            </div>
+            <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+            <widget name="web_ribbon" title="Draft" bg_color="text-bg-warning" invisible="published or not active"/>
+            <div class="oe_title">
+              <h1><field name="name" readonly="1"/></h1>
+            </div>
+            <group>
+              <group string="Release">
+                <field name="platform"/>
+                <field name="version_name" placeholder="1.4.2"/>
+                <field name="build_number"/>
+                <field name="release_date"/>
+                <field name="store_url" widget="url"
+                       placeholder="https://play.google.com/store/apps/details?id=..."/>
+              </group>
+              <group string="Update Policy">
+                <field name="published"/>
+                <field name="force_update"/>
+                <field name="min_supported_build"/>
+                <field name="active" invisible="1"/>
+              </group>
+            </group>
+            <div class="alert alert-info" role="alert">
+              The app shows an update when its build is below a <b>published</b> build.
+              The update is <b>mandatory</b> when any newer published build is marked Mandatory Update,
+              or the app's build is below the latest build's Minimum Supported Build.
+            </div>
+            <notebook>
+              <page string="What's New" name="release_notes">
+                <field name="release_notes" placeholder="One change per line. Shown to the user in the update dialog."/>
+              </page>
+              <page string="Internal Note" name="note">
+                <field name="note"/>
+              </page>
+            </notebook>
+          </sheet>
+        </form>
+      </field>
+    </record>
+
+    <record id="view_mech_app_version_search" model="ir.ui.view">
+      <field name="name">mech.app.version.search</field>
+      <field name="model">mech.app.version</field>
+      <field name="arch" type="xml">
+        <search>
+          <field name="version_name"/>
+          <field name="build_number"/>
+          <filter name="android" string="Android" domain="[('platform', '=', 'android')]"/>
+          <filter name="ios" string="iOS" domain="[('platform', '=', 'ios')]"/>
+          <separator/>
+          <filter name="published" string="Published" domain="[('published', '=', True)]"/>
+          <filter name="draft" string="Draft" domain="[('published', '=', False)]"/>
+          <filter name="mandatory" string="Mandatory" domain="[('force_update', '=', True)]"/>
+          <separator/>
+          <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+          <group>
+            <filter name="group_platform" string="Platform" context="{'group_by': 'platform'}"/>
+          </group>
+        </search>
+      </field>
+    </record>
+
+    <record id="action_mech_app_version" model="ir.actions.act_window">
+      <field name="name">Mobile App Versions</field>
+      <field name="res_model">mech.app.version</field>
+      <field name="view_mode">list,form</field>
+      <field name="search_view_id" ref="view_mech_app_version_search"/>
+      <field name="help" type="html">
+        <p class="o_view_nocontent_smiling_face">Add the first app release</p>
+        <p>Add one record for each Play Store / App Store release. The mobile app checks this list
+           to tell users about new versions and mandatory updates.</p>
+      </field>
+    </record>
+
+    <menuitem id="menu_mech_app_version"
+              name="Mobile App Versions"
+              parent="hr.menu_human_resources_configuration"
+              action="action_mech_app_version"
+              groups="hr.group_hr_manager"
+              sequence="95"/>
+
+    <!-- Employee form > Mobile App tab: app build the employee is using -->
+    <record id="view_employee_form_mobile_app_version" model="ir.ui.view">
+      <field name="name">hr.employee.form.mobile.app.version</field>
+      <field name="model">hr.employee</field>
+      <field name="inherit_id" ref="jwt_provider2.view_employee_form_mobile_app"/>
+      <field name="arch" type="xml">
+        <xpath expr="//page[@name='mobile_app']/group" position="after">
+          <group string="App in Use">
+            <group>
+              <field name="mobile_app_platform"/>
+              <field name="mobile_app_version"/>
+            </group>
+            <group>
+              <field name="mobile_app_build"/>
+              <field name="mobile_app_last_seen"/>
+            </group>
+          </group>
+        </xpath>
+      </field>
+    </record>
+
+  </data>
+</odoo>

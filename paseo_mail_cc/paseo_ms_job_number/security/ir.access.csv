@@ -1,0 +1,4 @@
+id,name,model_id,group_id/id,operation,domain
+access_job_number_own,Job number: own records only,account.analytic.account,group_job_number_user,cru,"['|', ('plan_id.is_job_number_plan', '=', False), '|', ('user_id', '=', user.id), ('create_uid', '=', user.id)]"
+access_job_number_all,Job number: all records,account.analytic.account,group_job_number_manager,crud,
+access_job_number_dashboard,Job number dashboard: own,job.number.dashboard,group_job_number_user,crud,"[('user_id', '=', user.id)]"

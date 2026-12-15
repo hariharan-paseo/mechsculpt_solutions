@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paseo_target_dashboard_view_form" model="ir.ui.view">
+        <field name="name">paseo.target.dashboard.form</field>
+        <field name="model">paseo.target.dashboard</field>
+        <field name="arch" type="xml">
+            <form string="Target Dashboard" create="0" delete="0" duplicate="0"
+                  class="o_paseo_crm_dashboard o_paseo_target_dashboard o_paseo_theme_gray">
+                <field name="currency_id" invisible="1"/>
+                <field name="user_id" invisible="1"/>
+                <field name="date_from" invisible="1"/>
+                <field name="date_to" invisible="1"/>
+                <field name="has_targets" invisible="1"/>
+                <field name="is_exceeded" invisible="1"/>
+                <field name="is_running" invisible="1"/>
+                <field name="show_team_summary" invisible="1"/>
+                <field name="salesperson_field_missing" invisible="1"/>
+                <field name="has_comparison" invisible="1"/>
+                <field name="show_company_split" invisible="1"/>
+                <field name="is_target_manager" invisible="1"/>
+
+                <div class="o_paseo_wrap">
+                    <!-- ============ HEADER ============ -->
+                    <div class="o_paseo_header">
+                        <div class="o_paseo_header_left">
+                            <div class="o_paseo_logo"><i class="oi" title="Targets" data-icon="flag"/></div>
+                            <div>
+                                <h1 class="m-0">Targets</h1>
+                                <div class="o_paseo_header_sub">
+                                    <span class="o_paseo_company_chip o_paseo_company_chip_sm">
+                                        <i class="oi me-1" title="Business" data-icon="business"/>
+                                        <field name="company_names" readonly="1" nolabel="1"/>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="o_paseo_header_actions d-flex flex-wrap gap-2">
+                            <button name="action_open_targets" type="object" string="Manage Targets"
+                                    icon="flag" class="btn btn-sm o_paseo_btn_outline"
+                                    invisible="not is_target_manager"/>
+                            <button name="action_download_xlsx" type="object" string="Excel"
+                                    icon="download" class="btn btn-sm o_paseo_btn_outline"
+                                    title="Download this dashboard as an Excel workbook"/>
+                            <button name="action_download_pdf" type="object" string="PDF"
+                                    icon="print" class="btn btn-sm o_paseo_btn_outline"
+                                    title="Download this dashboard as a PDF report"/>
+                            <button name="action_open_report_wizard" type="object"
+                                    icon="tune" class="btn btn-sm o_paseo_btn_outline"
+                                    title="Choose report sections" aria-label="Report options"/>
+                            <button name="action_refresh" type="object" string="Refresh"
+                                    icon="refresh" class="btn btn-sm o_paseo_btn_solid"/>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-warning" role="alert" invisible="not salesperson_field_missing">
+                        No employee salesperson field is set for this basis, so nothing is counted.
+                        Choose it in Sales &gt; Configuration &gt; Settings &gt; Salesperson Targets.
+                    </div>
+
+                    <!-- ============ FILTERS (Option A: gray panel, company first) ============ -->
+                    <div class="o_paseo_tgt_filters">
+                        <div class="row g-3 align-items-stretch">
+                            <div class="col-12 col-xl-9">
+                                <div class="o_paseo_tgt_filter_panel">
+                                    <!-- row 1: company alone, full width (tags flow on one or two lines) -->
+                                    <div class="o_paseo_tgt_company_row">
+                                        <div class="o_paseo_filter_label">Company
+                                            <span class="o_paseo_tgt_label_hint">· from the company switcher</span></div>
+                                        <field name="company_ids" widget="many2many_tags"
+                                               options="{'no_create': True, 'no_open': True}"
+                                               placeholder="All allowed companies"/>
+                                    </div>
+
+                                    <!-- row 2: who + basis -->
+                                    <div class="o_paseo_tgt_panel_row">
+                                        <div class="row g-3 align-items-end">
+                                            <div class="col-12 col-md-6 col-xl-4" groups="paseo_ms_target.group_target_admin">
+                                                <div class="o_paseo_filter_label">Sales Person</div>
+                                                <field name="employee_id" placeholder="All sales persons"
+                                                       options="{'no_create': True, 'no_open': True}"/>
+                                            </div>
+                                            <div class="col-12 col-md-6 col-xl-4" groups="paseo_ms_target.group_target_admin">
+                                                <div class="o_paseo_filter_label">Sales Team</div>
+                                                <field name="team_id" placeholder="All teams"
+                                                       options="{'no_create': True, 'no_open': True}"/>
+                                            </div>
+                                            <div class="col-12 col-md-6 col-xl-4">
+                                                <div class="o_paseo_filter_label">Achievement From</div>
+                                                <field name="basis" widget="radio" options="{'horizontal': True}"
+                                                       class="o_paseo_tgt_segment"/>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- row 2: period -->
+                                    <div class="o_paseo_tgt_panel_row">
+                                        <div class="row g-3 align-items-end">
+                                            <div class="col-12 col-lg-auto">
+                                                <div class="o_paseo_filter_label">View</div>
+                                                <field name="period_type" widget="radio" options="{'horizontal': True}"
+                                                       class="o_paseo_tgt_segment"/>
+                                            </div>
+                                            <div class="col-6 col-lg-2">
+                                                <div class="o_paseo_filter_label">Financial Year</div>
+                                                <field name="year"/>
+                                            </div>
+                                            <div class="col-6 col-lg-2" invisible="period_type != 'month'">
+                                                <div class="o_paseo_filter_label">Month</div>
+                                                <field name="month"/>
+                                            </div>
+                                            <div class="col-6 col-lg-3" invisible="period_type != 'quarter'">
+                                                <div class="o_paseo_filter_label">Quarter</div>
+                                                <field name="quarter"/>
+                                            </div>
+                                            <div class="col-12 col-lg-auto">
+                                                <div class="o_paseo_tgt_nav">
+                                                    <button name="action_previous_period" type="object" icon="chevron_left"
+                                                            class="btn o_paseo_btn_outline o_paseo_btn_square" title="Previous period"/>
+                                                    <button name="action_current_period" type="object" string="This month"
+                                                            class="btn o_paseo_btn_outline" invisible="period_type != 'month'"/>
+                                                    <button name="action_current_period" type="object" string="This quarter"
+                                                            class="btn o_paseo_btn_outline" invisible="period_type != 'quarter'"/>
+                                                    <button name="action_current_period" type="object" string="This year"
+                                                            class="btn o_paseo_btn_outline" invisible="period_type != 'year'"/>
+                                                    <button name="action_next_period" type="object" icon="chevron_right"
+                                                            class="btn o_paseo_btn_outline o_paseo_btn_square" title="Next period"/>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- row 3: highlighted from / to + comparison toggle -->
+                                    <div class="o_paseo_tgt_panel_row o_paseo_tgt_range_row">
+                                        <div class="o_paseo_tgt_dates">
+                                            <i class="oi" title="Period" data-icon="calendar_today"/>
+                                            <span class="o_paseo_tgt_dates_lbl">From</span>
+                                            <field name="date_from_label" nolabel="1" readonly="1" class="o_paseo_tgt_dates_val"/>
+                                            <span class="o_paseo_tgt_dates_arrow">→</span>
+                                            <span class="o_paseo_tgt_dates_lbl">To</span>
+                                            <field name="date_to_label" nolabel="1" readonly="1" class="o_paseo_tgt_dates_val"/>
+                                        </div>
+                                        <span class="o_paseo_tgt_toggle ms-auto">
+                                            <field name="show_advanced" widget="boolean_toggle" nolabel="1"/>
+                                            <span>Comparison &amp; options</span>
+                                        </span>
+                                        <button name="action_clear_filters" type="object" string="Clear filters"
+                                                icon="undo" class="btn btn-sm o_paseo_btn_plain"/>
+                                    </div>
+
+                                    <!-- row 4: comparison & options (hidden by default) -->
+                                    <div class="o_paseo_tgt_compare_panel" invisible="not show_advanced">
+                                        <div class="row g-3 align-items-end">
+                                            <div class="col-12 col-md-4">
+                                                <div class="o_paseo_filter_label">Compare With</div>
+                                                <field name="compare_to" class="o_paseo_compare_to"/>
+                                            </div>
+                                            <div class="col-12 col-md-3">
+                                                <div class="o_paseo_filter_label">Show Amounts In</div>
+                                                <field name="display_currency_id" placeholder="Auto (company currency)"
+                                                       options="{'no_create': True, 'no_open': True}"/>
+                                            </div>
+                                            <div class="col-12 col-md-2">
+                                                <span class="o_paseo_tgt_compare_chip" invisible="not has_comparison">
+                                                    vs <field name="prev_label" nolabel="1" readonly="1"/>
+                                                </span>
+                                            </div>
+                                            <div class="col-12 col-md-3">
+                                                <span class="o_paseo_check">
+                                                    <field name="include_draft"/>
+                                                    <span class="ms-2">Include draft targets</span>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- RIGHT SIDE: TOP PERFORMERS -->
+                            <div class="col-12 col-xl-3">
+                                <div class="o_paseo_tgt_top_card">
+                                    <div class="o_paseo_tgt_top_title">TOP PERFORMERS</div>
+                                    <field name="top_performers_html" nolabel="1" readonly="1"/>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info o_paseo_tgt_shared_note" role="status" invisible="not shared_target_note">
+                        <field name="shared_target_note" nolabel="1" readonly="1"/>
+                    </div>
+                    <div class="alert alert-warning o_paseo_tgt_shared_note" role="status" invisible="not currency_note">
+                        <i class="oi me-1" title="Currency" data-icon="currency_exchange"/>
+                        <field name="currency_note" nolabel="1" readonly="1"/>
+                    </div>
+
+                    <!-- ============ EMPTY STATE ============ -->
+                    <div class="o_paseo_section o_paseo_tgt_empty" invisible="has_targets">
+                        <div class="o_paseo_tgt_empty_icon"><i class="oi" title="Targets" data-icon="flag"/></div>
+                        <h3>No targets for this period</h3>
+                        <p class="text-muted mb-3">
+                            Nobody has a confirmed target overlapping the selected period with these filters.
+                            Try another period, turn on "Comparison &amp; options" and tick "Include draft targets",
+                            or set targets for your sales persons.
+                        </p>
+                        <button name="action_open_targets" type="object" string="Set Targets"
+                                icon="add" class="btn btn-primary" invisible="not is_target_manager"/>
+                    </div>
+
+                    <!-- ============ AT A GLANCE ============ -->
+                    <div class="o_paseo_section o_paseo_section_sales" invisible="not has_targets">
+                        <div class="o_paseo_section_title">
+                            <i class="oi me-2" title="At a glance" data-icon="bar_chart"/>At a Glance
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-12 col-xl-6">
+                                <field name="summary_html" nolabel="1" readonly="1" class="o_paseo_tgt_html_card"/>
+                            </div>
+                            <div class="col-12 col-xl-6">
+                                <div class="row g-3 h-100">
+                                    <div class="col-12 col-sm-6">
+                                        <button name="action_view_target_lines" type="object"
+                                                class="btn o_paseo_kpi_card o_paseo_tone_info"
+                                                title="Open the target periods">
+                                            <div class="o_paseo_kpi_content">
+                                                <div class="o_paseo_kpi_label">Target</div>
+                                                <div class="o_paseo_kpi_value"><field name="target_amount" widget="monetary" options="{'currency_field': 'currency_id'}"/></div>
+                                                <div class="o_paseo_kpi_sub"><field name="salesperson_count"/> sales person(s) · click to open</div>
+                                            </div>
+                                            <span class="o_paseo_kpi_badge"><i class="oi" title="Flag" data-icon="flag"/></span>
+                                        </button>
+                                    </div>
+                                    <div class="col-12 col-sm-6">
+                                        <button name="action_view_documents" type="object"
+                                                class="btn o_paseo_kpi_card o_paseo_tone_success"
+                                                title="Open the counted sales orders / invoices">
+                                            <div class="o_paseo_kpi_content">
+                                                <div class="o_paseo_kpi_label">Achieved</div>
+                                                <div class="o_paseo_kpi_value"><field name="achieved_amount" widget="monetary" options="{'currency_field': 'currency_id'}"/></div>
+                                                <div class="o_paseo_kpi_sub"><field name="comparison_text"/></div>
+                                            </div>
+                                            <span class="o_paseo_kpi_badge"><i class="oi" title="Payments" data-icon="payments"/></span>
+                                        </button>
+                                    </div>
+                                    <div class="col-12 col-sm-6">
+                                        <div class="o_paseo_kpi_card o_paseo_tone_warning o_paseo_static" invisible="is_exceeded">
+                                            <div class="o_paseo_kpi_content">
+                                                <div class="o_paseo_kpi_label">Remaining</div>
+                                                <div class="o_paseo_kpi_value"><field name="balance_amount" widget="monetary" options="{'currency_field': 'currency_id'}"/></div>
+                                                <div class="o_paseo_kpi_sub">Still to achieve</div>
+                                            </div>
+                                            <span class="o_paseo_kpi_badge"><i class="oi" title="Hourglass Empty" data-icon="hourglass_empty"/></span>
+                                        </div>
+                                        <div class="o_paseo_kpi_card o_paseo_tone_success o_paseo_static" invisible="not is_exceeded">
+                                            <div class="o_paseo_kpi_content">
+                                                <div class="o_paseo_kpi_label">Exceeded By</div>
+                                                <div class="o_paseo_kpi_value"><field name="balance_amount" widget="monetary" options="{'currency_field': 'currency_id'}"/></div>
+                                                <div class="o_paseo_kpi_sub">Above target</div>
+                                            </div>
+                                            <span class="o_paseo_kpi_badge"><i class="oi" title="Trophy" data-icon="trophy"/></span>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-sm-6">
+                                        <div class="o_paseo_kpi_card o_paseo_tone_primary o_paseo_static" invisible="not is_running">
+                                            <div class="o_paseo_kpi_content">
+                                                <div class="o_paseo_kpi_label">Needed per Day</div>
+                                                <div class="o_paseo_kpi_value"><field name="required_per_day" widget="monetary" options="{'currency_field': 'currency_id'}"/></div>
+                                                <div class="o_paseo_kpi_sub"><field name="days_left"/> day(s) left in the period</div>
+                                            </div>
+                                            <span class="o_paseo_kpi_badge"><i class="oi" title="Speed" data-icon="speed"/></span>
+                                        </div>
+                                        <div class="o_paseo_kpi_card o_paseo_tone_primary o_paseo_static" invisible="is_running or not has_comparison">
+                                            <div class="o_paseo_kpi_content">
+                                                <div class="o_paseo_kpi_label">Previous Period</div>
+                                                <div class="o_paseo_kpi_value"><field name="prev_achieved_amount" widget="monetary" options="{'currency_field': 'currency_id'}"/></div>
+                                                <div class="o_paseo_kpi_sub">Achieved in <field name="prev_label"/></div>
+                                            </div>
+                                            <span class="o_paseo_kpi_badge"><i class="oi" title="History" data-icon="history"/></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ============ HIGHLIGHTS ============ -->
+                    <div class="o_paseo_section o_paseo_section_insights" invisible="not has_targets">
+                        <div class="o_paseo_section_title">
+                            <i class="oi me-2" title="Trophy" data-icon="trophy"/>Highlights
+                        </div>
+                        <field name="highlights_html" nolabel="1" readonly="1"/>
+                    </div>
+
+                    <!-- ============ LEADERBOARD ============ -->
+                    <div class="o_paseo_section o_paseo_section_summary" invisible="not has_targets">
+                        <div class="o_paseo_section_title o_paseo_tgt_lb_title">
+                            <span><i class="oi me-2" title="Leaderboard" data-icon="format_list_numbered"/>Sales Person Leaderboard</span>
+                            <div class="o_paseo_tgt_lb_filter">
+                                <field name="status_filter" widget="radio" options="{'horizontal': True}"
+                                       class="o_paseo_period_pills o_paseo_tgt_status_pills"/>
+                            </div>
+                            <div class="d-flex gap-2 ms-auto">
+                                <button name="action_download_xlsx" type="object" string="Excel"
+                                        icon="download" class="btn btn-sm o_paseo_btn_orange"
+                                        title="Download as Excel"/>
+                                <button name="action_view_target_lines" type="object" string="Open target periods"
+                                        class="btn btn-sm o_paseo_btn_orange"/>
+                            </div>
+                        </div>
+                        <field name="leaderboard_html" nolabel="1" readonly="1"/>
+                    </div>
+
+                    <!-- ============ ACHIEVEMENT BY COMPANY ============ -->
+                    <div class="o_paseo_section o_paseo_section_leads" invisible="not has_targets or not show_company_split">
+                        <div class="o_paseo_section_title">
+                            <i class="oi me-2" title="Companies" data-icon="business"/>Company-wise Attainment
+                            <span class="o_paseo_tgt_title_note">Per company · in the target currency</span>
+                        </div>
+                        <field name="company_split_html" nolabel="1" readonly="1"/>
+                    </div>
+
+                    <!-- ============ MONTHLY TREND ============ -->
+                    <div class="o_paseo_section o_paseo_section_invoices" invisible="not has_targets">
+                        <div class="o_paseo_section_title">
+                            <i class="oi me-2" title="Monthly Trend" data-icon="calendar_today"/>Monthly Trend
+                            <span class="o_paseo_tgt_title_note">Whole year · selected period highlighted</span>
+                        </div>
+                        <field name="trend_html" nolabel="1" readonly="1"/>
+                    </div>
+
+                    <!-- ============ TEAM SUMMARY ============ -->
+                    <div class="o_paseo_section o_paseo_section_expenses" invisible="not has_targets or not show_team_summary">
+                        <div class="o_paseo_section_title">
+                            <i class="oi me-2" title="Teams" data-icon="group"/>Team Summary
+                        </div>
+                        <field name="team_html" nolabel="1" readonly="1"/>
+                    </div>
+
+                    <p class="text-muted small mt-4 mb-0">
+                        Quarterly or yearly targets are spread evenly per day when you view a shorter period.
+                        Achievement is the untaxed amount of confirmed sales orders or posted invoices (minus credit notes),
+                        counted live, in the currency of the current company. Click the Target or Achieved card to open the records.
+                        Use Excel / PDF at the top to download exactly what you see.
+                    </p>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_paseo_target_dashboard" model="ir.actions.server">
+        <field name="name">Target Dashboard</field>
+        <field name="model_id" ref="paseo_ms_target.model_paseo_target_dashboard"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_open_dashboard()</field>
+    </record>
+</odoo>

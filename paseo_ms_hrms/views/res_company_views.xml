@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_company_form_hrms" model="ir.ui.view">
+        <field name="name">res.company.form.hrms</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="HR Settings" name="hr_settings" groups="hr.group_hr_manager">
+                    <separator string="Work Schedule (shifts)"/>
+                    <div class="mb-2">
+                        <button name="action_hrms_apply_schedule" type="object" class="btn btn-primary"
+                                string="Apply as Company Working Schedule"/>
+                        <span class="ms-2 text-muted" invisible="not hrms_calendar_id">Generated: <field name="hrms_calendar_id" class="d-inline"/></span>
+                    </div>
+                    <field name="hrms_shift_ids" context="{'default_company_id': id}">
+                        <list editable="bottom">
+                            <field name="name"/>
+                            <field name="day_from"/>
+                            <field name="day_to"/>
+                            <field name="hour_from" widget="float_time"/>
+                            <field name="hour_to" widget="float_time"/>
+                            <field name="break_from" widget="float_time" optional="show"/>
+                            <field name="break_to" widget="float_time" optional="show"/>
+                            <field name="hours_per_day" widget="float_time"/>
+                            <field name="weekly_hours" widget="float_time" sum="Weekly"/>
+                        </list>
+                    </field>
+                    <separator string="Overtime Policy"/>
+                    <field name="hrms_ot_policy_ids" context="{'default_company_id': id}">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="day_type"/>
+                            <field name="nationality_mode"/>
+                            <field name="country_ids" widget="many2many_tags" invisible="nationality_mode == 'all'"/>
+                            <field name="hour_from"/>
+                            <field name="hour_to"/>
+                            <field name="calc_type"/>
+                            <field name="fixed_rate" invisible="calc_type != 'fixed_rate'"/>
+                            <field name="multiplier" invisible="calc_type == 'fixed_rate'"/>
+                        </list>
+                    </field>
+                    <group string="Overtime">
+                        <field name="hrms_ot_approver_id"/>
+                        <field name="hrms_ot_hourly_divisor"/>
+                        <field name="hrms_ot_fixed_hourly_rate"/>
+                        <field name="hrms_ot_monthly_cap"/>
+                        <field name="hrms_ot_day_divisor"/>
+                        <field name="hrms_sunday_double_monday"/>
+                    </group>
+                    <group>
+                        <group string="Document Expiry Alerts">
+                            <field name="hrms_expiry_notice_days"/>
+                            <field name="hrms_expiry_cc_partner_ids" widget="many2many_tags"/>
+                        </group>
+                        <group string="Contract">
+                            <field name="hrms_contract_months"/>
+                        </group>
+                        <group string="Salary Slip">
+                            <field name="hrms_payday"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

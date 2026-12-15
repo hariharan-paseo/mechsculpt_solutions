@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Form view -->
+    <record id="sale_order_form_paseo_ms_sale" model="ir.ui.view">
+        <field name="name">sale.order.form.paseo.ms.sale</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form" />
+        <field name="arch" type="xml">
+            <!-- Both Confirm buttons open the Customer PO popup -->
+            <xpath expr="//header/button[@id='action_confirm']" position="attributes">
+                <attribute name="name">action_open_customer_po_wizard</attribute>
+            </xpath>
+            <xpath expr="//header/button[@name='action_confirm']" position="attributes">
+                <attribute name="name">action_open_customer_po_wizard</attribute>
+            </xpath>
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="attender" />
+                <field name="product_id" required="1" />
+                <field name="customer_po_number" readonly="1" />
+                <field name="job_number" invisible="1"/>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/column[@name='product_and_description']/field[@name='name']" position="attributes">
+                <attribute name="optional">hide</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list//field[@name='product_uom_id']" position="attributes">
+                <attribute name="options">{'quick_create': True}</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/column[@name='product_and_description']" position="after">
+                <field name="product_description" widget="paseo_list_html"/>
+            </xpath>
+             <xpath expr="//field[@name='order_line']/list/column[@name='product_and_description']" position="attributes">
+                  <attribute name="string">Product</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Quotation list view -->
+    <record id="sale_order_list_quote_paseo_ms_sale" model="ir.ui.view">
+        <field name="name">sale.order.list.quote.paseo.ms.sale</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_quotation_tree_with_onboarding" />
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="product_id" optional="show" />
+            </xpath>
+        </field>
+    </record>
+
+    <!--Order
+    list view -->
+    <record id="sale_order_list_order_paseo_ms_sale" model="ir.ui.view">
+        <field name="name">sale.order.list.order.paseo.ms.sale</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.sale_order_list_upload" />
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="product_id" optional="show" />
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Search view: Customer PO filters (applies to Quotations and Sales Orders) -->
+    <record id="sale_order_search_paseo_ms_sale" model="ir.ui.view">
+        <field name="name">sale.order.search.paseo.ms.sale</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_sales_order_filter" />
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="customer_po_number" />
+            </xpath>
+            <xpath expr="//search/group" position="before">
+                <separator />
+                <filter string="Customer PO Received" name="customer_po_received"
+                    domain="[('customer_po_number', '!=', False), ('customer_po_number', '!=', 'To be confirm in mail')]" />
+                <filter string="Customer PO Not Received" name="customer_po_not_received"
+                    domain="['|', ('customer_po_number', '=', False), ('customer_po_number', '=', 'To be confirm in mail')]" />
+            </xpath>
+        </field>
+    </record>
+</odoo>

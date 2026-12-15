@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================= Cash holders = petty cash journals ================= -->
+    <record id="view_petty_cash_holder_list" model="ir.ui.view">
+        <field name="name">account.journal.petty.cash.list</field>
+        <field name="model">account.journal</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list string="Cash Holders" create="0" delete="0"
+                  decoration-danger="petty_cash_status == 'negative'"
+                  decoration-warning="petty_cash_status in ('low', 'empty')">
+                <header>
+                    <button name="%(paseo_ms_petty_cash.action_petty_cash_holder_wizard)d" type="action"
+                            string="New Cash Holder" class="btn-primary" display="always"
+                            groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+                    <button name="action_petty_cash_send_funds" type="object" string="Send Funds"
+                            groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+                    <button name="%(paseo_ms_petty_cash.action_petty_cash_transfer_wizard)d" type="action"
+                            string="Holder Transfer" display="always"
+                            groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+                </header>
+                <field name="petty_cash_currency_id" column_invisible="1"/>
+                <field name="name" string="Holder"/>
+                <field name="petty_cash_employee_id" widget="many2one_avatar_employee"/>
+                <field name="petty_cash_department_id" optional="show"/>
+                <field name="code" optional="hide"/>
+                <field name="petty_cash_limit" optional="show"/>
+                <field name="petty_cash_received" optional="hide" sum="Total"/>
+                <field name="petty_cash_spent" optional="show" sum="Total"/>
+                <field name="petty_cash_returned" optional="hide" sum="Total"/>
+                <field name="petty_cash_transfer_in" optional="hide" sum="Total"/>
+                <field name="petty_cash_transfer_out" optional="hide" sum="Total"/>
+                <field name="petty_cash_pending" optional="show" sum="Total"/>
+                <field name="petty_cash_balance" sum="Total" decoration-bf="1"/>
+                <field name="petty_cash_balance_pct" widget="progressbar" optional="show"/>
+                <field name="petty_cash_status" widget="badge"
+                       decoration-success="petty_cash_status == 'healthy'"
+                       decoration-warning="petty_cash_status in ('low', 'empty')"
+                       decoration-danger="petty_cash_status == 'negative'"/>
+                <field name="petty_cash_last_date" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_petty_cash_holder_kanban" model="ir.ui.view">
+        <field name="name">account.journal.petty.cash.kanban</field>
+        <field name="model">account.journal</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <kanban create="0" class="o_pc_holder_kanban">
+                <field name="petty_cash_currency_id"/>
+                <field name="petty_cash_status"/>
+                <templates>
+                    <t t-name="card" class="p-0">
+                        <div t-attf-class="o_pc_card_strip o_pc_status_#{record.petty_cash_status.raw_value or 'healthy'}"/>
+                        <div class="p-3">
+                            <div class="d-flex align-items-center mb-2">
+                                <field name="petty_cash_avatar_128" widget="image" class="o_pc_avatar me-2"
+                                       options="{'img_class': 'rounded-circle object-fit-cover'}"/>
+                                <div class="flex-grow-1 overflow-hidden">
+                                    <field name="name" class="fw-bold text-truncate d-block"/>
+                                    <div class="text-muted small text-truncate"><field name="petty_cash_department_id"/></div>
+                                </div>
+                                <field name="petty_cash_status" widget="badge"
+                                       decoration-success="petty_cash_status == 'healthy'"
+                                       decoration-warning="petty_cash_status in ('low', 'empty')"
+                                       decoration-danger="petty_cash_status == 'negative'"/>
+                            </div>
+                            <div class="o_pc_card_balance">
+                                <span class="text-muted small text-uppercase">Cash in hand</span>
+                                <field name="petty_cash_balance" widget="monetary" class="o_pc_card_amount"/>
+                            </div>
+                            <field name="petty_cash_balance_pct" widget="progressbar" class="o_pc_card_progress"/>
+                            <div class="o_pc_card_stats">
+                                <div><span>Received</span><field name="petty_cash_received" widget="monetary"/></div>
+                                <div><span>Spent</span><field name="petty_cash_spent" widget="monetary"/></div>
+                                <div><span>Pending</span><field name="petty_cash_pending" widget="monetary"/></div>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_petty_cash_holder_form" model="ir.ui.view">
+        <field name="name">account.journal.petty.cash.form</field>
+        <field name="model">account.journal</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <form string="Cash Holder" create="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_petty_cash_send_funds" type="object" string="Send Funds" class="btn-primary"
+                            invisible="not active" groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+                    <button name="action_petty_cash_new_expense" type="object" string="Record Expense" invisible="not active"/>
+                    <button name="action_petty_cash_new_vendor_bill" type="object" string="Record Purchase Bill"
+                            invisible="not active" groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+                    <button name="action_petty_cash_transfer" type="object" string="Transfer to Holder" invisible="not active"/>
+                    <button name="action_petty_cash_return" type="object" string="Return Cash" invisible="not active"
+                            groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+                    <button name="action_petty_cash_print_statement" type="object" string="Statement" icon="print"/>
+                    <button name="action_petty_cash_archive" type="object" string="Close Holder" invisible="not active"
+                            groups="paseo_ms_petty_cash.group_petty_cash_manager"
+                            confirm="Close this petty cash holder? The cash in hand must be zero."/>
+                    <button name="action_petty_cash_unarchive" type="object" string="Reopen" invisible="active"
+                            groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_petty_cash_expenses" type="object" class="oe_stat_button" icon="receipt_long">
+                            <field name="petty_cash_expense_count" widget="statinfo" string="Expenses"/>
+                        </button>
+                        <button name="action_petty_cash_ledger" type="object" class="oe_stat_button" icon="list_alt">
+                            <div class="o_stat_info">
+                                <span class="o_stat_value">
+                                    <field name="petty_cash_balance" widget="monetary"
+                                           options="{'currency_field': 'petty_cash_currency_id'}"/>
+                                </span>
+                                <span class="o_stat_text">Ledger</span>
+                            </div>
+                        </button>
+                        <button name="action_petty_cash_vendor_bills" type="object" class="oe_stat_button" icon="request_quote"
+                                groups="paseo_ms_petty_cash.group_petty_cash_manager">
+                            <div class="o_stat_info"><span class="o_stat_text">Purchase Bills</span></div>
+                        </button>
+                        <button name="action_petty_cash_transfers" type="object" class="oe_stat_button" icon="swap_horiz"
+                                groups="paseo_ms_petty_cash.group_petty_cash_manager">
+                            <div class="o_stat_info"><span class="o_stat_text">Transfers</span></div>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Closed" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="petty_cash_avatar_128" widget="image" class="oe_avatar"/>
+                    <div class="oe_title">
+                        <label for="name" string="Holder"/>
+                        <h1><field name="name" placeholder="e.g. Petty Cash - Ravi"/></h1>
+                        <field name="petty_cash_job_title" class="text-muted"/>
+                    </div>
+                    <field name="active" invisible="1"/>
+                    <field name="is_petty_cash" invisible="1"/>
+                    <field name="type" invisible="1"/>
+                    <field name="petty_cash_currency_id" invisible="1"/>
+                    <group>
+                        <group string="Holder">
+                            <field name="petty_cash_employee_id" widget="many2one_avatar_employee" readonly="1"/>
+                            <field name="petty_cash_department_id"/>
+                            <field name="petty_cash_approver_id" widget="many2one_avatar_user"
+                                   options="{'no_create': True}"/>
+                            <field name="code" readonly="1" string="Journal Code"/>
+                            <field name="default_account_id" readonly="1" string="Cash Account"
+                                   groups="account.group_account_invoice"/>
+                            <field name="company_id" readonly="1" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="Rules">
+                            <field name="petty_cash_limit" options="{'currency_field': 'petty_cash_currency_id'}"/>
+                            <field name="petty_cash_allow_negative"/>
+                            <field name="petty_cash_status" widget="badge"
+                                   decoration-success="petty_cash_status == 'healthy'"
+                                   decoration-warning="petty_cash_status in ('low', 'empty')"
+                                   decoration-danger="petty_cash_status == 'negative'"/>
+                            <field name="petty_cash_last_date"/>
+                        </group>
+                    </group>
+                    <div class="o_pc_holder_figures">
+                        <div><span>Received</span><field name="petty_cash_received" widget="monetary" options="{'currency_field': 'petty_cash_currency_id'}"/></div>
+                        <div><span>Spent</span><field name="petty_cash_spent" widget="monetary" options="{'currency_field': 'petty_cash_currency_id'}"/></div>
+                        <div><span>Returned</span><field name="petty_cash_returned" widget="monetary" options="{'currency_field': 'petty_cash_currency_id'}"/></div>
+                        <div><span>From Holders</span><field name="petty_cash_transfer_in" widget="monetary" options="{'currency_field': 'petty_cash_currency_id'}"/></div>
+                        <div><span>To Holders</span><field name="petty_cash_transfer_out" widget="monetary" options="{'currency_field': 'petty_cash_currency_id'}"/></div>
+                        <div><span>Pending Approval</span><field name="petty_cash_pending" widget="monetary" options="{'currency_field': 'petty_cash_currency_id'}"/></div>
+                        <div class="o_pc_hl"><span>Cash In Hand</span><field name="petty_cash_balance" widget="monetary" options="{'currency_field': 'petty_cash_currency_id'}"/></div>
+                        <div><span>Available</span><field name="petty_cash_available" widget="monetary" options="{'currency_field': 'petty_cash_currency_id'}"/></div>
+                    </div>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_petty_cash_holder_search" model="ir.ui.view">
+        <field name="name">account.journal.petty.cash.search</field>
+        <field name="model">account.journal</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <search string="Cash Holders">
+                <field name="name" string="Holder"/>
+                <field name="petty_cash_employee_id"/>
+                <field name="petty_cash_department_id"/>
+                <filter name="my" string="My Petty Cash" domain="[('petty_cash_user_id', '=', uid)]"/>
+                <separator/>
+                <filter name="archived" string="Closed" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_department" string="Department" context="{'group_by': 'petty_cash_department_id'}"/>
+                    <filter name="group_company" string="Company" context="{'group_by': 'company_id'}"
+                            groups="base.group_multi_company"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_holder" model="ir.actions.act_window">
+        <field name="name">Cash Holders</field>
+        <field name="res_model">account.journal</field>
+        <field name="path">petty-cash-holders</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="domain">[('is_petty_cash', '=', True)]</field>
+        <field name="context">{'default_is_petty_cash': True, 'default_type': 'cash'}</field>
+        <field name="search_view_id" ref="view_petty_cash_holder_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'kanban', 'view_id': ref('view_petty_cash_holder_kanban')}),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_petty_cash_holder_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_petty_cash_holder_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create your first cash holder</p>
+            <p>Each holder is a standard Cash journal linked to an employee. Use <b>New Cash Holder</b>.</p>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_holder_my" model="ir.actions.act_window">
+        <field name="name">My Petty Cash</field>
+        <field name="res_model">account.journal</field>
+        <field name="view_mode">kanban,form</field>
+        <field name="domain">[('is_petty_cash', '=', True), ('petty_cash_user_id', '=', uid)]</field>
+        <field name="search_view_id" ref="view_petty_cash_holder_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'kanban', 'view_id': ref('view_petty_cash_holder_kanban')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_petty_cash_holder_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_empty_folder">No petty cash assigned to you</p>
+            <p>Ask your manager to create a cash holder for you.</p>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_holder_balances" model="ir.actions.act_window">
+        <field name="name">Holder Balances</field>
+        <field name="res_model">account.journal</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('is_petty_cash', '=', True)]</field>
+        <field name="search_view_id" ref="view_petty_cash_holder_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_petty_cash_holder_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_petty_cash_holder_form')})]"/>
+    </record>
+
+    <!-- accountants can flag a cash journal from the standard journal form too -->
+    <record id="view_account_journal_form_petty_cash" model="ir.ui.view">
+        <field name="name">account.journal.form.petty.cash</field>
+        <field name="model">account.journal</field>
+        <field name="inherit_id" ref="account.view_account_journal_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='type']" position="after">
+                <field name="is_petty_cash" invisible="type != 'cash'"/>
+                <field name="petty_cash_employee_id" invisible="not is_petty_cash" required="is_petty_cash"/>
+                <field name="petty_cash_limit" invisible="not is_petty_cash"/>
+                <field name="is_petty_cash_owner" invisible="type not in ('bank', 'cash') or is_petty_cash"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

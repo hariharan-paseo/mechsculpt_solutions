@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="report_job_card">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="company" t-value="o.company_id or env.company"/>
+
+                <!-- Header: repeats automatically on every page, logo from the project's company -->
+                <div class="header" style="font-family:'Times New Roman',serif;">
+                    <div style="text-align:left;">
+                        <img t-if="company.logo"
+                             t-att-src="image_data_uri(company.logo)"
+                             style="max-height:70px; max-width:260px;" alt="Logo"/>
+                    </div>
+                    <div style="border-top:2px solid #333; margin-top:4px;"/>
+                </div>
+
+                <div class="article"
+                     t-att-data-oe-model="o._name"
+                     t-att-data-oe-id="o.id"
+                     t-att-data-oe-lang="o.env.context.get('lang')">
+                    <style>
+                        .jc { font-family:'Times New Roman',serif; font-size:16px; color:#000; }
+                        .jc-title { text-align:center; color:#0b72c4; font-size:30px; margin:6px 0 14px 0; }
+                        table.jc-head { width:100%; border-collapse:collapse; }
+                        table.jc-head tr { page-break-inside:avoid; }
+                        table.jc-head td { border:1px solid #000; padding:8px 10px; height:34px; font-size:16px; }
+                        table.jc-head td.lbl { font-weight:bold; width:20%; }
+                        .jc-box { border:1px solid #000; padding:10px 14px; margin-top:16px; }
+                        .jc-box h4 { font-size:17px; font-weight:bold; margin:6px 0 8px 0; page-break-after:avoid; }
+                        .jc-box ol { margin:0 0 10px 0; padding-left:34px; }
+                        .jc-box li { line-height:1.5; page-break-inside:avoid; }
+                        table.jc-sign { width:100%; border-collapse:collapse; margin-top:30px; page-break-inside:avoid; }
+                        table.jc-sign tr { page-break-inside:avoid; }
+                        table.jc-sign td { border:1px solid #000; padding:5px 8px; font-size:16px; }
+                    </style>
+
+                    <div class="jc">
+                        <div class="jc-title">JOB CARD</div>
+
+                        <table class="jc-head">
+                            <tr>
+                                <td class="lbl">JOB NUMBER:</td><td>JB-0123-26</td>
+                                <td class="lbl">CLIENT:</td><td>YTL</td>
+                            </tr>
+                            <tr>
+                                <td class="lbl">SALES PIC:</td><td>Mr.Dhana</td>
+                                <td class="lbl">DELIVERY DATE:</td><td></td>
+                            </tr>
+                            <tr>
+                                <td class="lbl">DESIGN PIC:</td><td></td>
+                                <td class="lbl">SHOP DWG. EST. DATE:</td><td></td>
+                            </tr>
+                            <tr>
+                                <td class="lbl">PURCHASING PIC:</td><td>Mr.Faz / Mr.Akil</td>
+                                <td class="lbl">TEAM LEADER:</td><td>Muthu</td>
+                            </tr>
+                            <tr>
+                                <td></td><td></td>
+                                <td class="lbl">MAN HOUR:</td><td></td>
+                            </tr>
+                            <tr>
+                                <td class="lbl">DESCRIPTION:</td>
+                                <td colspan="3">REPLACE &amp; INSTALLATION OF NEW UPVC PIPE LINE WORK@CWP 30B</td>
+                            </tr>
+                        </table>
+
+                        <div class="jc-box">
+                            <h4>SCOPE OF WORK:</h4>
+                            <ol>
+                                <li>Mobilize materials, tools and equipment to site.</li>
+                                <li>To Procure the UPVC Piping, Flange connection, valve c/w fitting material, GI C Channel.</li>
+                                <li>Deploy the skilled Manpower Team in site.</li>
+                                <li>Joint site survey with client to confirm the UPVC Piping Replacement locations.</li>
+                                <li>Dismantle remove and disposable the existing pipe line.</li>
+                                <li>Fabricate and install the support frame with concrete plinth.</li>
+                                <li>Install the UPVC Pipe line system as required by customer.</li>
+                                <li>Reinstatement the piping system.</li>
+                                <li>Demobilize the material, tools, and equipment from the site.</li>
+                                <li>To housekeeping and handover to client.</li>
+                            </ol>
+
+                            <h4>SCAFFOLD SCOPE OF WORK:</h4>
+                            <ol>
+                                <li>To mobilize the materials, tools and equipment to the site.</li>
+                                <li>Erect the scaffolding Platform for location access the PVC Piping location.</li>
+                                <li>Scaffolding size 10x3x4 = 120m³.</li>
+                                <li>Dismantle the materials tools from the site location.</li>
+                                <li>To housekeeping and handover to client.</li>
+                            </ol>
+                        </div>
+
+                        <div class="jc-box">
+                            <h4>MAN POWER AND QUALIFICATION (SIC / SOC):</h4>
+                            <ol>
+                                <li>SW</li>
+                                <li>Fitter</li>
+                                <li>GW</li>
+                                <li>Scaffold Supervisor</li>
+                                <li>Erector</li>
+                            </ol>
+                        </div>
+
+                        <div class="jc-box">
+                            <h4>MATERIALS:</h4>
+                            <ol>
+                                <li>UPVC Pipes</li>
+                                <li>Flanges</li>
+                                <li>Valves</li>
+                                <li>Fitting Material</li>
+                                <li>GI C channel 100x50x5mm</li>
+                                <li>Base plate</li>
+                                <li>Cement, sand, aggregate, steel rebar, anchor bolts</li>
+                                <li>Support brackets</li>
+                                <li>Scaffolding tubes, couplers, base plates, platforms and guard rails</li>
+                                <li>Barricade tape</li>
+                            </ol>
+                        </div>
+
+                        <div class="jc-box">
+                            <h4>INSTRUMENTS:</h4>
+                            <ol>
+                                <li>Measuring tape</li>
+                                <li>Sprit level</li>
+                            </ol>
+                        </div>
+
+                        <div class="jc-box">
+                            <h4>TOOLS &amp; EQUIPMENTS:</h4>
+                            <ol>
+                                <li>UPVC Pipe cutter</li>
+                                <li>Deburring tool</li>
+                                <li>File</li>
+                                <li>Emery sheet</li>
+                                <li>Adjustable spanner</li>
+                                <li>Pliers</li>
+                                <li>Clamps</li>
+                                <li>Solvent cement</li>
+                                <li>UPVC cleaner</li>
+                                <li>Welding Machine</li>
+                                <li>Scaffold spanner</li>
+                                <li>Hammer</li>
+                                <li>Drill machine</li>
+                                <li>DB Box</li>
+                                <li>Tool Lanyards</li>
+                            </ol>
+                        </div>
+
+                        <div class="jc-box">
+                            <h4>PPE:</h4>
+                            <ol>
+                                <li>Safety Shoe</li>
+                                <li>Helmet</li>
+                                <li>Goggles</li>
+                                <li>Hand Gloves</li>
+                                <li>Vest</li>
+                                <li>Body Harness</li>
+                            </ol>
+                        </div>
+
+                        <div class="jc-box">
+                            <h4>REPORT:</h4>
+                            <ol>
+                                <li>Photo with Date time Stamp</li>
+                            </ol>
+                        </div>
+
+                        <table class="jc-sign">
+                            <tr>
+                                <td>Prepared By:</td><td>Prakash</td>
+                                <td>Reviewed By:</td><td>Dhanagopal</td>
+                            </tr>
+                            <tr>
+                                <td>Date:</td><td>16.10.26</td>
+                                <td>Date:</td><td>16.10.26</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

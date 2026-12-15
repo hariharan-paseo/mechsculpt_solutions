@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Category (section in the user form) -->
+    <record id="module_category_daily_purchase" model="ir.module.category">
+        <field name="name">Daily Purchase</field>
+        <field name="sequence">50</field>
+    </record>
+
+    <!-- Privilege = the selection field in the user form -->
+    <record id="res_groups_privilege_daily_purchase" model="res.groups.privilege">
+        <field name="name">Daily Purchase</field>
+        <field name="category_id" ref="module_category_daily_purchase"/>
+    </record>
+
+    <!-- User: own documents -->
+    <record id="group_daily_purchase_user" model="res.groups">
+        <field name="name">User: Own Documents Only</field>
+        <field name="privilege_id" ref="res_groups_privilege_daily_purchase"/>
+    </record>
+
+    <!-- Administrator: all records -->
+    <record id="group_daily_purchase_admin" model="res.groups">
+        <field name="name">Administrator</field>
+        <field name="privilege_id" ref="res_groups_privilege_daily_purchase"/>
+        <field name="implied_ids" eval="[(4, ref('group_daily_purchase_user'))]"/>
+    </record>
+
+</odoo>

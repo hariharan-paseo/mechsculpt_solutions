@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_paseo_ms_expense_report_wizard_form" model="ir.ui.view">
+        <field name="name">paseo.ms.expense.report.wizard.form</field>
+        <field name="model">paseo.ms.expense.report.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Expense Tax Report">
+                <group>
+                    <group>
+                        <field name="company_ids" widget="many2many_tags"
+                               options="{'no_create': True, 'no_open': True}"/>
+                        <field name="date_from"/>
+                        <field name="date_to"/>
+                        <field name="product_ids" widget="many2many_tags"
+                               options="{'no_create': True}"/>
+                    </group>
+                    <group>
+                        <field name="user_id" options="{'no_create': True, 'no_open': True}"/>
+                        <field name="employee_id" options="{'no_create': True}"/>
+                        <field name="analytic_account_id" options="{'no_create': True}"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_download_report" type="object"
+                            string="Download" class="btn-primary" invisible="1"/>
+                    <button name="action_download_template" type="object"
+                            string="Download" class="btn-primary"/>
+                    <button string="Close" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_paseo_ms_expense_report_wizard" model="ir.actions.act_window">
+        <field name="name">Expense Tax Report</field>
+        <field name="res_model">paseo.ms.expense.report.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_paseo_ms_expense_report"
+              name="Expense tax report"
+              parent="hr_expense.menu_hr_expense_reports"
+              action="action_paseo_ms_expense_report_wizard"
+              sequence="50"/>
+</odoo>

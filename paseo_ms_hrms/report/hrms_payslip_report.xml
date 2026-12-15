@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paperformat_hrms_payslip" model="report.paperformat">
+        <field name="name">HRMS Salary Slip (A4 portrait)</field>
+        <field name="default" eval="False"/>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">10</field>
+        <field name="margin_bottom">10</field>
+        <field name="margin_left">10</field>
+        <field name="margin_right">10</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <record id="action_report_hrms_payslip" model="ir.actions.report">
+        <field name="name">Salary Slip (Company Format)</field>
+        <field name="model">hr.payslip</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">paseo_ms_hrms.report_hrms_payslip</field>
+        <field name="print_report_name">'Salary Slip - %s - %s' % (object.employee_id.name, object.date_to.strftime('%b %Y'))</field>
+        <field name="paperformat_id" ref="paperformat_hrms_payslip"/>
+        <field name="binding_model_id" ref="hr_payroll.model_hr_payslip"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[(4, ref('hr_payroll.group_hr_payroll_user'))]"/>
+    </record>
+
+    <record id="action_server_print_hrms_payslip" model="ir.actions.server">
+        <field name="name">Print Salary Slip (Company Format)</field>
+        <field name="model_id" ref="hr_payroll.model_hr_payslip"/>
+        <field name="binding_model_id" ref="hr_payroll.model_hr_payslip"/>
+        <field name="binding_view_types">list,form</field>
+        <field name="state">code</field>
+        <field name="code">action = records.action_print_hrms_payslip()</field>
+        <field name="group_ids" eval="[(4, ref('hr_payroll.group_hr_payroll_user'))]"/>
+    </record>
+
+    <!-- One salary slip. All amounts / rows come from hr.payslip._hrms_report_values(). -->
+    <template id="report_hrms_payslip_document">
+        <t t-set="v" t-value="o._hrms_report_values()"/>
+        <t t-set="company" t-value="v['company']"/>
+        <div class="page hrms-slip">
+            <style>
+                .hrms-slip { font-family: 'Times New Roman', 'Liberation Serif', Times, serif; font-size: 9pt; color: #000; }
+                .hrms-slip table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0; }
+                .hrms-slip td { border: 1px solid #000; padding: 1px 4px; height: 17px; vertical-align: middle;
+                                overflow: hidden; white-space: nowrap; line-height: 1.15; }
+                .hrms-slip td.nb { border: none; }
+                .hrms-slip .gap { margin-top: 3px; }
+                .hrms-slip .b { font-weight: bold; }
+                .hrms-slip .c { text-align: center; }
+                .hrms-slip .r { text-align: right; }
+                .hrms-slip .hd { text-align: center; font-weight: bold; }
+                .hrms-slip .sec { font-weight: bold; text-decoration: underline; }
+                .hrms-slip .sm { font-size: 7pt; font-weight: bold; text-align: center; white-space: normal; line-height: 1.05; }
+                .hrms-slip .lm { font-weight: bold; text-decoration: underline; text-align: center; }
+                .hrms-slip .sig { vertical-align: bottom; text-align: center; font-weight: bold; font-size: 8pt; padding-bottom: 3px; }
+                .hrms-slip .addr td { border: none; height: 15px; }
+                .hrms-slip .note { font-size: 7.5pt; white-space: normal; height: auto; padding: 3px 4px; line-height: 1.3; }
+            </style>
+
+            <!-- ============ letterhead ============ -->
+            <table>
+                <colgroup><col style="width:42%"/><col style="width:58%"/></colgroup>
+                <tr>
+                    <td class="nb" style="vertical-align: middle;">
+                        <img t-if="company.logo" t-att-src="image_data_uri(company.logo)"
+                             style="max-height: 62px; max-width: 95%;" alt="Logo"/>
+                    </td>
+                    <td style="padding: 2px 6px;">
+                        <table class="addr">
+                            <tr><td t-out="company.name"/></tr>
+                            <tr t-foreach="v['address_lines']" t-as="line"><td t-out="line"/></tr>
+                            <tr t-if="company.phone"><td>Tel : <t t-out="company.phone"/></td></tr>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+
+            <!-- ============ period ============ -->
+            <table class="gap">
+                <tr><td class="hd" style="font-size: 10pt;">SALARY FOR THE PERIOD OF <t t-out="v['period']"/></td></tr>
+            </table>
+
+            <!-- ============ worker particulars ============ -->
+            <table class="gap">
+                <colgroup>
+                    <col style="width:17%"/><col style="width:33%"/><col style="width:24%"/><col style="width:26%"/>
+                </colgroup>
+                <tr><td colspan="4" class="b">WORKER PARTICULARS</td></tr>
+                <tr><td>NAME</td><td t-out="v['name']"/>
+                    <td class="r">JOB TITLE:</td><td t-out="v['job_title']"/></tr>
+                <tr><td>I/C FIN No.</td><td t-out="v['ic_no']"/>
+                    <td class="r">PAY DAY:</td><td t-out="v['pay_day']"/></tr>
+                <tr><td>EMPLOYEE NO. :</td><td t-out="v['employee_no']"/>
+                    <td class="r">DATE OF COMMENCEMENT:</td><td t-out="v['commence']"/></tr>
+            </table>
+
+            <!-- ============ EARNINGS | DEDUCTION | EMPLOYER ============ -->
+            <table class="gap">
+                <colgroup>
+                    <!-- earnings: label | rate or days | hours | amount -->
+                    <col style="width:19%"/><col style="width:9%"/><col style="width:7%"/><col style="width:10%"/>
+                    <!-- deduction: label | amount -->
+                    <col style="width:17%"/><col style="width:9%"/>
+                    <!-- employer / leave: description | current | cumulative -->
+                    <col style="width:13%"/><col style="width:8%"/><col style="width:8%"/>
+                </colgroup>
+                <tr t-foreach="v['grid']" t-as="row">
+                    <td t-foreach="row" t-as="cell"
+                        t-att-colspan="cell['cs']" t-att-rowspan="cell['rs']" t-att-class="cell['c']"
+                        t-out="cell['t']"/>
+                </tr>
+            </table>
+
+            <!-- ============ note / remarks ============ -->
+            <table>
+                <tr><td class="note">
+                    Please examine this pay voucher immediately. If no discrepancy is reported within 3 working days
+                    from the date of the payment, it will be considered as correct. For payments by GIRO, where the
+                    payment due date falls on a Sunday or a public holiday, payment will be made on the next working day.
+                </td></tr>
+                <tr><td class="nb b" style="padding-top: 6px; white-space: normal;">
+                    Remarks: <span style="font-weight: normal;" t-out="v['remarks']"/>
+                </td></tr>
+            </table>
+        </div>
+    </template>
+
+    <template id="report_hrms_payslip">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <!-- one article per payslip = one page per payslip, no company header/footer -->
+                <div class="article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id"
+                     t-att-data-oe-lang="o.env.context.get('lang')">
+                    <t t-call="paseo_ms_hrms.report_hrms_payslip_document"/>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

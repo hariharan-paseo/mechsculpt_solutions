@@ -1,0 +1,24 @@
+@media print {
+    .o_main_table tr,
+    .o_main_table td {
+        page-break-inside: auto !important;
+        break-inside: auto !important;
+    }
+    .o_product_description,
+    .o_product_description div,
+    .o_product_description p,
+    .o_product_description span,
+    .o_product_description ul,
+    .o_product_description li {
+        page-break-inside: auto !important;
+        break-inside: auto !important;
+        white-space: normal !important;
+        height: auto !important;
+        max-height: none !important;
+    }
+    .o_product_description p {
+        margin-bottom: 0;
+        orphans: 2;
+        widows: 2;
+    }
+}

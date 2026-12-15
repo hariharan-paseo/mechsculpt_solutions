@@ -1,0 +1,1085 @@
+// ============================================================
+// Paseo CRM Dashboard - Petty Cash style, full width,
+// white background, black headings, white text in cards
+// ============================================================
+
+@mixin paseo-gradient-card($c1, $c2) {
+    background: linear-gradient(135deg, $c1 0%, $c2 100%) !important;
+    color: #fff !important;
+    border: none !important;
+
+    .o_paseo_kpi_label,
+    .o_paseo_kpi_value,
+    .o_paseo_kpi_value .o_field_widget,
+    .o_paseo_kpi_sub,
+    .o_paseo_kpi_sub .o_field_widget,
+    .o_paseo_kpi_sub .o_field_widget span {
+        color: #fff !important;
+    }
+    .o_paseo_kpi_label { opacity: 0.92; }
+    .o_paseo_kpi_badge {
+        background: rgba(255, 255, 255, 0.2) !important;
+        color: #fff !important;
+    }
+    &::after { background: rgba(255, 255, 255, 0.12); }
+}
+
+@mixin paseo-section($accent) {
+    border-top: 3px solid $accent !important;
+    .o_paseo_section_title i { color: $accent; }
+}
+
+.o_paseo_crm_dashboard {
+
+    // ========== FULL WIDTH + WHITE BACKGROUND ==========
+    &.o_form_view,
+    .o_form_renderer,
+    .o_form_nosheet {
+        max-width: none !important;
+        width: 100%;
+        background: #fff !important;
+    }
+
+    .o_paseo_wrap {
+        width: 100%;
+        max-width: none;
+        padding: 1.25rem 1.75rem 2.5rem;
+        background: #fff !important;
+    }
+
+    // ========== HEADER ==========
+    .o_paseo_header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .o_paseo_header_left {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+
+.o_paseo_logo {
+    width: 3.2rem;
+    height: 3.2rem;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.9rem;
+    background: #292a34;
+    border: 1px solid #484954;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+/* First ribbon */
+.o_paseo_logo::before {
+    content: "";
+    position: absolute;
+    width: 2.25rem;
+    height: 2.25rem;
+    background: #18c7b5;
+    clip-path: polygon(
+        0 24%, 25% 0, 100% 0,
+        100% 22%, 48% 75%, 25% 52%
+    );
+}
+
+/* Second ribbon */
+.o_paseo_logo::after {
+    content: "";
+    position: absolute;
+    width: 1.75rem;
+    height: 1.75rem;
+    background: #55e4c2;
+    clip-path: polygon(
+        0 35%, 30% 5%, 100% 65%,
+        72% 95%, 42% 70%, 20% 90%
+    );
+    transform: translate(0.2rem, 0.25rem);
+}
+
+
+    h1 {
+        font-weight: 700;
+        font-size: 1.7rem;
+        line-height: 1.1;
+        color: #000 !important;
+    }
+
+    .o_paseo_header_sub {
+        margin-top: 0.3rem;
+    }
+
+   // ========== READ-ONLY COMPANY NAME ==========
+.o_paseo_company_chip {
+    display: flex;
+    align-items: center;
+    min-height: 2.1rem;
+    padding: 0.3rem 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    color: #495057;
+    font-weight: 500;
+    font-size: 1rem;
+    cursor: default;
+    user-select: none;
+
+    .o_field_widget {
+        width: auto;
+        display: inline;
+        margin: 0;
+        color: inherit;
+        font-weight: inherit;
+    }
+
+    &.o_paseo_company_chip_sm {
+        display: inline-flex;
+        min-height: 0;
+        padding: 0;
+        font-size: 1rem;
+    }
+}
+    // ========== FILTERS ==========
+   .o_paseo_filters {
+    background: linear-gradient(135deg, #fff8f1 0%, #ffefd9 100%) !important;
+    border: 1px solid #f5d9b8 !important;
+    border-radius: 1rem;
+    padding: 1rem 1.5rem 1.25rem;
+    box-shadow: 0 1px 4px rgba(245, 158, 11, 0.08);
+
+    .o_paseo_filter_label {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-weight: 600;
+        color: #9a5b1a !important;
+        margin-bottom: 0.25rem;
+    }
+
+    .o_field_widget {
+        margin-bottom: 0;
+        color: #212529 !important;
+
+        input,
+        select { color: #212529 !important; }
+        input::placeholder { color: #6c757d !important; }
+    }
+
+    .o_paseo_check {
+        display: flex;
+        align-items: center;
+        min-height: 2rem;
+        color: #212529 !important;
+    }
+
+    // Period selection shown as pill buttons
+    .o_paseo_period_pills {
+        .o_field_radio,
+        &.o_field_radio {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+        }
+
+        .o_radio_item {
+            position: relative;
+            margin: 0;
+            padding: 0;
+
+            input {
+                position: absolute;
+                opacity: 0;
+                pointer-events: none;
+            }
+
+            label {
+                display: inline-block;
+                margin: 0;
+                padding: 0.3rem 0.85rem;
+                border-radius: 0.5rem;
+                border: 1px solid #f0d4b0;
+                background: #fff;
+                color: #212529;
+                font-size: 0.85rem;
+                cursor: pointer;
+                transition: all 0.15s ease;
+
+                &:hover {
+                    border-color: #e67e22;
+                    color: #e67e22;
+                }
+            }
+
+            input:checked + label {
+                background: #e67e22;
+                border-color: #e67e22;
+                color: #fff;
+                font-weight: 600;
+                box-shadow: 0 2px 6px rgba(230, 126, 34, 0.35);
+            }
+        }
+    }
+}
+    // ========== SECTIONS ==========
+    .o_paseo_section {
+        margin-top: 1.5rem;
+        padding: 1.1rem 1.4rem 1.4rem;
+        border-radius: 1rem;
+        background: #fff !important;
+        border: 1px solid #e3e6ea;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+    }
+
+    .o_paseo_section_title {
+        font-size: 1.05rem;
+        font-weight: 600;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        color: #000 !important;
+    }
+
+    .o_paseo_section_flow     { @include paseo-section(#6f42c1); }
+    .o_paseo_section_leads    { @include paseo-section(#0d6efd); }
+    .o_paseo_section_rates    { @include paseo-section(#6c757d); }
+    .o_paseo_section_sales    { @include paseo-section(#198754); }
+    .o_paseo_section_invoices { @include paseo-section(#6f42c1); }
+    .o_paseo_section_expenses { @include paseo-section(#fd7e14); }
+    .o_paseo_section_summary  { @include paseo-section(#495057); }
+
+    // ========== PIPELINE FLOW STRIP ==========
+    .o_paseo_flow {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 0.75rem;
+
+        @media (max-width: 1199px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        @media (max-width: 575px)  { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .o_paseo_flow_item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+        padding: 0.7rem 0.9rem;
+        border-radius: 0.7rem;
+        border-left: 4px solid var(--flow-color, #6c757d);
+        background: #f6f7f9;
+
+        .o_paseo_flow_label {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #495057 !important;
+        }
+        .o_paseo_flow_value {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--flow-color, #212529);
+            .o_field_widget { color: inherit; }
+        }
+
+        &.o_flow_info    { --flow-color: #0d6efd; }
+        &.o_flow_primary { --flow-color: #6f42c1; }
+        &.o_flow_success { --flow-color: #198754; }
+        &.o_flow_danger  { --flow-color: #dc3545; }
+        &.o_flow_end {
+            background: linear-gradient(135deg, #198754, #146c43);
+            border-left-color: transparent;
+            .o_paseo_flow_label,
+            .o_paseo_flow_value,
+            .o_paseo_flow_value .o_field_widget { color: #fff !important; }
+        }
+    }
+
+    // ========== KPI CARDS ==========
+    .o_paseo_kpi_card {
+        display: block;
+        width: 100%;
+        height: 100%;
+        min-height: 7.2rem;
+        text-align: left;
+        padding: 1.1rem 1.25rem;
+        border-radius: 0.9rem;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        border: none;
+
+        // decorative circle (like Petty Cash)
+        &::after {
+            content: "";
+            position: absolute;
+            right: -1.6rem;
+            bottom: -2.2rem;
+            width: 7rem;
+            height: 7rem;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        &:not(.o_paseo_static):hover {
+            transform: translateY(-4px);
+            box-shadow: 0 14px 26px rgba(0, 0, 0, 0.2);
+        }
+
+        .o_paseo_kpi_content {
+            position: relative;
+            z-index: 1;
+            padding-right: 3.2rem;
+        }
+
+        .o_paseo_kpi_label {
+            font-size: 0.74rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 600;
+            margin-bottom: 0.2rem;
+        }
+
+        .o_paseo_kpi_value {
+            font-size: 1.95rem;
+            font-weight: 700;
+            line-height: 1.15;
+            margin: 0.15rem 0;
+            .o_field_widget { font-size: inherit; font-weight: inherit; }
+        }
+
+        .o_paseo_kpi_sub {
+            font-size: 0.8rem;
+            margin-top: 0.3rem;
+            line-height: 1.3;
+            .o_field_widget { display: inline; width: auto; }
+        }
+
+        .o_paseo_kpi_badge {
+            position: absolute;
+            z-index: 1;
+            top: 1rem;
+            right: 1rem;
+            width: 2.4rem;
+            height: 2.4rem;
+            border-radius: 0.7rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            pointer-events: none;
+        }
+    }
+
+    // Gradient tones (all with white text)
+    .o_paseo_tone_info      { @include paseo-gradient-card(#0d6efd, #0a4fba); }
+    .o_paseo_tone_primary   { @include paseo-gradient-card(#7d4fd0, #5a32a3); }
+    .o_paseo_tone_success   { @include paseo-gradient-card(#22a06b, #146c43); }
+    .o_paseo_tone_danger    { @include paseo-gradient-card(#e5484d, #b02a37); }
+    .o_paseo_tone_warning   { @include paseo-gradient-card(#f58a2e, #d9600a); }
+    .o_paseo_tone_secondary { @include paseo-gradient-card(#7b838b, #495057); }
+    .o_paseo_tone_soft      { @include paseo-gradient-card(#7b838b, #495057); }
+
+    // ========== SALES INSIGHTS ==========
+    .o_paseo_section_insights { @include paseo-section(#0d9488); }
+
+    .o_paseo_insight_card {
+        height: 100%;
+        min-height: 6rem;
+        padding: 1rem 1.1rem;
+        border: 1px solid #e3e6ea;
+        border-radius: 0.75rem;
+        background: #f8f9fa;
+    }
+
+//     .o_paseo_insight_label {
+//         margin-bottom: 0.45rem;
+//         color: #6c757d;
+//         font-size: 0.72rem;
+//         font-weight: 700;
+//         letter-spacing: 0.045em;
+//         text-transform: uppercase;
+//     }
+
+    .o_paseo_insight_value {
+        color: #212529;
+        font-size: 1.35rem;
+        font-weight: 700;
+    }
+
+    .o_paseo_insight_sub {
+        margin-top: 0.25rem;
+        color: #6c757d;
+        font-size: 0.8rem;
+    }
+
+.o_paseo_period_section,
+.o_paseo_filters > .row + .o_paseo_period_section {
+    margin-top: 1.5rem;
+}
+
+.o_paseo_filter_actions {
+    margin-top: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+ .o_paseo_clear_filters {
+    min-height: 2.35rem;
+    white-space: nowrap;
+
+    color: #9a3412 !important;           /* deep burnt orange text */
+    background-color: #ffffff !important;
+    border: 1px solid #ea580c !important; /* strong orange border */
+
+    &:hover {
+        color: #ffffff !important;
+        background-color: #ea580c !important;
+        border-color: #c2410c !important;
+    }
+
+    &:focus,
+    &:active {
+        color: #ffffff !important;
+        background-color: #c2410c !important;
+        border-color: #9a3412 !important;
+    }
+}
+    .o_paseo_custom_date_range {
+        display: inline-block;
+        margin-top: 0.35rem;
+        color: #6f42c1;
+        font-size: 0.82rem;
+        font-weight: 600;
+    }
+
+    // ========== SUMMARY TABLE ==========
+    .o_paseo_section_summary table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+
+        th {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #000 !important;
+            background: #f6f7f9;
+            padding: 0.5rem 0.75rem;
+            border-bottom: 1px solid #e3e6ea;
+        }
+        td {
+            padding: 0.55rem 0.75rem;
+            color: #212529 !important;
+            border-bottom: 1px solid #eef0f2;
+        }
+        tbody tr:hover td { background: #f1f3f5 !important; }
+    }
+}
+
+
+// ========== TOP SALESPERSON CARD ==========
+
+.o_paseo_insight_card {
+    width: 100%;
+    max-width: 100%;
+    height: 230px;
+    padding: 10px 12px;
+    background: #fffaf3;
+    border: 1px solid #f5c995;
+    border-radius: 10px;
+    box-shadow: 0 3px 8px rgba(180, 83, 9, 0.08);
+    overflow: hidden;
+
+    .o_paseo_insight_label {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: #b45309;
+        margin-bottom: 7px;
+        white-space: nowrap;
+    }
+
+    .o_paseo_insight_table {
+        margin-top: 0;
+        border-radius: 7px;
+        overflow: hidden;
+
+        table {
+            width: 100%;
+            margin-bottom: 0;
+            border-collapse: collapse;
+            background: #ffffff !important;
+            font-size: 12px;
+            table-layout: fixed;
+
+            thead {
+                display: table;
+                width: 100%;
+                table-layout: fixed;
+
+                th {
+                    background: #ffedd5 !important;
+                    color: #9a3412 !important;
+                    font-weight: 700;
+                    font-size: 11px;
+                    padding: 8px 9px;
+                    border-bottom: 1px solid #fed7aa !important;
+                    white-space: nowrap;
+                }
+            }
+
+            tbody {
+                display: block;
+                max-height: 145px;
+                overflow-y: auto;
+                overflow-x: hidden;
+
+                tr {
+                    display: table;
+                    width: 100%;
+                    table-layout: fixed;
+                    background: #ffffff !important;
+
+                    &:nth-child(even) {
+                        background: #fff7ed !important;
+                    }
+
+                    &:hover {
+                        background: #ffedd5 !important;
+                    }
+
+                    td {
+                        background: transparent !important;
+                        color: #44403c !important;
+                        padding: 9px;
+                        font-size: 12px;
+                        vertical-align: middle;
+                        border-bottom: 1px solid #f5e6d5 !important;
+                    }
+                }
+            }
+        }
+
+        tbody::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        tbody::-webkit-scrollbar-thumb {
+            background: #fdba74;
+            border-radius: 10px;
+        }
+
+        tbody::-webkit-scrollbar-track {
+            background: #fff7ed;
+        }
+    }
+    // Rank Badge
+    .o_paseo_rank_badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 27px;
+        height: 27px;
+        border-radius: 50%;
+        background:  #fdba74;
+        color: #5146a5 !important;
+        font-weight: 700;
+    }
+
+    // Salesperson and Opportunity
+    .o_paseo_salesperson_name,
+    .o_paseo_deal_name {
+        color: #34375a !important;
+        font-weight: 600;
+    }
+
+    // Amount
+    .o_paseo_sales_amount,
+    .o_paseo_deal_amount {
+        color: #5146a5 !important;
+        font-weight: 700;
+    }
+
+    // Won / Lost Badges
+    .o_paseo_status_won,
+    .o_paseo_status_lost {
+        display: inline-block;
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .o_paseo_status_won {
+        background: #dcfce7 !important;
+        color: #15803d !important;
+    }
+
+    .o_paseo_status_lost {
+        background: #fee2e2 !important;
+        color: #dc2626 !important;
+    }
+
+    // Empty State
+    .o_paseo_empty_state {
+        text-align: center;
+        padding: 25px 10px;
+        color: #9296a5 !important;
+        font-size: 13px;
+        font-style: italic;
+    }
+}
+.o_paseo_section_lost_reasons {
+    @include paseo-section(#dc3545);
+
+    .o_paseo_lost_reason_row:hover td {
+        background: #f0efff !important;
+    }
+}
+
+// ========== SECTIONS ==========
+.o_paseo_section {
+    margin-top: 1.5rem;
+    padding: 1.1rem 1.4rem 1.4rem;
+    border-radius: 1rem;
+    background: #fffdf9 !important;
+    border: 1px solid #f3dfc7;
+    box-shadow: 0 2px 6px rgba(180, 83, 9, 0.05);
+}
+
+// ========== SECTION TITLE ==========
+.o_paseo_section_title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #78350f !important;
+
+    i {
+        color: #d97706 !important;
+    }
+}
+
+// ========== SUMMARY TABLE ==========
+.o_paseo_section_summary table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid #f3e5d3;
+    border-radius: 0.65rem;
+    overflow: hidden;
+
+    th {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        font-weight: 700;
+        color: #92400e !important;
+        background: #fff1df !important;
+        padding: 0.7rem 0.85rem;
+        border-bottom: 1px solid #f2d6b5;
+    }
+
+    td {
+        padding: 0.65rem 0.85rem;
+        color: #44403c !important;
+        background: #fffdf9 !important;
+        border-bottom: 1px solid #f5eadc;
+    }
+
+    tbody tr:nth-child(even) td {
+        background: #fffbf5 !important;
+    }
+
+    tbody tr:hover td {
+        background: #ffedd5 !important;
+        transition: background 0.15s ease;
+    }
+
+    tbody tr:last-child td {
+        border-bottom: none;
+    }
+}
+
+.o_paseo_btn_orange {
+    color: #c2410c !important;
+    border: 1px solid #fdba74 !important;
+    background: #fff7ed !important;
+    border-radius: 0.4rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+
+    &:hover {
+        color: #fff !important;
+        background: #ea580c !important;
+        border-color: #ea580c !important;
+    }
+}
+
+.o_paseo_rfq_number {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #6c757d;
+    letter-spacing: 0.5px;
+    text-align: right;
+}
+
+// ============================================================
+// v1.4 — CRM dashboard: downloads, range bar, At a Glance, funnel
+// (scoped so the Target dashboard keeps its own versions)
+// ============================================================
+$crm-success: #22a06b;
+$crm-info: #0d6efd;
+$crm-warning: #f58a2e;
+$crm-danger: #e5484d;
+
+.o_paseo_crm_dashboard:not(.o_paseo_target_dashboard) {
+
+    // ---------- header download buttons ----------
+    .o_paseo_tgt_download .btn {
+        font-weight: 600;
+        border: 1px solid #e3e6ea;
+        background: #fff;
+
+        &.o_paseo_tgt_btn_xlsx { color: #1d6f42 !important; }
+        &.o_paseo_tgt_btn_pdf  { color: #b42318 !important; }
+        &.o_paseo_tgt_btn_more { color: #6b7280 !important; }
+
+        &:hover { background: #fff7ed; border-color: #fdba74; }
+    }
+
+    // ---------- filters ----------
+    .o_paseo_check {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.1rem;
+        font-weight: 600;
+        color: #57534e;
+    }
+
+    .o_paseo_tgt_range {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem 1rem;
+        margin-top: 1rem;
+        padding-top: 0.85rem;
+        border-top: 1px dashed #f0d4b0;
+
+        .o_field_widget { width: auto; display: inline; }
+    }
+
+    .o_paseo_tgt_range_chip {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.35rem 0.85rem;
+        border-radius: 2rem;
+        background: #e67e22;
+        color: #fff !important;
+        font-weight: 600;
+        font-size: 0.9rem;
+        box-shadow: 0 2px 6px rgba(230, 126, 34, 0.35);
+
+        .o_field_widget, span { color: #fff !important; }
+    }
+
+    .o_paseo_crm_custom_dates {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.15rem 0.6rem;
+        border-radius: 0.6rem;
+        background: #fff;
+        border: 1px solid #f0d4b0;
+
+        .o_field_widget input { width: 7.5rem; border: none; background: transparent; }
+    }
+
+    .o_paseo_section_title { display: flex; align-items: center; flex-wrap: wrap; }
+
+    .o_paseo_tgt_title_note {
+        margin-left: auto;
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: #9a5b1a;
+    }
+
+    // ---------- At a Glance ----------
+    .o_paseo_glance {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: stretch;
+    }
+
+    .o_paseo_glance_main {
+        flex: 1 1 18rem;
+        padding: 1.2rem 1.4rem;
+        border-radius: 0.9rem;
+        background: linear-gradient(135deg, #1f9d68, #157a50);
+        color: #fff;
+        box-shadow: 0 4px 14px rgba(21, 122, 80, 0.25);
+    }
+
+    .o_paseo_glance_label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        opacity: 0.85;
+    }
+
+    .o_paseo_glance_value {
+        margin-top: 0.2rem;
+        font-size: 2.1rem;
+        font-weight: 800;
+        line-height: 1.15;
+        white-space: nowrap;
+    }
+
+    .o_paseo_glance_sub {
+        margin-top: 0.35rem;
+        font-size: 0.85rem;
+        opacity: 0.95;
+    }
+
+    .o_paseo_glance_trend {
+        display: inline-block;
+        margin-right: 0.3rem;
+        padding: 0.1rem 0.55rem;
+        border-radius: 1rem;
+        background: rgba(255, 255, 255, 0.2);
+        font-weight: 700;
+
+        &.o_paseo_glance_trend_up   { background: rgba(255, 255, 255, 0.95); color: #157a50; }
+        &.o_paseo_glance_trend_down { background: #fee2e2; color: #b42318; }
+    }
+
+    .o_paseo_glance_meta {
+        margin-top: 0.6rem;
+        padding-top: 0.55rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.25);
+        font-size: 0.8rem;
+        opacity: 0.9;
+    }
+
+    .o_paseo_glance_stats {
+        flex: 2 1 30rem;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.8rem;
+
+        @media (max-width: 991px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .o_paseo_glance_stat {
+        --stat-color: #6b7280;
+        padding: 0.9rem 1rem;
+        border-radius: 0.8rem;
+        background: #fff;
+        border: 1px solid #eee3d6;
+        border-top: 4px solid var(--stat-color);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+
+        &.o_paseo_glance_stat_success { --stat-color: #{$crm-success}; }
+        &.o_paseo_glance_stat_info    { --stat-color: #{$crm-info}; }
+        &.o_paseo_glance_stat_warning { --stat-color: #{$crm-warning}; }
+        &.o_paseo_glance_stat_danger  { --stat-color: #{$crm-danger}; }
+        &.o_paseo_glance_stat_neutral { --stat-color: #6f42c1; }
+        &.o_paseo_glance_stat_muted   { --stat-color: #c9ced4; }
+    }
+
+    .o_paseo_glance_stat_label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #78716c;
+    }
+
+    .o_paseo_glance_stat_value {
+        margin-top: 0.2rem;
+        font-size: clamp(1.1rem, 1.45vw, 1.55rem);
+        font-weight: 800;
+        color: var(--stat-color);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .o_paseo_glance_stat_sub {
+        margin-top: 0.15rem;
+        font-size: 0.75rem;
+        color: #78716c;
+    }
+
+    // ---------- pipeline funnel: arrow between steps ----------
+    .o_paseo_funnel > .col {
+        position: relative;
+
+        @media (min-width: 1200px) {
+            &:not(:last-child)::after {
+                content: '›';
+                position: absolute;
+                top: 50%;
+                right: -0.55rem;
+                z-index: 2;
+                width: 1.4rem;
+                height: 1.4rem;
+                margin-top: -0.7rem;
+                border-radius: 50%;
+                background: #fff;
+                color: #e67e22;
+                font-weight: 800;
+                line-height: 1.3rem;
+                text-align: center;
+                box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+            }
+        }
+    }
+
+    // 5-column row: no decorative badge, amounts on one line, full width
+    .row-cols-xl-5 {
+        .o_paseo_kpi_badge { display: none; }
+        .o_paseo_kpi_content { padding-right: 0 !important; max-width: 100%; }
+        .o_paseo_kpi_value {
+            font-size: clamp(1.05rem, 1.3vw, 1.5rem);
+            white-space: nowrap;
+        }
+    }
+
+    // top sales persons card: name, amount and bar stacked (narrow column)
+    .o_paseo_top_rank { width: 2.2rem; vertical-align: middle; }
+    .o_paseo_top_name {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 13rem;
+    }
+    .o_paseo_top_amount {
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #5146a5;
+    }
+
+    // ---------- tables ----------
+    .o_paseo_rate_pill {
+        display: inline-block;
+        min-width: 3rem;
+        padding: 0.1rem 0.5rem;
+        border-radius: 1rem;
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-align: center;
+
+        &.o_paseo_rate_pill_success { background: #dcfce7; color: #15803d; }
+        &.o_paseo_rate_pill_info    { background: #dbeafe; color: #1d4ed8; }
+        &.o_paseo_rate_pill_warning { background: #ffedd5; color: #c2410c; }
+        &.o_paseo_rate_pill_danger  { background: #fee2e2; color: #dc2626; }
+    }
+
+    .o_paseo_summary_table tfoot td,
+    .o_paseo_summary_total td {
+        background: #fff1df;
+        font-weight: 700;
+        color: #78350f;
+        border-top: 2px solid #f2d6b5;
+    }
+
+    .o_paseo_share_bar {
+        height: 0.3rem;
+        margin-top: 0.3rem;
+        border-radius: 1rem;
+        background: #f6e7e7;
+
+        span { display: block; height: 100%; border-radius: 1rem; background: #e5484d; }
+
+        &.o_paseo_share_bar_green { background: #e7f4ee; span { background: #22a06b; } }
+    }
+
+    .o_paseo_deal_customer {
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: #9296a5;
+    }
+
+    // badges used in the section tables (same look as inside insight cards)
+    .o_paseo_section {
+        .o_paseo_rank_badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 27px;
+            height: 27px;
+            border-radius: 50%;
+            background: #fdba74;
+            color: #5146a5 !important;
+            font-weight: 700;
+        }
+
+        .o_paseo_salesperson_name,
+        .o_paseo_deal_name { color: #34375a !important; font-weight: 600; }
+
+        .o_paseo_sales_amount,
+        .o_paseo_deal_amount { color: #5146a5 !important; font-weight: 700; }
+
+        .o_paseo_status_won,
+        .o_paseo_status_lost {
+            display: inline-block;
+            padding: 4px 11px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .o_paseo_status_won { background: #dcfce7 !important; color: #15803d !important; }
+        .o_paseo_status_lost { background: #fee2e2 !important; color: #dc2626 !important; }
+
+        .o_paseo_empty_state {
+            padding: 1.5rem;
+            text-align: center;
+            color: #9296a5;
+            font-style: italic;
+        }
+    }
+}
+
+// ---------- CRM report wizard ----------
+.o_paseo_crm_report_wizard .o_paseo_tgt_report_period {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 0.75rem;
+    padding: 0.55rem 0.9rem;
+    border-radius: 0.6rem;
+    background: #fff1df;
+    border: 1px solid #f5d9b8;
+    color: #78350f;
+
+    .o_field_widget { width: auto; display: inline; }
+}
+
+
+// ---------- CRM header icon: the CRM app's own vector icon (sharp at any size) ----------
+.o_paseo_logo.o_paseo_logo_crm {
+    background: #fff;
+    border: 1px solid #e3e6ea;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+
+    &::before,
+    &::after {
+        display: none;
+    }
+
+    .o_paseo_logo_img {
+        width: 78%;
+        height: 78%;
+        object-fit: contain;
+    }
+}

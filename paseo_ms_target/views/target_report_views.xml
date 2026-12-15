@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paseo_target_report_wizard_view_form" model="ir.ui.view">
+        <field name="name">paseo.target.report.wizard.form</field>
+        <field name="model">paseo.target.report.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Download Target Report" class="o_paseo_tgt_report_wizard">
+                <field name="xlsx_file" invisible="1"/>
+                <field name="xlsx_filename" invisible="1"/>
+                <div class="o_paseo_tgt_report_period">
+                    <i class="oi me-2" title="Period" data-icon="calendar_today"/>
+                    <field name="range_label" nolabel="1" readonly="1" class="fw-bold"/>
+                    <span class="text-muted ms-2"><field name="range_dates" nolabel="1" readonly="1"/></span>
+                </div>
+                <group>
+                    <group string="Period">
+                        <field name="period_type" widget="radio" options="{'horizontal': True}"/>
+                        <field name="year"/>
+                        <field name="month" invisible="period_type != 'month'"/>
+                        <field name="quarter" invisible="period_type != 'quarter'"/>
+                        <field name="compare_to"/>
+                        <field name="display_currency_id" placeholder="Auto (company currency)"
+                               options="{'no_create': True, 'no_open': True}"/>
+                    </group>
+                    <group string="Filters">
+                        <field name="basis" widget="radio" options="{'horizontal': True}"/>
+                        <field name="employee_id" groups="paseo_ms_target.group_target_admin" placeholder="All sales persons"
+                               options="{'no_create': True, 'no_open': True}"/>
+                        <field name="team_id" groups="paseo_ms_target.group_target_admin" placeholder="All teams"
+                               options="{'no_create': True, 'no_open': True}"/>
+                        <field name="company_ids" widget="many2many_tags" placeholder="All allowed companies"
+                               options="{'no_create': True, 'no_open': True}"/>
+                        <field name="status_filter"/>
+                        <field name="include_draft"/>
+                    </group>
+                </group>
+                <group string="Include in the report">
+                    <group>
+                        <field name="include_summary"/>
+                        <field name="include_leaderboard"/>
+                        <field name="include_companies"/>
+                        <field name="include_trend"/>
+                    </group>
+                    <group>
+                        <field name="include_teams"/>
+                        <field name="include_lines"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_download_xlsx" type="object" string="Download Excel"
+                            icon="download" class="btn-primary" data-hotkey="q"/>
+                    <button name="action_download_pdf" type="object" string="Download PDF"
+                            icon="print" class="btn-secondary" data-hotkey="w"/>
+                    <button string="Close" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_paseo_target_report_wizard" model="ir.actions.act_window">
+        <field name="name">Download Target Report</field>
+        <field name="res_model">paseo.target.report.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="paseo_target_report_wizard_view_form"/>
+        <field name="target">new</field>
+    </record>
+</odoo>

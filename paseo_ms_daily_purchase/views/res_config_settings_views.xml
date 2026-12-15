@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Daily Purchase block inside the generic Settings form -->
+    <record id="res_config_settings_view_form_daily_purchase" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.daily.purchase</field>
+        <field name="model">res.config.settings</field>
+        <field name="priority" eval="90"/>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Daily Purchase"
+                     string="Daily Purchase"
+                     name="paseo_ms_daily_purchase">
+                    <block title="Approval" name="daily_purchase_approval_block">
+                        <setting id="daily_purchase_approver_setting"
+                                 string="Approver"
+                                 help="Proposed as the Approver on every new daily purchase.">
+                            <div class="content-group">
+                                <div class="row mt16">
+                                    <field name="daily_purchase_approver_id"
+                                           class="o_light_label"
+                                           options="{'no_create': True, 'no_open': True}"/>
+                                </div>
+                            </div>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Settings action scoped to this module -->
+    <record id="action_daily_purchase_config_settings" model="ir.actions.act_window">
+        <field name="name">Settings</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="context">{'module': 'paseo_ms_daily_purchase'}</field>
+    </record>
+
+</odoo>

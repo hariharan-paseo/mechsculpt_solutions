@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Petty cash categories are standard expense products (Expenses > Configuration > Expense Products) -->
+        <record id="product_category_petty_cash" model="product.category">
+            <field name="name">Petty Cash</field>
+        </record>
+        <record id="pc_product_office" model="product.product">
+            <field name="name">Office Supplies</field>
+            <field name="default_code">PC-OFF</field>
+            <field name="type">service</field>
+            <field name="can_be_expensed" eval="True"/>
+            <field name="purchase_ok" eval="True"/>
+            <field name="sale_ok" eval="False"/>
+            <field name="standard_price">0.0</field>
+            <field name="list_price">0.0</field>
+            <field name="categ_id" ref="product_category_petty_cash"/>
+        </record>
+        <record id="pc_product_materials" model="product.product">
+            <field name="name">Raw Materials &amp; Spares</field>
+            <field name="default_code">PC-RAW</field>
+            <field name="type">service</field>
+            <field name="can_be_expensed" eval="True"/>
+            <field name="purchase_ok" eval="True"/>
+            <field name="sale_ok" eval="False"/>
+            <field name="standard_price">0.0</field>
+            <field name="list_price">0.0</field>
+            <field name="categ_id" ref="product_category_petty_cash"/>
+        </record>
+        <record id="pc_product_fuel" model="product.product">
+            <field name="name">Travel &amp; Fuel</field>
+            <field name="default_code">PC-TRV</field>
+            <field name="type">service</field>
+            <field name="can_be_expensed" eval="True"/>
+            <field name="purchase_ok" eval="True"/>
+            <field name="sale_ok" eval="False"/>
+            <field name="standard_price">0.0</field>
+            <field name="list_price">0.0</field>
+            <field name="categ_id" ref="product_category_petty_cash"/>
+        </record>
+        <record id="pc_product_food" model="product.product">
+            <field name="name">Food &amp; Refreshments</field>
+            <field name="default_code">PC-FOOD</field>
+            <field name="type">service</field>
+            <field name="can_be_expensed" eval="True"/>
+            <field name="purchase_ok" eval="True"/>
+            <field name="sale_ok" eval="False"/>
+            <field name="standard_price">0.0</field>
+            <field name="list_price">0.0</field>
+            <field name="categ_id" ref="product_category_petty_cash"/>
+        </record>
+        <record id="pc_product_repairs" model="product.product">
+            <field name="name">Repairs &amp; Maintenance</field>
+            <field name="default_code">PC-REP</field>
+            <field name="type">service</field>
+            <field name="can_be_expensed" eval="True"/>
+            <field name="purchase_ok" eval="True"/>
+            <field name="sale_ok" eval="False"/>
+            <field name="standard_price">0.0</field>
+            <field name="list_price">0.0</field>
+            <field name="categ_id" ref="product_category_petty_cash"/>
+        </record>
+        <record id="pc_product_courier" model="product.product">
+            <field name="name">Courier &amp; Postage</field>
+            <field name="default_code">PC-COUR</field>
+            <field name="type">service</field>
+            <field name="can_be_expensed" eval="True"/>
+            <field name="purchase_ok" eval="True"/>
+            <field name="sale_ok" eval="False"/>
+            <field name="standard_price">0.0</field>
+            <field name="list_price">0.0</field>
+            <field name="categ_id" ref="product_category_petty_cash"/>
+        </record>
+        <record id="pc_product_utilities" model="product.product">
+            <field name="name">Utilities &amp; Bills</field>
+            <field name="default_code">PC-UTIL</field>
+            <field name="type">service</field>
+            <field name="can_be_expensed" eval="True"/>
+            <field name="purchase_ok" eval="True"/>
+            <field name="sale_ok" eval="False"/>
+            <field name="standard_price">0.0</field>
+            <field name="list_price">0.0</field>
+            <field name="categ_id" ref="product_category_petty_cash"/>
+        </record>
+        <record id="pc_product_misc" model="product.product">
+            <field name="name">Miscellaneous</field>
+            <field name="default_code">PC-MISC</field>
+            <field name="type">service</field>
+            <field name="can_be_expensed" eval="True"/>
+            <field name="purchase_ok" eval="True"/>
+            <field name="sale_ok" eval="False"/>
+            <field name="standard_price">0.0</field>
+            <field name="list_price">0.0</field>
+            <field name="categ_id" ref="product_category_petty_cash"/>
+        </record>
+    </data>
+</odoo>

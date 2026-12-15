@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_statement_of_account" model="ir.actions.report">
+        <field name="name">Statement of Account</field>
+        <field name="model">account.move</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">paseo_ms_account.statement_of_account</field>
+        <!-- <field name="report_file">paseo_ms_account.statement_of_account</field> -->
+        <field name="print_report_name">'Statement of Account - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="account.model_account_move"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="statement_of_account">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-set="partner_invoices" t-value="docs.filtered(lambda d: d.partner_id == doc.partner_id)"/>
+                <t t-if="doc.id == partner_invoices[0].id">
+                    <t t-call="web.external_layout">
+                        <div class="page">
+                            <h2 class="text-center">Statement of Account</h2>
+                            <div class="row mt-4">
+                                <div class="col-6">
+                                    <strong t-out="doc.partner_id.name"/><br/>
+                                    <span t-out="doc.partner_id.street"/><br/>
+                                    <span t-out="doc.partner_id.city"/>
+                                    <t t-if="doc.partner_id.zip"> - <span t-out="doc.partner_id.zip"/></t><br/>
+                                    <t t-if="doc.partner_id.vat">GST: <span t-out="doc.partner_id.vat"/></t>
+                                </div>
+                                <div class="col-6 text-end">
+                                    <strong>Statement Date:</strong>
+                                    <span t-out="context_timestamp(datetime.datetime.now()).strftime('%d-%m-%Y')"/>
+                                </div>
+                            </div>
+
+                            <table class="table table-striped table-sm o_main_table mt-4">
+                                <thead>
+                                    <tr>
+                                        <th>DATE</th>
+                                        <th>DOC. REF#</th>
+                                        <th class="text-end">DOC. TOTAL</th>
+                                        <th class="text-end">AMOUNT PAID</th>
+                                        <th class="text-end">BALANCE DUE</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="partner_invoices" t-as="inv">
+                                        <t t-set="amount_paid" t-value="inv.amount_total - inv.amount_residual"/>
+                                        <td t-out="inv.invoice_date and inv.invoice_date.strftime('%d/%m/%Y')"/>
+                                        <td t-out="inv.name"/>
+                                        <td class="text-end">
+                                            <span t-out="inv.amount_total" t-options="{'widget': 'monetary', 'display_currency': inv.currency_id}"/>
+                                        </td>
+                                        <td class="text-end">
+                                            <span t-out="amount_paid" t-options="{'widget': 'monetary', 'display_currency': inv.currency_id}"/>
+                                        </td>
+                                        <td class="text-end">
+                                            <span t-out="inv.amount_residual" t-options="{'widget': 'monetary', 'display_currency': inv.currency_id}"/>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td colspan="4" class="text-end"><strong>Total Amount Due</strong></td>
+                                        <td class="text-end">
+                                            <strong>
+                                                <span t-out="sum(partner_invoices.mapped('amount_residual'))" t-options="{'widget': 'monetary', 'display_currency': partner_invoices[0].currency_id}"/>
+                                            </strong>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <t t-set="today" t-value="datetime.date.today()"/>
+                            <t t-set="days_overdue_fn" t-value="lambda inv: (today - (inv.invoice_date_due or inv.invoice_date)).days if (inv.invoice_date_due or inv.invoice_date) else 0"/>
+
+                            <table class="table table-sm text-center mt-3">
+                                <thead>
+                                    <tr>
+                                        <th>Current</th>
+                                        <th>1-30 Days Overdue</th>
+                                        <th>31-60 Days Overdue</th>
+                                        <th>61-90 Days Overdue</th>
+                                        <th>&gt;90 Days Overdue</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td t-out="sum(inv.amount_residual for inv in partner_invoices if days_overdue_fn(inv) &lt;= 0)" t-options="{'widget': 'monetary', 'display_currency': partner_invoices[0].currency_id}"/>
+                                        <td t-out="sum(inv.amount_residual for inv in partner_invoices if 0 &lt; days_overdue_fn(inv) &lt;= 30)" t-options="{'widget': 'monetary', 'display_currency': partner_invoices[0].currency_id}"/>
+                                        <td t-out="sum(inv.amount_residual for inv in partner_invoices if 30 &lt; days_overdue_fn(inv) &lt;= 60)" t-options="{'widget': 'monetary', 'display_currency': partner_invoices[0].currency_id}"/>
+                                        <td t-out="sum(inv.amount_residual for inv in partner_invoices if 60 &lt; days_overdue_fn(inv) &lt;= 90)" t-options="{'widget': 'monetary', 'display_currency': partner_invoices[0].currency_id}"/>
+                                        <td t-out="sum(inv.amount_residual for inv in partner_invoices if days_overdue_fn(inv) &gt; 90)" t-options="{'widget': 'monetary', 'display_currency': partner_invoices[0].currency_id}"/>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </t>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

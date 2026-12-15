@@ -1,0 +1,153 @@
+# -*- coding: utf-8 -*-
+import base64
+import hashlib
+import hmac
+import secrets
+
+from odoo import api, models, _,fields
+from odoo.exceptions import ValidationError
+
+MOBILE_PASSWORD_MIN_LENGTH = 8
+
+_HASH_ALGO = 'pbkdf2_sha256'
+_HASH_ITERATIONS = 260000
+
+
+def _hash_password(password, salt=None, iterations=_HASH_ITERATIONS):
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac('sha256', password.encode(), salt.encode(), iterations)
+    return '%s$%d$%s$%s' % (_HASH_ALGO, iterations, salt, base64.b64encode(digest).decode())
+
+
+class HrEmployee(models.Model):
+    _inherit = 'hr.employee'
+
+    # Uses Odoo's standard hr.employee "pin" field (Employee form > HR Settings tab).
+    # The mobile app logs employees in with company + PIN, so a PIN must point
+    # to exactly one active employee inside a company.
+
+    # ---- Mobile app email login --------------------------------------------
+    # Employees have no Odoo user, so the app password lives on the employee.
+    # Only a salted PBKDF2 hash is stored. HR sets it from the "Mobile App" tab.
+    mobile_password_hash = fields.Char(
+        string='Mobile App Password Hash', copy=False, groups='hr.group_hr_user')
+    mobile_password_new = fields.Char(
+        string='Set Mobile App Password', copy=False, store=False,
+        compute='_compute_mobile_password_new', inverse='_inverse_mobile_password_new',
+        groups='hr.group_hr_user',
+        help="Type a new password (min. %d characters) and save. The employee logs in to the "
+             "mobile app with Work Email + this password." % MOBILE_PASSWORD_MIN_LENGTH)
+    mobile_password_set = fields.Boolean(
+        string='Mobile App Password Set', compute='_compute_mobile_password_set',
+        groups='hr.group_hr_user')
+
+    # ---- Mobile app preferences (My Profile screen) - new in 20.0.1.7.0 ------------------
+    mobile_notifications_enabled = fields.Boolean(
+        string='App Notifications', default=True,
+        help="Set by the employee in the app (My Profile > Notifications).")
+    mobile_lang = fields.Char(
+        string='App Language',
+        help="Language code picked in the app (My Profile > Language), e.g. en_US or ta_IN.")
+
+    # ---- Admin screens of the app (Admin > Team attendance) - new in 20.0.1.8.0 ------
+    mobile_is_admin = fields.Boolean(
+        string='App Admin', groups='hr.group_hr_user',
+        help="Can open the admin screens of the mobile app (Team attendance) for the employees "
+             "of this company. Employees whose user is an Attendance Officer / Administrator "
+             "can open them too.")
+    mobile_device_ids = fields.One2many('mech.mobile.device', 'employee_id', string='App Devices',
+                                        groups='hr.group_hr_user')
+
+    def _compute_mobile_password_new(self):
+        for employee in self:
+            employee.mobile_password_new = False
+
+    def _inverse_mobile_password_new(self):
+        for employee in self.filtered('mobile_password_new'):
+            employee.sudo()._mobile_set_password(employee.mobile_password_new)
+
+    @api.depends('mobile_password_hash')
+    def _compute_mobile_password_set(self):
+        for employee in self:
+            employee.mobile_password_set = bool(employee.sudo().mobile_password_hash)
+
+    def _mobile_set_password(self, password):
+        if not password or len(password) < MOBILE_PASSWORD_MIN_LENGTH:
+            raise ValidationError(_("The mobile app password must have at least %s characters.",
+                                    MOBILE_PASSWORD_MIN_LENGTH))
+        self.sudo().write({'mobile_password_hash': _hash_password(password)})
+
+    def _mobile_check_password(self, password):
+        self.ensure_one()
+        stored = self.sudo().mobile_password_hash
+        if not stored or not password:
+            return False
+        try:
+            algo, iterations, salt, _digest = stored.split('$', 3)
+            if algo != _HASH_ALGO:
+                return False
+            expected = _hash_password(password, salt, int(iterations))
+        except ValueError:
+            return False
+        return hmac.compare_digest(expected, stored)
+
+    def _mobile_revoke_tokens(self, keep_token=None):
+        '''Log the employee out of the mobile app (all devices, except keep_token).'''
+        domain = [('employee_id', 'in', self.ids)]
+        if keep_token:
+            domain.append(('token', '!=', keep_token))
+        self.env['jwt_provider.access_token'].sudo().search(domain).unlink()
+
+    @api.constrains('pin', 'company_id', 'active')
+    def _check_mobile_pin(self):
+        for employee in self.filtered(lambda e: e.pin and e.active):
+            if not employee.pin.isdigit():
+                raise ValidationError(_("The PIN of %s must contain digits only.", employee.name))
+            duplicate = self.sudo().search([
+                ('id', '!=', employee.id),
+                ('company_id', '=', employee.company_id.id),
+                ('pin', '=', employee.pin),
+            ], limit=1)
+            if duplicate:
+                raise ValidationError(_(
+                    "The PIN of %(employee)s is already used by %(other)s in %(company)s. "
+                    "Each employee needs a unique PIN to log in to the mobile app.",
+                    employee=employee.name, other=duplicate.name,
+                    company=employee.company_id.name))
+
+
+
+class HrAttendance(models.Model):
+    _inherit = 'hr.attendance'
+
+    job_id = fields.Many2one(
+        'account.analytic.account',
+        string='Job Order',
+        index=True,
+        ondelete='set null',
+    )
+
+    check_in_type = fields.Selection(
+        selection=[
+            ('customer_site', 'Customer Site'),
+            ('office', 'Office'),
+            ('home', 'Home'),
+        ],
+        string='Check-in Type',
+        required=True,
+        default='office',
+    )
+
+
+
+class HrExpense(models.Model):
+    _inherit = 'hr.expense'
+
+    job_id = fields.Many2one(
+        'account.analytic.account',
+        string='Job Order',
+        index='btree_not_null',
+        check_company=True,
+        tracking=True,
+        help='Job order this expense was spent on.',
+    )

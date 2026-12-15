@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_petty_cash_bill_pay_wizard_form" model="ir.ui.view">
+        <field name="name">paseo.petty.cash.bill.pay.wizard.form</field>
+        <field name="model">paseo.petty.cash.bill.pay.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Pay from Petty Cash">
+                <field name="currency_id" invisible="1"/>
+                <field name="company_id" invisible="1"/>
+                <field name="over_balance" invisible="1"/>
+                <div class="alert alert-danger" role="alert" invisible="not over_balance">
+                    The bills total is higher than the cash in hand of this holder.
+                </div>
+                <div class="alert alert-warning" role="alert" invisible="not partial_count">
+                    <field name="partial_count" class="d-inline"/> bill(s) will be partially paid: reduce
+                    "Amount to Pay" below the amount due for a partial payment, the rest stays due.
+                </div>
+                <group>
+                    <group>
+                        <field name="journal_id" options="{'no_create': True}"/>
+                        <field name="date"/>
+                    </group>
+                    <group>
+                        <field name="holder_balance"/>
+                        <field name="amount_total" decoration-bf="1"/>
+                        <field name="balance_after" decoration-danger="balance_after &lt; 0"/>
+                    </group>
+                </group>
+                <field name="move_ids" widget="many2many_tags" options="{'no_create': True}"
+                       placeholder="Select one or more confirmed purchase bills"/>
+                <field name="line_ids" nolabel="1">
+                    <list editable="bottom" create="0">
+                        <field name="currency_id" column_invisible="1"/>
+                        <field name="move_id" readonly="1" force_save="1" string="Bill"/>
+                        <field name="partner_id" string="Vendor"/>
+                        <field name="invoice_origin" string="Purchase Order" optional="show"/>
+                        <field name="invoice_date" string="Bill Date" optional="show"/>
+                        <field name="state" widget="badge" decoration-success="state == 'posted'" optional="hide"/>
+                        <field name="amount_due" sum="Total"/>
+                        <field name="amount" string="Amount to Pay" sum="Total"
+                               decoration-warning="amount_due and amount &lt; amount_due"/>
+                    </list>
+                </field>
+                <footer>
+                    <button name="action_pay" type="object" string="Pay from Petty Cash" class="btn-primary"
+                            icon="payments" data-hotkey="q"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

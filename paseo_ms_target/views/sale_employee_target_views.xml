@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="sale_employee_target_view_list" model="ir.ui.view">
+        <field name="name">sale.employee.target.view.list</field>
+        <field name="model">sale.employee.target</field>
+        <field name="arch" type="xml">
+            <list string="Salesperson Targets">
+                <field name="employee_id" widget="many2one_avatar_employee"/>
+                <field name="name" optional="hide"/>
+                <field name="team_id" optional="show"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="period_type" optional="show"/>
+                <field name="basis" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <field name="company_ids" widget="many2many_tags"  options="{'no_create': True}"/>
+                <field name="currency_id" optional="show" string="Currency"/>
+                <field name="target_amount" sum="Total"/>
+                <field name="achieved_amount" sum="Total"/>
+                <field name="balance_amount" sum="Total" optional="hide"/>
+                <field name="achievement_rate" widget="progressbar"/>
+                <field name="state" widget="badge"
+                    decoration-info="state == 'draft'"
+                    decoration-success="state == 'confirmed'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="sale_employee_target_view_form" model="ir.ui.view">
+        <field name="name">sale.employee.target.view.form</field>
+        <field name="model">sale.employee.target</field>
+        <field name="arch" type="xml">
+            <form string="Salesperson Target">
+                <header>
+                    <button name="action_confirm" string="Confirm" type="object" class="btn-primary"
+                        invisible="state != 'draft'"/>
+                    <button name="action_refresh_achievement" string="Refresh Achievement" type="object"/>
+                    <button name="action_generate_periods" string="Regenerate Periods" type="object"
+                        invisible="state != 'draft'"
+                        confirm="Rebuild the periods from the dates and frequency? Targets of periods that keep the same dates are kept."/>
+                    <button name="action_draft" string="Reset to Draft" type="object"
+                        invisible="state != 'confirmed'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-warning" role="alert" invisible="not salesperson_field_missing">
+                        No employee salesperson field was found for this basis, so nothing is counted yet.
+                        Choose it in Sales &gt; Configuration &gt; Settings &gt; Salesperson Targets.
+                    </div>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1>
+                            <field name="name" placeholder="e.g. Ravi Kumar: Apr 2026 - Mar 2027"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group name="salesperson">
+                            <field name="employee_id" widget="many2one_avatar_employee"
+                                readonly="state != 'draft'" domain="[('is_crm_salesperson', '=', True)]"/>
+                            <field name="team_id"/>
+                            <field name="basis" readonly="state != 'draft'"/>
+                            <field name="company_ids" widget="many2many_tags" options="{'no_create': True}" readonly="state != 'draft'"
+                                   domain="[('currency_id', '=', currency_id)] if company_ids else []"/>
+                            <field name="company_id" groups="base.group_multi_company" readonly="state != 'draft'"
+                                   domain="[('id', 'in', company_ids)]" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="company_currency_id" invisible="1"/>
+                            <field name="currency_id" readonly="state != 'draft'"
+                                   options="{'no_create': True, 'no_open': True}"/>
+                        </group>
+                        <group name="period">
+                            <field name="date_from" readonly="state != 'draft'"/>
+                            <field name="date_to" readonly="state != 'draft'"/>
+                            <field name="period_type" widget="radio" options="{'horizontal': true}"
+                                readonly="state != 'draft'"/>
+                            <field name="period_target" readonly="state != 'draft'"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Periods" name="periods">
+                            <field name="line_ids" readonly="state != 'draft'">
+                                <list editable="bottom" create="false"
+                                    decoration-success="achievement_rate &gt;= 100">
+                                    <field name="name"/>
+                                    <field name="date_from" optional="hide"/>
+                                    <field name="date_to" optional="hide"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="target_amount"/>
+                                    <field name="achieved_amount"/>
+                                    <field name="balance_amount"/>
+                                    <field name="achievement_rate" widget="progressbar"/>
+                                    <button name="action_view_documents" type="object" icon="fa-search"
+                                        title="View documents"/>
+                                </list>
+                            </field>
+                            <group class="oe_subtotal_footer" name="totals">
+                                <field name="target_amount"/>
+                                <field name="achieved_amount"/>
+                                <field name="balance_amount" class="oe_subtotal_footer_separator"/>
+                                <field name="achievement_rate" widget="progressbar"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="sale_employee_target_view_search" model="ir.ui.view">
+        <field name="name">sale.employee.target.view.search</field>
+        <field name="model">sale.employee.target</field>
+        <field name="arch" type="xml">
+            <search string="Salesperson Targets">
+                <field name="employee_id"/>
+                <field name="team_id"/>
+                <filter string="Current" name="filter_current"
+                    domain="[('date_from', '&lt;=', 'today'), ('date_to', '&gt;=', 'today')]"/>
+                <separator/>
+                <filter string="Draft" name="filter_draft" domain="[('state', '=', 'draft')]"/>
+                <filter string="Confirmed" name="filter_confirmed" domain="[('state', '=', 'confirmed')]"/>
+                <separator/>
+                <filter string="Based on Sales Orders" name="filter_order" domain="[('basis', '=', 'order')]"/>
+                <filter string="Based on Invoices" name="filter_invoice" domain="[('basis', '=', 'invoice')]"/>
+                <group>
+                    <filter string="Salesperson" name="groupby_employee" context="{'group_by': 'employee_id'}"/>
+                    <filter string="Sales Team" name="groupby_team" context="{'group_by': 'team_id'}"/>
+                    <filter string="Basis" name="groupby_basis" context="{'group_by': 'basis'}"/>
+                    <filter string="Status" name="groupby_state" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="sale_employee_target_action" model="ir.actions.act_window">
+        <field name="name">Salesperson Targets</field>
+        <field name="res_model">sale.employee.target</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="sale_employee_target_view_search"/>
+        <field name="context">{'search_default_filter_current': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Set a target for a salesperson</p>
+            <p>
+                Pick the employee, the dates and the frequency: the periods are created for you.
+                Achievement comes from confirmed sales orders or posted invoices.
+            </p>
+        </field>
+    </record>
+
+    <record id="sale_employee_target_action_refresh" model="ir.actions.server">
+        <field name="name">Salesperson Targets</field>
+        <field name="model_id" ref="model_sale_employee_target_line"/>
+        <field name="state">code</field>
+        <field name="code">action = model._action_open_refreshed('paseo_ms_target.sale_employee_target_action')</field>
+    </record>
+
+</odoo>

@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="nx_reminder_cron" model="ir.cron">
+        <field name="name">Payment Reminders: prepare reminders for overdue invoices</field>
+        <field name="model_id" ref="model_nx_reminder"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_prepare()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+    </record>
+
+    <data noupdate="1">
+        <record id="nx_reminder_template_first" model="mail.template">
+            <field name="name">Payment Reminder: Friendly Reminder</field>
+            <field name="model_id" ref="model_nx_reminder"/>
+            <field name="subject">{{ object.company_id.name }}: payment reminder</field>
+            <field name="body_html" type="html">
+<div style="margin: 0px; padding: 0px; font-size: 14px;">
+    <p>Dear <t t-out="object.partner_id.name or ''">Customer</t>,</p>
+    <p>We noticed that the invoices below are past their due date. It may simply have slipped through: could you please arrange payment at your convenience? If you have already paid, thank you, and please ignore this message.</p>
+    <table style="border-collapse: collapse; margin: 12px 0;" cellpadding="6">
+        <tr style="background-color: #f2f2f2;">
+            <th style="text-align: left;">Invoice</th>
+            <th style="text-align: left;">Date</th>
+            <th style="text-align: left;">Due Date</th>
+            <th style="text-align: right;">Amount Due</th>
+        </tr>
+        <tr t-foreach="object.invoice_ids" t-as="invoice">
+            <td><t t-out="invoice.name or ''"/></td>
+            <td><t t-out="format_date(invoice.invoice_date) or ''"/></td>
+            <td><t t-out="format_date(invoice.invoice_date_due) or ''"/></td>
+            <td style="text-align: right;"><t t-out="format_amount(invoice.amount_residual, invoice.currency_id) or ''"/></td>
+        </tr>
+    </table>
+    <p>Total due: <strong t-out="format_amount(object.amount_due, object.currency_id) or ''"/></p>
+    <p t-if="object.invoice_ids[:1].payment_reference">Please use the invoice number as payment reference.</p>
+    <p>Best regards,<br/><t t-out="object.company_id.name or ''"/></p>
+</div>
+            </field>
+            <field name="auto_delete" eval="False"/>
+        </record>
+        <record id="nx_reminder_level_first" model="nx.reminder.level">
+            <field name="name">Friendly Reminder</field>
+            <field name="days">3</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="mail_template_id" ref="nx_reminder_template_first"/>
+        </record>
+        <record id="nx_reminder_template_second" model="mail.template">
+            <field name="name">Payment Reminder: Second Reminder</field>
+            <field name="model_id" ref="model_nx_reminder"/>
+            <field name="subject">{{ object.company_id.name }}: second payment reminder</field>
+            <field name="body_html" type="html">
+<div style="margin: 0px; padding: 0px; font-size: 14px;">
+    <p>Dear <t t-out="object.partner_id.name or ''">Customer</t>,</p>
+    <p>Despite our previous reminder, the invoices below are still unpaid. Please arrange payment as soon as possible, or let us know if there is a problem with these invoices.</p>
+    <table style="border-collapse: collapse; margin: 12px 0;" cellpadding="6">
+        <tr style="background-color: #f2f2f2;">
+            <th style="text-align: left;">Invoice</th>
+            <th style="text-align: left;">Date</th>
+            <th style="text-align: left;">Due Date</th>
+            <th style="text-align: right;">Amount Due</th>
+        </tr>
+        <tr t-foreach="object.invoice_ids" t-as="invoice">
+            <td><t t-out="invoice.name or ''"/></td>
+            <td><t t-out="format_date(invoice.invoice_date) or ''"/></td>
+            <td><t t-out="format_date(invoice.invoice_date_due) or ''"/></td>
+            <td style="text-align: right;"><t t-out="format_amount(invoice.amount_residual, invoice.currency_id) or ''"/></td>
+        </tr>
+    </table>
+    <p>Total due: <strong t-out="format_amount(object.amount_due, object.currency_id) or ''"/></p>
+    <p t-if="object.invoice_ids[:1].payment_reference">Please use the invoice number as payment reference.</p>
+    <p>Best regards,<br/><t t-out="object.company_id.name or ''"/></p>
+</div>
+            </field>
+            <field name="auto_delete" eval="False"/>
+        </record>
+        <record id="nx_reminder_level_second" model="nx.reminder.level">
+            <field name="name">Second Reminder</field>
+            <field name="days">15</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="mail_template_id" ref="nx_reminder_template_second"/>
+        </record>
+        <record id="nx_reminder_template_final" model="mail.template">
+            <field name="name">Payment Reminder: Final Notice</field>
+            <field name="model_id" ref="model_nx_reminder"/>
+            <field name="subject">{{ object.company_id.name }}: final notice for overdue invoices</field>
+            <field name="body_html" type="html">
+<div style="margin: 0px; padding: 0px; font-size: 14px;">
+    <p>Dear <t t-out="object.partner_id.name or ''">Customer</t>,</p>
+    <p>The invoices below are now seriously overdue. Please pay them within 7 days. If we do not hear from you, we may have to suspend further deliveries. Contact us if you need to discuss a payment plan.</p>
+    <table style="border-collapse: collapse; margin: 12px 0;" cellpadding="6">
+        <tr style="background-color: #f2f2f2;">
+            <th style="text-align: left;">Invoice</th>
+            <th style="text-align: left;">Date</th>
+            <th style="text-align: left;">Due Date</th>
+            <th style="text-align: right;">Amount Due</th>
+        </tr>
+        <tr t-foreach="object.invoice_ids" t-as="invoice">
+            <td><t t-out="invoice.name or ''"/></td>
+            <td><t t-out="format_date(invoice.invoice_date) or ''"/></td>
+            <td><t t-out="format_date(invoice.invoice_date_due) or ''"/></td>
+            <td style="text-align: right;"><t t-out="format_amount(invoice.amount_residual, invoice.currency_id) or ''"/></td>
+        </tr>
+    </table>
+    <p>Total due: <strong t-out="format_amount(object.amount_due, object.currency_id) or ''"/></p>
+    <p t-if="object.invoice_ids[:1].payment_reference">Please use the invoice number as payment reference.</p>
+    <p>Best regards,<br/><t t-out="object.company_id.name or ''"/></p>
+</div>
+            </field>
+            <field name="auto_delete" eval="False"/>
+        </record>
+        <record id="nx_reminder_level_final" model="nx.reminder.level">
+            <field name="name">Final Notice</field>
+            <field name="days">30</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="mail_template_id" ref="nx_reminder_template_final"/>
+        </record>
+    </data>
+</odoo>

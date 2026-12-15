@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Cash ledger = standard journal items on the holders' cash accounts -->
+    <record id="view_petty_cash_ledger_list" model="ir.ui.view">
+        <field name="name">account.move.line.petty.cash.ledger.list</field>
+        <field name="model">account.move.line</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list string="Cash Ledger" create="0" edit="0" delete="0" default_order="date desc, id desc">
+                <field name="company_currency_id" column_invisible="1"/>
+                <field name="date"/>
+                <field name="move_name" string="Reference"/>
+                <field name="journal_id" string="Cash Holder"/>
+                <field name="petty_cash_operation" widget="badge"
+                       decoration-success="petty_cash_operation == 'issue'"
+                       decoration-warning="petty_cash_operation == 'return'"
+                       decoration-info="petty_cash_operation == 'transfer'"
+                       decoration-danger="petty_cash_operation in ('expense', 'purchase')"/>
+                <field name="name" string="Description"/>
+                <field name="partner_id" string="Partner / Vendor" optional="show"/>
+                <field name="debit" string="Cash In" sum="Total"/>
+                <field name="credit" string="Cash Out" sum="Total"/>
+                <field name="balance" string="Net" sum="Total" optional="hide"/>
+                <field name="cumulated_balance" string="Running Balance" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_petty_cash_ledger_search" model="ir.ui.view">
+        <field name="name">account.move.line.petty.cash.ledger.search</field>
+        <field name="model">account.move.line</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <search string="Cash Ledger">
+                <field name="journal_id" string="Cash Holder" domain="[('is_petty_cash', '=', True)]"/>
+                <field name="move_name" string="Reference"/>
+                <field name="name" string="Description"/>
+                <field name="partner_id"/>
+                <filter name="op_issue" string="Funds Sent" domain="[('move_id.petty_cash_operation', '=', 'issue')]"/>
+                <filter name="op_expense" string="Direct Expenses" domain="[('move_id.petty_cash_operation', '=', 'expense')]"/>
+                <filter name="op_purchase" string="Purchase Bills" domain="[('move_id.petty_cash_operation', '=', 'purchase')]"/>
+                <filter name="op_return" string="Returns" domain="[('move_id.petty_cash_operation', '=', 'return')]"/>
+                <filter name="op_transfer" string="Holder Transfers" domain="[('move_id.petty_cash_operation', '=', 'transfer')]"/>
+                <separator/>
+                <filter name="cash_in" string="Cash In" domain="[('debit', '>', 0)]"/>
+                <filter name="cash_out" string="Cash Out" domain="[('credit', '>', 0)]"/>
+                <separator/>
+                <filter name="date" string="Date" date="date"/>
+                <group>
+                    <filter name="group_journal" string="Cash Holder" context="{'group_by': 'journal_id'}"/>
+                    <filter name="group_partner" string="Partner" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_month" string="Month" context="{'group_by': 'date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_petty_cash_ledger_pivot" model="ir.ui.view">
+        <field name="name">account.move.line.petty.cash.ledger.pivot</field>
+        <field name="model">account.move.line</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <pivot string="Cash Ledger Analysis" sample="1">
+                <field name="journal_id" type="row"/>
+                <field name="date" interval="month" type="col"/>
+                <field name="debit" type="measure" string="Cash In"/>
+                <field name="credit" type="measure" string="Cash Out"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_ledger" model="ir.actions.act_window">
+        <field name="name">Cash Ledger</field>
+        <field name="res_model">account.move.line</field>
+        <field name="path">petty-cash-ledger</field>
+        <field name="view_mode">list,pivot</field>
+        <field name="domain">[('is_petty_cash_line', '=', True), ('parent_state', '=', 'posted')]</field>
+        <field name="context">{}</field>
+        <field name="search_view_id" ref="view_petty_cash_ledger_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_petty_cash_ledger_list')}),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_petty_cash_ledger_pivot')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_empty_folder">No petty cash movement yet</p>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,1287 @@
+// ============================================================
+// Paseo Target Dashboard
+// Re-uses every style of the CRM dashboard (.o_paseo_crm_dashboard is
+// also set on the form); only the target specific pieces are below.
+// ============================================================
+
+$tgt-success: #22a06b;
+$tgt-info: #0d6efd;
+$tgt-warning: #f58a2e;
+$tgt-danger: #e5484d;
+$tgt-muted: #c9ced4;
+
+.o_paseo_target_dashboard {
+
+    // ---------- filters ----------
+    .o_paseo_filters .o_field_selection select,
+    .o_paseo_filters .o_field_selection {
+        width: 100%;
+    }
+
+    .o_paseo_tgt_nav {
+        display: flex;
+        gap: 0.35rem;
+
+        .btn {
+            min-height: 2.1rem;
+            padding: 0.25rem 0.7rem;
+        }
+    }
+
+    .o_paseo_tgt_range {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem 1rem;
+        margin-top: 1rem;
+        padding-top: 0.85rem;
+        border-top: 1px dashed #f0d4b0;
+
+        .o_field_widget {
+            width: auto;
+            display: inline;
+        }
+    }
+
+    .o_paseo_tgt_range_chip {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.35rem 0.85rem;
+        border-radius: 2rem;
+        background: #e67e22;
+        color: #fff !important;
+        font-weight: 600;
+        font-size: 0.9rem;
+        box-shadow: 0 2px 6px rgba(230, 126, 34, 0.35);
+
+        .o_field_widget, span { color: #fff !important; }
+    }
+
+    .o_paseo_tgt_range_dates {
+        color: #9a5b1a;
+        font-size: 0.82rem;
+        font-weight: 500;
+    }
+
+    // ---------- section title note ----------
+    .o_paseo_tgt_title_note {
+        margin-left: auto;
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: #9a5b1a;
+
+        .o_field_widget { display: inline; width: auto; }
+    }
+
+    // ---------- achievement card rendered as HTML ----------
+    .o_paseo_tgt_html_card {
+        display: block;
+        height: 100%;
+
+        > div, .o_readonly { height: 100%; }
+    }
+
+    .o_paseo_tgt_card_bar {
+        height: 0.4rem;
+        margin-top: 0.55rem;
+        border-radius: 1rem;
+        background: rgba(255, 255, 255, 0.28);
+        overflow: hidden;
+
+        span {
+            display: block;
+            height: 100%;
+            border-radius: 1rem;
+            background: #fff;
+        }
+    }
+
+    // ---------- pace cards (auto height, not the fixed top-performers card) ----------
+    .o_paseo_tgt_pace_card {
+        height: 100%;
+        min-height: 6.5rem;
+
+        .o_paseo_insight_value .o_field_widget { font-size: inherit; font-weight: inherit; }
+        .o_paseo_insight_sub .o_field_widget { display: inline; width: auto; }
+    }
+
+    // ---------- rank colours ----------
+    .o_paseo_rank_badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 27px;
+        height: 27px;
+        border-radius: 50%;
+        background: #fde2c4;
+        color: #7c2d12 !important;
+        font-weight: 700;
+        font-size: 12px;
+
+        &.o_paseo_rank_gold   { background: linear-gradient(135deg, #fde68a, #f59e0b); color: #78350f !important; }
+        &.o_paseo_rank_silver { background: linear-gradient(135deg, #f1f5f9, #94a3b8); color: #1e293b !important; }
+        &.o_paseo_rank_bronze { background: linear-gradient(135deg, #fed7aa, #c2703d); color: #fff !important; }
+    }
+
+    .o_paseo_tgt_pct_pill {
+        display: inline-block;
+        min-width: 2.8rem;
+        padding: 2px 8px;
+        border-radius: 1rem;
+        font-size: 11px;
+        font-weight: 700;
+        text-align: center;
+        color: #fff !important;
+
+        &.o_paseo_tgt_pill_success { background: $tgt-success; }
+        &.o_paseo_tgt_pill_info    { background: $tgt-info; }
+        &.o_paseo_tgt_pill_warning { background: $tgt-warning; }
+        &.o_paseo_tgt_pill_danger  { background: $tgt-danger; }
+    }
+
+    // ---------- progress bars ----------
+    .o_paseo_tgt_progress_cell { min-width: 11rem; }
+
+    .o_paseo_tgt_progress_wrap {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .o_paseo_tgt_progress {
+        flex: 1;
+        height: 0.55rem;
+        border-radius: 1rem;
+        background: #f1e6d8;
+        overflow: hidden;
+    }
+
+    .o_paseo_tgt_progress_bar {
+        height: 100%;
+        border-radius: 1rem;
+        transition: width 0.4s ease;
+    }
+
+    .o_paseo_tgt_pct {
+        min-width: 3.4rem;
+        text-align: right;
+        font-weight: 700;
+        font-size: 0.8rem;
+        color: #44403c;
+    }
+
+    .o_paseo_tgt_bar_success { background: linear-gradient(90deg, #34c38f, $tgt-success); }
+    .o_paseo_tgt_bar_info    { background: linear-gradient(90deg, #4d94ff, $tgt-info); }
+    .o_paseo_tgt_bar_warning { background: linear-gradient(90deg, #fbb46b, $tgt-warning); }
+    .o_paseo_tgt_bar_danger  { background: linear-gradient(90deg, #f28b8e, $tgt-danger); }
+    .o_paseo_tgt_bar_muted   { background: $tgt-muted; }
+
+    // ---------- status badges ----------
+    .o_paseo_tgt_status {
+        display: inline-block;
+        padding: 4px 11px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .o_paseo_tgt_status_achieved { background: #dcfce7; color: #15803d !important; }
+    .o_paseo_tgt_status_on_track { background: #dbeafe; color: #1d4ed8 !important; }
+    .o_paseo_tgt_status_behind   { background: #ffedd5; color: #c2410c !important; }
+    .o_paseo_tgt_status_at_risk  { background: #fee2e2; color: #dc2626 !important; }
+    .o_paseo_tgt_status_upcoming { background: #f1f5f9; color: #475569 !important; }
+
+    // ---------- leaderboard / team tables ----------
+    .o_paseo_tgt_table {
+        width: 100%;
+        margin-bottom: 0;
+        border-collapse: separate;
+        border-spacing: 0;
+        border: 1px solid #f3e5d3;
+        border-radius: 0.65rem;
+        overflow: hidden;
+
+        th {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            font-weight: 700;
+            color: #92400e !important;
+            background: #fff1df !important;
+            padding: 0.7rem 0.85rem;
+            border-bottom: 1px solid #f2d6b5;
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 0.6rem 0.85rem;
+            vertical-align: middle;
+            color: #44403c !important;
+            background: #fffdf9 !important;
+            border-bottom: 1px solid #f5eadc;
+        }
+
+        tbody tr:nth-child(even) td { background: #fffbf5 !important; }
+        tbody tr:hover td { background: #ffedd5 !important; }
+
+        .o_paseo_salesperson_name { color: #34375a !important; font-weight: 600; }
+        .o_paseo_sales_amount { color: #5146a5 !important; font-weight: 700; }
+        .o_paseo_tgt_team { font-size: 0.75rem; color: #9296a5; }
+
+        tfoot .o_paseo_tgt_total td {
+            background: #fff1df !important;
+            font-weight: 700;
+            color: #78350f !important;
+            border-bottom: none;
+        }
+    }
+
+    // ---------- highlights ----------
+    .o_paseo_tgt_highlight {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        height: 100%;
+        padding: 0.9rem 1rem;
+        border-radius: 0.85rem;
+        background: #fff;
+        border: 1px solid #eee3d6;
+        border-left: 5px solid var(--hl-color);
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+
+        &.o_paseo_tgt_hl_gold  { --hl-color: #f59e0b; --hl-soft: #fef3c7; }
+        &.o_paseo_tgt_hl_green { --hl-color: #22a06b; --hl-soft: #dcfce7; }
+        &.o_paseo_tgt_hl_blue  { --hl-color: #0d6efd; --hl-soft: #dbeafe; }
+        &.o_paseo_tgt_hl_red   { --hl-color: #e5484d; --hl-soft: #fee2e2; }
+    }
+
+    .o_paseo_tgt_hl_icon {
+        flex: 0 0 2.6rem;
+        width: 2.6rem;
+        height: 2.6rem;
+        border-radius: 0.7rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.35rem;
+        background: var(--hl-soft);
+        color: var(--hl-color);
+    }
+
+    .o_paseo_tgt_hl_body { min-width: 0; }
+
+    .o_paseo_tgt_hl_label {
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--hl-color);
+    }
+
+    .o_paseo_tgt_hl_name {
+        font-size: 1.02rem;
+        font-weight: 700;
+        color: #1f2937;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .o_paseo_tgt_hl_detail {
+        font-size: 0.78rem;
+        color: #6b7280;
+    }
+
+    // ---------- monthly trend chart (pure CSS) ----------
+    .o_paseo_tgt_chart { width: 100%; }
+
+    .o_paseo_tgt_legend {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem 1.2rem;
+        margin-bottom: 0.9rem;
+        font-size: 0.8rem;
+        color: #57534e;
+
+        span { display: inline-flex; align-items: center; gap: 0.4rem; }
+    }
+
+    .o_paseo_tgt_legend_total {
+        margin-left: auto;
+        font-weight: 600;
+        color: #78350f;
+    }
+
+    .o_paseo_tgt_swatch {
+        display: inline-block;
+        width: 0.8rem;
+        height: 0.8rem;
+        border-radius: 0.2rem;
+
+        &.o_paseo_tgt_swatch_target   { background: #e7dccd; border: 1px dashed #c9a77d; }
+        &.o_paseo_tgt_swatch_achieved { background: linear-gradient(180deg, #34c38f, $tgt-success); }
+    }
+
+    .o_paseo_tgt_cols {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 0.5rem;
+        overflow-x: auto;
+
+        @media (max-width: 991px) { grid-template-columns: repeat(12, minmax(3.2rem, 1fr)); }
+    }
+
+    .o_paseo_tgt_col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 0.4rem 0.2rem 0.5rem;
+        border-radius: 0.6rem;
+        cursor: default;
+        transition: background 0.15s ease;
+
+        &:hover { background: #fff7ed; }
+
+        &.o_paseo_tgt_col_selected {
+            background: #ffedd5;
+            box-shadow: inset 0 0 0 1px #fdba74;
+
+            .o_paseo_tgt_col_label { color: #c2410c; }
+        }
+
+        &.o_paseo_tgt_col_future { opacity: 0.6; }
+    }
+
+    .o_paseo_tgt_col_value {
+        min-height: 1rem;
+        font-size: 0.68rem;
+        font-weight: 700;
+        color: #5146a5;
+        white-space: nowrap;
+    }
+
+    .o_paseo_tgt_bars {
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        gap: 3px;
+        width: 100%;
+        height: 150px;
+        margin: 0.25rem 0;
+        border-bottom: 1px solid #eadccb;
+    }
+
+    .o_paseo_tgt_bar {
+        width: 38%;
+        max-width: 1.4rem;
+        min-height: 2px;
+        border-radius: 0.3rem 0.3rem 0 0;
+        background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(0, 0, 0, 0.05));
+    }
+
+    .o_paseo_tgt_bars .o_paseo_tgt_bar_target {
+        background: #e7dccd;
+        border: 1px dashed #c9a77d;
+        border-bottom: none;
+    }
+
+    .o_paseo_tgt_bars .o_paseo_tgt_bar_success { background: linear-gradient(180deg, #34c38f, $tgt-success); }
+    .o_paseo_tgt_bars .o_paseo_tgt_bar_info    { background: linear-gradient(180deg, #4d94ff, $tgt-info); }
+    .o_paseo_tgt_bars .o_paseo_tgt_bar_warning { background: linear-gradient(180deg, #fbb46b, $tgt-warning); }
+    .o_paseo_tgt_bars .o_paseo_tgt_bar_danger  { background: linear-gradient(180deg, #f28b8e, $tgt-danger); }
+
+    .o_paseo_tgt_col_label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #44403c;
+    }
+
+    .o_paseo_tgt_col_pct {
+        font-size: 0.7rem;
+        color: #78716c;
+    }
+
+    // ---------- empty state ----------
+    .o_paseo_tgt_empty {
+        text-align: center;
+        padding: 2.5rem 1.5rem !important;
+
+        h3 { color: #78350f; font-weight: 700; }
+    }
+
+    .o_paseo_tgt_empty_icon {
+        width: 4rem;
+        height: 4rem;
+        margin: 0 auto 0.85rem;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        background: #ffedd5;
+        color: #ea580c;
+    }
+}
+
+// top performers card: keep one line per sales person
+.o_paseo_target_dashboard .o_paseo_insight_card .o_paseo_salesperson_name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+// Compare-to filter in the range bar
+.o_paseo_target_dashboard {
+    .o_paseo_tgt_range {
+        .o_paseo_compare_to,
+        .o_paseo_compare_to select {
+            width: auto;
+            min-width: 11rem;
+            display: inline-block;
+        }
+        .o_paseo_filter_label {
+            margin: 0;
+            white-space: nowrap;
+        }
+    }
+}
+
+// ============================================================
+// v1.2 — At a glance hero, status filter, downloads, advanced filters
+// ============================================================
+.o_paseo_target_dashboard {
+
+    // ---------- download buttons ----------
+    .o_paseo_tgt_download .btn {
+        font-weight: 600;
+        border: 1px solid #e3e6ea;
+        background: #fff;
+
+        &.o_paseo_tgt_btn_xlsx { color: #1d6f42 !important; }
+        &.o_paseo_tgt_btn_pdf  { color: #b42318 !important; }
+        &.o_paseo_tgt_btn_more { color: #6b7280 !important; }
+
+        &:hover {
+            background: #fff7ed;
+            border-color: #fdba74;
+        }
+    }
+
+    // ---------- advanced filters ----------
+    .o_paseo_tgt_advanced {
+        margin-top: 0.85rem;
+        padding: 0.85rem 1rem;
+        border-radius: 0.75rem;
+        background: rgba(255, 255, 255, 0.65);
+        border: 1px dashed #f0d4b0;
+
+        .o_paseo_compare_to,
+        .o_paseo_compare_to select { width: 100%; }
+    }
+
+    .o_paseo_tgt_range .o_paseo_check {
+        gap: 0.25rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #9a5b1a !important;
+    }
+
+    // ---------- hero ----------
+    .o_paseo_tgt_hero {
+        --hero-color: #7b838b;
+        display: flex;
+        align-items: center;
+        gap: 1.4rem;
+        height: 100%;
+        padding: 1.2rem 1.4rem;
+        border-radius: 0.9rem;
+        background: #fff;
+        border: 1px solid #eee3d6;
+        border-left: 6px solid var(--hero-color);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+
+        &.o_paseo_tgt_hero_success { --hero-color: #{$tgt-success}; }
+        &.o_paseo_tgt_hero_info    { --hero-color: #{$tgt-info}; }
+        &.o_paseo_tgt_hero_warning { --hero-color: #{$tgt-warning}; }
+        &.o_paseo_tgt_hero_danger  { --hero-color: #{$tgt-danger}; }
+
+        @media (max-width: 575px) {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+    }
+
+    .o_paseo_tgt_ring {
+        flex: 0 0 7rem;
+        width: 7rem;
+        height: 7rem;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: conic-gradient(var(--hero-color) calc(var(--pct) * 1%), #f1e6d8 0);
+    }
+
+    .o_paseo_tgt_ring_inner {
+        width: 5.5rem;
+        height: 5.5rem;
+        border-radius: 50%;
+        background: #fff;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        box-shadow: inset 0 0 0 1px #f3e5d3;
+    }
+
+    .o_paseo_tgt_ring_pct {
+        font-size: 1.75rem;
+        font-weight: 800;
+        line-height: 1;
+        color: var(--hero-color);
+    }
+
+    .o_paseo_tgt_ring_lbl {
+        margin-top: 0.2rem;
+        font-size: 0.7rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #9a8f84;
+    }
+
+    .o_paseo_tgt_hero_body {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .o_paseo_tgt_hero_top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .o_paseo_tgt_hero_period {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #9a5b1a;
+    }
+
+    .o_paseo_tgt_hero_title {
+        margin-top: 0.5rem;
+        font-size: 1.6rem;
+        font-weight: 800;
+        color: #1f2937;
+        line-height: 1.25;
+    }
+
+    .o_paseo_tgt_hero_msg {
+        margin-top: 0.2rem;
+        font-size: 0.95rem;
+        color: #57534e;
+    }
+
+    .o_paseo_tgt_hero_forecast {
+        margin-top: 0.15rem;
+        font-size: 0.82rem;
+        color: #6b7280;
+    }
+
+    // time vs achievement meter
+    .o_paseo_tgt_meter {
+        position: relative;
+        height: 0.7rem;
+        margin-top: 0.85rem;
+        border-radius: 1rem;
+        background: #f1e6d8;
+    }
+
+    .o_paseo_tgt_meter_fill {
+        height: 100%;
+        border-radius: 1rem;
+        transition: width 0.4s ease;
+    }
+
+    .o_paseo_tgt_meter_marker {
+        position: absolute;
+        top: -0.3rem;
+        width: 3px;
+        height: 1.3rem;
+        margin-left: -1.5px;
+        border-radius: 2px;
+        background: #1f2937;
+    }
+
+    .o_paseo_tgt_meter_legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.3rem 1rem;
+        margin-top: 0.4rem;
+        font-size: 0.74rem;
+        color: #78716c;
+
+        span { display: inline-flex; align-items: center; gap: 0.35rem; }
+    }
+
+    .o_paseo_tgt_dot {
+        display: inline-block;
+        width: 0.6rem;
+        height: 0.6rem;
+        border-radius: 50%;
+
+        &.o_paseo_tgt_dot_success   { background: $tgt-success; }
+        &.o_paseo_tgt_dot_info      { background: $tgt-info; }
+        &.o_paseo_tgt_dot_warning   { background: $tgt-warning; }
+        &.o_paseo_tgt_dot_danger    { background: $tgt-danger; }
+        &.o_paseo_tgt_dot_muted     { background: $tgt-muted; }
+        &.o_paseo_tgt_dot_time      { width: 3px; height: 0.8rem; border-radius: 2px; background: #1f2937; }
+    }
+
+    .o_paseo_tgt_facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-top: 0.7rem;
+
+        &:empty { display: none; }
+    }
+
+    .o_paseo_tgt_fact {
+        padding: 0.2rem 0.6rem;
+        border-radius: 0.45rem;
+        background: #f8f5f1;
+        font-size: 0.76rem;
+        color: #6b7280;
+
+        b { color: #1f2937; margin-right: 0.15rem; }
+    }
+
+    .o_paseo_tgt_counts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-top: 0.9rem;
+    }
+
+    .o_paseo_tgt_count {
+        padding: 0.2rem 0.65rem;
+        border-radius: 1rem;
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 0.76rem;
+
+        b { margin-right: 0.15rem; }
+
+        &.o_paseo_tgt_count_ok     { background: #dcfce7; color: #15803d; }
+        &.o_paseo_tgt_count_track  { background: #dbeafe; color: #1d4ed8; }
+        &.o_paseo_tgt_count_behind { background: #fee2e2; color: #dc2626; }
+    }
+
+    // KPI tiles next to the hero: equal heights
+    .o_paseo_section_sales .row.h-100 > [class*="col-"] > .o_paseo_kpi_card,
+    .o_paseo_section_sales .row.h-100 > [class*="col-"] > .btn.o_paseo_kpi_card {
+        min-height: 7.6rem;
+
+        .o_paseo_kpi_value {
+            font-size: clamp(1.15rem, 1.45vw, 1.6rem);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    }
+
+    // ---------- leaderboard title + status filter ----------
+    .o_paseo_tgt_lb_title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem 1rem;
+    }
+
+    .o_paseo_tgt_lb_filter {
+        .o_field_widget { width: auto; }
+    }
+
+    .o_paseo_tgt_status_pills {
+        .o_radio_item {
+            position: relative;
+            margin: 0;
+            padding: 0;
+
+            input { position: absolute; opacity: 0; pointer-events: none; }
+
+            label {
+                display: inline-block;
+                margin: 0;
+                padding: 0.2rem 0.75rem;
+                border-radius: 1rem;
+                border: 1px solid #f0d4b0;
+                background: #fff;
+                color: #57534e;
+                font-size: 0.8rem;
+                font-weight: 600;
+                cursor: pointer;
+                transition: all 0.15s ease;
+
+                &:hover { border-color: #e67e22; color: #e67e22; }
+            }
+
+            input:checked + label {
+                background: #e67e22;
+                border-color: #e67e22;
+                color: #fff;
+                box-shadow: 0 2px 6px rgba(230, 126, 34, 0.35);
+            }
+        }
+
+        &.o_field_radio,
+        .o_field_radio {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.35rem;
+        }
+    }
+}
+
+// ---------- report wizard ----------
+.o_paseo_tgt_report_wizard .o_paseo_tgt_report_period {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 0.75rem;
+    padding: 0.55rem 0.9rem;
+    border-radius: 0.6rem;
+    background: #fff1df;
+    border: 1px solid #f5d9b8;
+    color: #78350f;
+
+    .o_field_widget { width: auto; display: inline; }
+}
+
+// ============================================================
+// v1.5 — Option A theme (shared by the Target and CRM dashboards via
+// .o_paseo_theme_gray): gray background, orange buttons, company-first
+// filter panel, From/To highlight, top list
+// ============================================================
+$opt-accent: #c2570c;        // orange buttons (4.5:1 with white text)
+$opt-accent-hover: #a84a0a;
+$opt-accent-text: #9a4a08;   // orange text on white / gray
+$opt-accent-soft: #fdebd8;
+$opt-page: #f4f5f7;
+$opt-panel: #e9ebef;
+$opt-line: #d6d9df;
+$opt-field-line: #cfd3da;
+$opt-label: #374151;
+
+.o_paseo_crm_dashboard.o_paseo_theme_gray {
+
+    // ---------- gray page ----------
+    &.o_form_view,
+    .o_form_renderer,
+    .o_form_nosheet,
+    .o_paseo_wrap {
+        background: $opt-page !important;
+    }
+
+    // ---------- buttons ----------
+    .btn.o_paseo_btn_outline,
+    .btn.o_paseo_btn_orange {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-height: 2.25rem;
+        padding: 0.3rem 0.85rem;
+        border-radius: 0.5rem;
+        border: 1px solid $opt-accent !important;
+        background: #fff !important;
+        color: $opt-accent-text !important;
+        font-weight: 600;
+        box-shadow: none;
+
+        &:hover { background: $opt-accent-soft !important; }
+    }
+
+    .btn.o_paseo_btn_solid {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-height: 2.25rem;
+        padding: 0.3rem 0.95rem;
+        border-radius: 0.5rem;
+        border: 1px solid $opt-accent !important;
+        background: $opt-accent !important;
+        color: #fff !important;
+        font-weight: 700;
+
+        &:hover { background: $opt-accent-hover !important; border-color: $opt-accent-hover !important; }
+    }
+
+    .btn.o_paseo_btn_plain {
+        min-height: 2.15rem;
+        border-radius: 0.5rem;
+        border: 1px solid $opt-field-line !important;
+        background: #fff !important;
+        color: $opt-label !important;
+        font-weight: 600;
+
+        &:hover { border-color: $opt-accent !important; color: $opt-accent-text !important; }
+    }
+
+    .btn.o_paseo_btn_square {
+        justify-content: center;
+        width: 2.5rem;
+        padding: 0;
+    }
+
+    .o_paseo_tgt_nav .btn { min-height: 2.5rem; }
+
+    // ---------- filter area ----------
+    .o_paseo_tgt_filters {
+        margin-bottom: 0.25rem;
+    }
+
+    .o_paseo_tgt_filter_panel {
+        height: 100%;
+        padding: 1.2rem 1.35rem;
+        border-radius: 0.9rem;
+        background: $opt-panel;
+        border: 1px solid $opt-line;
+
+        .o_paseo_filter_label {
+            margin-bottom: 0.35rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: $opt-label !important;
+        }
+
+        // white inputs on the gray panel
+        .o_field_many2one input,
+        .o_field_selection select,
+        .o_field_many2many_tags .o_field_many2many_selection input {
+            min-height: 2.5rem;
+            padding: 0 0.65rem;
+            border-radius: 0.5rem;
+            border: 1px solid $opt-field-line !important;
+            background: #fff !important;
+            color: #1f2937 !important;
+        }
+
+        // company row: full width, the tags flow side by side (one or two lines)
+        .o_paseo_tgt_company_row {
+            .o_field_many2many_tags { display: block; width: 100%; }
+            .o_field_tags {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.3rem;
+            }
+            .o_tag { margin: 0 !important; max-width: 22rem; }
+            .o_field_many2many_selection { flex: 1 1 8rem; min-width: 8rem; }
+        }
+        .o_paseo_tgt_label_hint {
+            font-weight: 500;
+            letter-spacing: 0;
+            text-transform: none;
+            color: #6b7280;
+        }
+
+        .o_field_many2many_tags {
+            box-sizing: border-box;
+            min-height: 2.5rem;
+            padding: 0.2rem 0.4rem;
+            border-radius: 0.5rem;
+            border: 1px solid $opt-field-line;
+            background: #fff;
+
+            .o_field_tags.o_input { border: 0 !important; padding: 0; align-items: center; }
+
+            // the search box stays on the tags' line instead of a new row
+            .o_field_many2many_selection { width: auto !important; flex: 1 1 4rem; min-width: 4rem; }
+
+            .o_field_many2many_selection input {
+                min-height: 1.9rem;
+                border: 0 !important;
+            }
+
+            .o_tag {
+                background: $opt-accent-soft !important;
+                color: $opt-accent-text !important;
+                font-weight: 600;
+            }
+        }
+
+        .o_field_selection,
+        .o_field_selection select,
+        .o_field_many2one,
+        .o_field_many2many_tags,
+        .o-autocomplete { width: 100%; }
+
+        .o_field_many2one .o_input,
+        .o_field_selection select { width: 100%; box-sizing: border-box; }
+
+        // tags: no arrow (it hid the "Add" text); typing or clicking opens the list
+        .o_field_many2many_tags {
+            .o_field_tags { width: 100%; }
+            .o_dropdown_button { display: none !important; }
+            .o_input_dropdown .o_input,
+            .o_input_dropdown > input { padding-right: 0.4rem !important; }
+        }
+
+        // many2one / tags dropdown arrow: vertically centred in the taller box,
+        // always visible, and the text never runs under it
+        .o_input_dropdown {
+            position: relative;
+            width: 100%;
+
+            .o_input,
+            > input {
+                padding-right: 2.2rem !important;
+            }
+
+            .o_dropdown_button {
+                top: 50% !important;
+                right: 0.8rem !important;
+                bottom: auto !important;
+                left: auto !important;
+                display: flex;
+                align-items: center;
+                height: 1rem;
+                transform: translateY(-50%);
+                visibility: visible !important;
+                color: #4b5563;
+            }
+        }
+
+        .o_field_many2one_selection {
+            width: 100%;
+
+            .o_dropdown_button { visibility: visible !important; }
+        }
+    }
+
+    .o_paseo_tgt_panel_row {
+        margin-top: 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid $opt-line;
+    }
+
+    // segmented control (radio) — white track, orange active segment
+    .o_paseo_tgt_segment {
+        &.o_field_radio { width: auto; }
+
+        // Odoo 20: <div class="o_field_radio"><div role="radiogroup">items</div></div>
+        [role="radiogroup"] {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 3px;
+            padding: 3px;
+            border-radius: 0.5rem;
+            border: 1px solid $opt-field-line;
+            background: #fff;
+        }
+
+        .o_radio_item.form-check { min-height: 0; margin: 0; padding: 0; }
+
+        .o_radio_item {
+            position: relative;
+            margin: 0;
+            padding: 0;
+
+            input { position: absolute; opacity: 0; pointer-events: none; }
+
+            label {
+                display: inline-flex;
+                align-items: center;
+                min-height: 2.1rem;
+                margin: 0;
+                padding: 0 0.95rem;
+                border-radius: 0.375rem;
+                color: $opt-label;
+                font-size: 0.85rem;
+                font-weight: 600;
+                cursor: pointer;
+
+                &:hover { color: $opt-accent-text; }
+            }
+
+            input:checked + label {
+                background: $opt-accent;
+                color: #fff;
+                font-weight: 700;
+            }
+        }
+    }
+
+    // row 3: highlighted From → To
+    .o_paseo_tgt_range_row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem 1rem;
+    }
+
+    .o_paseo_tgt_dates {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
+        min-height: 2.4rem;
+        padding: 0 0.9rem;
+        border-radius: 0.5rem;
+        background: #fff;
+        border: 1px solid $opt-field-line;
+
+        .oi { color: $opt-accent-text; font-size: 1.05rem; }
+
+        .o_field_widget { width: auto; display: inline; }
+    }
+
+    .o_paseo_tgt_split_share {
+        font-size: 0.72rem;
+        color: #4b5563;
+    }
+
+    .o_paseo_tgt_shared_note {
+        margin: 1rem 0 0;
+        border-radius: 0.6rem;
+    }
+
+    .o_paseo_tgt_field_hint {
+        margin-top: 0.3rem;
+        font-size: 0.72rem;
+        color: #4b5563;
+    }
+
+    // Custom period: the From / To boxes become date inputs
+    .o_paseo_tgt_dates_edit {
+        .o_field_date {
+            width: 8.5rem;
+            display: inline-block;
+        }
+
+        .o_field_date input {
+            min-height: 2rem;
+            padding: 0 0.4rem;
+            border: 0 !important;
+            border-bottom: 1px dashed #c3c8d0 !important;
+            background: transparent !important;
+            font-weight: 800;
+            color: #1f2937 !important;
+        }
+    }
+
+    .o_paseo_tgt_dates_lbl {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #4b5563;
+    }
+
+    .o_paseo_tgt_dates_val,
+    .o_paseo_tgt_dates_val span {
+        font-size: 0.95rem;
+        font-weight: 800;
+        color: #1f2937 !important;
+    }
+
+    .o_paseo_tgt_dates_arrow {
+        font-weight: 700;
+        color: $opt-accent-text;
+    }
+
+    .o_paseo_tgt_toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: $opt-label;
+
+        .o_field_boolean { width: auto; }
+
+        .form-check-input:checked {
+            background-color: $opt-accent;
+            border-color: $opt-accent;
+        }
+    }
+
+    // row 4: comparison & options
+    .o_paseo_tgt_compare_panel {
+        margin-top: 1rem;
+        padding: 0.9rem 1rem;
+        border-radius: 0.6rem;
+        background: #f7f8fa;
+        border: 1px dashed #c3c8d0;
+
+        .o_paseo_check {
+            display: flex;
+            align-items: center;
+            min-height: 2.5rem;
+            color: $opt-label !important;
+
+            .o_field_boolean { width: auto; }
+            .form-check { margin: 0; }
+        }
+
+        .o_field_boolean .form-check-input:checked {
+            background-color: $opt-accent;
+            border-color: $opt-accent;
+        }
+    }
+
+    .o_paseo_tgt_compare_chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        min-height: 2.4rem;
+        padding: 0 0.85rem;
+        border-radius: 0.5rem;
+        background: $opt-accent-soft;
+        color: $opt-accent-text;
+        font-size: 0.85rem;
+        font-weight: 700;
+
+        .o_field_widget, span { color: $opt-accent-text !important; width: auto; }
+    }
+
+    // ---------- rank badges and bars (also used by the CRM dashboard) ----------
+    .o_paseo_rank_badge {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        width: 27px;
+        height: 27px;
+        border-radius: 50%;
+        background: #fde2c4;
+        color: #7c2d12 !important;
+        font-size: 0.78rem;
+        font-weight: 700;
+
+        &.o_paseo_rank_gold   { background: linear-gradient(135deg, #fde68a, #f59e0b); color: #78350f !important; }
+        &.o_paseo_rank_silver { background: linear-gradient(135deg, #f1f5f9, #94a3b8); color: #1e293b !important; }
+        &.o_paseo_rank_bronze { background: linear-gradient(135deg, #fed7aa, #c2703d); color: #fff !important; }
+    }
+
+    .o_paseo_tgt_bar_success { background: linear-gradient(90deg, #34c38f, #22a06b); }
+    .o_paseo_tgt_bar_info    { background: linear-gradient(90deg, #4d94ff, #0d6efd); }
+    .o_paseo_tgt_bar_warning { background: linear-gradient(90deg, #fbb46b, #f58a2e); }
+    .o_paseo_tgt_bar_danger  { background: linear-gradient(90deg, #f28b8e, #e5484d); }
+
+    // ---------- top performers / top sales persons ----------
+    .o_paseo_tgt_top_card {
+        height: 100%;
+        padding: 1.1rem 1.15rem;
+        border-radius: 0.9rem;
+        background: #fff;
+        border: 1px solid $opt-line;
+    }
+
+    .o_paseo_tgt_top_title {
+        margin-bottom: 0.8rem;
+        font-size: 0.7rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        color: $opt-accent-text;
+    }
+
+    .o_paseo_tgt_top_list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+        max-height: 21rem;
+        overflow-y: auto;
+    }
+
+    .o_paseo_tgt_top_row {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+    }
+
+    .o_paseo_tgt_top_body {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+    }
+
+    .o_paseo_tgt_top_name {
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: #1f2937;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .o_paseo_tgt_top_amount {
+        font-size: 0.75rem;
+        color: #4b5563;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+
+        b { font-size: 0.82rem; color: #1f2937; }
+    }
+
+    .o_paseo_tgt_top_bar {
+        height: 0.35rem;
+        border-radius: 1rem;
+        background: #e5e7eb;
+
+        span { display: block; height: 100%; border-radius: 1rem; }
+    }
+
+    .o_paseo_tgt_top_pct {
+        flex: 0 0 auto;
+        font-size: 0.85rem;
+        font-weight: 800;
+
+        &.o_paseo_tgt_top_pct_success { color: #15803d; }
+        &.o_paseo_tgt_top_pct_info    { color: #1d4ed8; }
+        &.o_paseo_tgt_top_pct_warning { color: #c2410c; }
+        &.o_paseo_tgt_top_pct_danger  { color: #dc2626; }
+    }
+}
+
+// ---------- header icon: a target (bullseye) instead of the CRM ribbons ----------
+.o_paseo_crm_dashboard.o_paseo_target_dashboard .o_paseo_logo {
+    background: #1f2937;
+    border-color: #374151;
+
+    &::before {
+        width: 2.15rem;
+        height: 2.15rem;
+        clip-path: none;
+        border-radius: 50%;
+        background: radial-gradient(circle closest-side,
+            #{$opt-accent} 0 22%, #fff 23% 42%, #{$opt-accent} 43% 62%, #fff 63% 82%, #{$opt-accent} 83% 100%);
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08);
+    }
+
+    // arrow stuck in the centre dot (tip at the centre, feathers top-right)
+    &::after {
+        display: block;
+        inset: 0;
+        width: auto;
+        height: auto;
+        background: #facc15;
+        transform: none;
+        clip-path: polygon(
+            50.0% 50.0%, 62.0% 46.5%, 59.3% 43.8%, 74.9% 28.2%, 82.9% 29.1%, 88.5% 23.5%, 78.6% 21.4%, 76.5% 11.5%, 70.9% 17.1%, 71.8% 25.1%, 56.2% 40.7%, 53.5% 38.0%
+        );
+    }
+
+    // the flag glyph stays in the markup for screen readers only
+    .oi {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+}

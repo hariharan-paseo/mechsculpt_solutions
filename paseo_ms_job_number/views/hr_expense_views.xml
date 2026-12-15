@@ -1,0 +1,16 @@
+<odoo>
+    <record id="hr_expense_view_form_job_number" model="ir.ui.view">
+        <field name="name">hr.expense.form.job.number</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.hr_expense_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='analytic_distribution']" position="before">
+                <field name="job_number_plan_id" invisible="1"/>
+                <field name="job_number_id"
+                       required="1"
+                       readonly="state not in ('draft', 'reported')"
+                       options="{'no_create': True, 'no_open': True}"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

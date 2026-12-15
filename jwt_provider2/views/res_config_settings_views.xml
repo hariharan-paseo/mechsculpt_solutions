@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <data>
+
+    <!-- Settings > General Settings > Mobile App -->
+    <record id="res_config_settings_view_form_mobile_app" model="ir.ui.view">
+      <field name="name">res.config.settings.view.form.inherit.jwt_provider2</field>
+      <field name="model">res.config.settings</field>
+      <field name="inherit_id" ref="base_setup.res_config_settings_view_form"/>
+      <field name="arch" type="xml">
+        <xpath expr="//app[@name='general_settings']" position="inside">
+          <block title="Mobile App" name="mobile_app_setting_container">
+
+            <setting id="mobile_privacy_policy_setting" string="Privacy Policy" company_dependent="1"
+                     help="Shown in the app and at /mobile/privacy-policy. {company_name} is replaced by the company name.">
+              <field name="mobile_privacy_policy" widget="html" class="mt-2 w-100"
+                     options="{'height': 260}"/>
+              <div class="text-muted small mt-1">
+                Last updated: <field name="mobile_privacy_policy_updated_on" readonly="1" class="oe_inline"/>
+              </div>
+            </setting>
+
+            <setting id="mobile_ot_rules_setting" string="Overtime (OT) Rules" company_dependent="1"
+                     help="OT rules from the employment contract. Sent with the privacy policy.">
+              <field name="mobile_ot_rules" widget="html" class="mt-2 w-100"
+                     options="{'height': 260}"/>
+              <button name="action_mobile_reset_privacy_policy" type="object" string="Reset to Default"
+                      icon="oi-arrow-right" class="btn-link mt-2"
+                      confirm="This replaces the privacy policy AND the OT rules with the default text. Continue?"/>
+            </setting>
+
+            <setting id="mobile_account_deletion_setting" string="Account Deletion Instructions"
+                     company_dependent="1"
+                     help="Shown in the app and at /mobile/account-deletion (use this link in Google Play / App Store).">
+              <field name="mobile_account_deletion" widget="html" class="mt-2 w-100"
+                     options="{'height': 260}"/>
+              <div class="text-muted small mt-1">
+                Last updated: <field name="mobile_account_deletion_updated_on" readonly="1" class="oe_inline"/>
+              </div>
+              <button name="action_mobile_reset_account_deletion" type="object" string="Reset to Default"
+                      icon="oi-arrow-right" class="btn-link mt-2"
+                      confirm="This replaces the account deletion instructions with the default text. Continue?"/>
+            </setting>
+
+            <setting id="mobile_terms_of_use_setting" string="Terms of Use" company_dependent="1"
+                     help="Shown in the app (My Profile &gt; Terms of use) and at /mobile/terms-of-use. {company_name} is replaced by the company name.">
+              <field name="mobile_terms_of_use" widget="html" class="mt-2 w-100"
+                     options="{'height': 260}"/>
+              <div class="text-muted small mt-1">
+                Last updated: <field name="mobile_terms_of_use_updated_on" readonly="1" class="oe_inline"/>
+              </div>
+              <button name="action_mobile_reset_terms_of_use" type="object" string="Reset to Default"
+                      icon="oi-arrow-right" class="btn-link mt-2"
+                      confirm="This replaces the terms of use with the default text. Continue?"/>
+            </setting>
+
+            <setting id="mobile_attendance_grace_setting" string="Attendance Grace Time" company_dependent="1"
+                     help="Minutes allowed after the shift start (and before the shift end) before the app shows Late, Early Leave or Short Hours. The shift times come from the employee's working schedule.">
+              <div class="mt-2">
+                <field name="mobile_attendance_grace_minutes" class="oe_inline"/> minutes
+              </div>
+            </setting>
+
+            <setting id="mobile_app_version_setting" string="App Versions"
+                     help="Store releases and mandatory updates for the Android and iOS app.">
+              <button name="action_open_mobile_app_versions" type="object" string="Manage Versions"
+                      icon="oi-arrow-right" class="btn-link"/>
+            </setting>
+
+          </block>
+        </xpath>
+      </field>
+    </record>
+
+  </data>
+</odoo>

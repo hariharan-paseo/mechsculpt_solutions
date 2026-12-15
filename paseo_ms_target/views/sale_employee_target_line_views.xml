@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="sale_employee_target_line_view_list" model="ir.ui.view">
+        <field name="name">sale.employee.target.line.view.list</field>
+        <field name="model">sale.employee.target.line</field>
+        <field name="arch" type="xml">
+            <list string="Target Analysis" create="false" delete="false" editable="bottom"
+                decoration-success="achievement_rate &gt;= 100">
+                <field name="employee_id" widget="many2one_avatar_employee" readonly="1"/>
+                <field name="name" readonly="1"/>
+                <field name="date_from" optional="hide" readonly="1"/>
+                <field name="date_to" optional="hide" readonly="1"/>
+                <field name="team_id" optional="hide"/>
+                <field name="basis" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <field name="currency_id" optional="show" string="Currency"/>
+                <field name="state" column_invisible="True"/>
+                <field name="target_amount" sum="Total" readonly="state != 'draft'"/>
+                <field name="achieved_amount" sum="Total"/>
+                <field name="balance_amount" sum="Total"/>
+                <field name="achievement_rate" widget="progressbar"/>
+                <button name="action_view_documents" type="object" icon="fa-search" title="View documents"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="sale_employee_target_line_view_pivot" model="ir.ui.view">
+        <field name="name">sale.employee.target.line.view.pivot</field>
+        <field name="model">sale.employee.target.line</field>
+        <field name="arch" type="xml">
+            <pivot string="Target Analysis" sample="1">
+                <field name="employee_id" type="row"/>
+                <field name="target_amount" type="measure"/>
+                <field name="achieved_amount" type="measure"/>
+                <field name="balance_amount" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="sale_employee_target_line_view_graph" model="ir.ui.view">
+        <field name="name">sale.employee.target.line.view.graph</field>
+        <field name="model">sale.employee.target.line</field>
+        <field name="arch" type="xml">
+            <graph string="Target Analysis" type="bar" sample="1">
+                <field name="employee_id"/>
+                <field name="achieved_amount" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="sale_employee_target_line_view_search" model="ir.ui.view">
+        <field name="name">sale.employee.target.line.view.search</field>
+        <field name="model">sale.employee.target.line</field>
+        <field name="arch" type="xml">
+            <search string="Target Analysis">
+                <field name="employee_id"/>
+                <field name="team_id"/>
+                <field name="target_id"/>
+                <filter string="Current Period" name="filter_current"
+                    domain="[('date_from', '&lt;=', 'today'), ('date_to', '&gt;=', 'today')]"/>
+                <filter string="Started Periods" name="filter_started"
+                    domain="[('date_from', '&lt;=', 'today')]"/>
+                <separator/>
+                <filter string="Below Target" name="filter_below" domain="[('achievement_rate', '&lt;', 100)]"/>
+                <filter string="Target Reached" name="filter_reached" domain="[('achievement_rate', '&gt;=', 100)]"/>
+                <separator/>
+                <filter string="Based on Sales Orders" name="filter_order" domain="[('basis', '=', 'order')]"/>
+                <filter string="Based on Invoices" name="filter_invoice" domain="[('basis', '=', 'invoice')]"/>
+                <separator/>
+                <filter string="Confirmed Targets" name="filter_confirmed" domain="[('state', '=', 'confirmed')]"/>
+                <separator/>
+                <filter string="Period" name="filter_date_from" date="date_from"/>
+                <group>
+                    <filter string="Salesperson" name="groupby_employee" context="{'group_by': 'employee_id'}"/>
+                    <filter string="Sales Team" name="groupby_team" context="{'group_by': 'team_id'}"/>
+                    <filter string="Basis" name="groupby_basis" context="{'group_by': 'basis'}"/>
+                    <filter string="Period" name="groupby_period" context="{'group_by': 'date_from:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="sale_employee_target_line_action_analysis" model="ir.actions.act_window">
+        <field name="name">Target Analysis</field>
+        <field name="res_model">sale.employee.target.line</field>
+        <field name="view_mode">pivot,graph,list</field>
+        <field name="search_view_id" ref="sale_employee_target_line_view_search"/>
+        <field name="context">{'search_default_filter_started': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No salesperson targets yet</p>
+            <p>Set targets in CRM &gt; Targets &gt; Salesperson Targets.</p>
+        </field>
+    </record>
+
+    <record id="sale_employee_target_line_action_analysis_refresh" model="ir.actions.server">
+        <field name="name">Target Analysis</field>
+        <field name="model_id" ref="model_sale_employee_target_line"/>
+        <field name="state">code</field>
+        <field name="code">action = model._action_open_refreshed('paseo_ms_target.sale_employee_target_line_action_analysis')</field>
+    </record>
+
+</odoo>

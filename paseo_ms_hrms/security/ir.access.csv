@@ -1,0 +1,20 @@
+id,name,model_id,group_id/id,operation,domain
+access_hrms_flight_ticket,hr.employee.flight.ticket hr user,hr.employee.flight.ticket,hr.group_hr_user,crud,
+access_hrms_experience,hr.employee.experience hr user,hr.employee.experience,hr.group_hr_user,crud,
+access_hrms_education,hr.employee.education hr user,hr.employee.education,hr.group_hr_user,crud,
+access_hrms_ot_rate_payroll,hr.overtime.rate payroll,hr.overtime.rate,hr_payroll.group_hr_payroll_user,crud,
+access_hrms_ot_rate_hr,hr.overtime.rate hr user,hr.overtime.rate,hr.group_hr_user,r,
+ir_rule_hrms_ot_rate_company,HR Overtime Policy: Multi Company,hr.overtime.rate,,crud,"[('company_id', 'in', company_ids)]"
+access_hrms_ot_request_hr,hr.overtime.request hr user,hr.overtime.request,hr.group_hr_user,crud,
+access_hrms_ot_request_own,hr.overtime.request own,hr.overtime.request,base.group_user,crud,"[('employee_id.user_id', '=', user.id)]"
+access_hrms_ot_request_approver,hr.overtime.request approver,hr.overtime.request,base.group_user,ru,"[('company_id.hrms_ot_approver_id', '=', user.id)]"
+ir_rule_hrms_ot_request_company,HR Overtime Request: Multi Company,hr.overtime.request,,crud,"[('company_id', 'in', company_ids)]"
+access_hrms_ot_monthly_hr,hr.overtime.monthly hr user,hr.overtime.monthly,hr.group_hr_user,crud,
+access_hrms_ot_monthly_approver,hr.overtime.monthly approver,hr.overtime.monthly,base.group_user,ru,"[('approver_id', '=', user.id)]"
+ir_rule_hrms_ot_monthly_company,HR Overtime Monthly List: Multi Company,hr.overtime.monthly,,crud,"[('company_id', 'in', company_ids)]"
+access_hrms_salary_rule_setup,hrms.salary.rule.setup payroll manager,hrms.salary.rule.setup,hr_payroll.group_hr_payroll_manager,crud,
+access_hrms_payslip_self,Payslip: employee sees only own validated payslip,hr.payslip,base.group_user,r,"[('employee_id.user_id', '=', user.id), ('state', 'in', ['validated', 'paid'])]"
+access_hrms_payslip_line_self,Payslip Line: employee sees only own lines,hr.payslip.line,base.group_user,r,"[('slip_id.employee_id.user_id', '=', user.id), ('slip_id.state', 'in', ['validated', 'paid'])]"
+access_hrms_ot_excess_allocate,hrms.ot.excess.allocate payroll,hrms.ot.excess.allocate,hr_payroll.group_hr_payroll_user,crud,
+access_hrms_shift_manager,hr.company.shift hr manager,hr.company.shift,hr.group_hr_manager,crud,
+access_hrms_shift_user,hr.company.shift hr user,hr.company.shift,hr.group_hr_user,r,

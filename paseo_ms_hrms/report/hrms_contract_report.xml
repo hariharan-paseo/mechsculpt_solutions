@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Employment contract (hr.version)
+        * Print from a contract:  Employees > Contracts > (open one) > Print > Employment Contract
+        * Print from an employee: Employee > Print > Employment Contract (current contract)
+        The wage is printed only for Payroll users / HR managers.
+    -->
+
+    <!-- ================= Contract body (shared) ================= -->
+    <template id="report_contract_document">
+        <t t-set="company" t-value="v.company_id"/>
+        <t t-set="emp" t-value="v.employee_id"/>
+        <t t-set="show_wage" t-value="user.has_group('hr_payroll.group_hr_payroll_user') or user.has_group('hr.group_hr_manager')"/>
+        <t t-set="show_ot" t-value="user.has_group('hr_payroll.group_hr_payroll_user')"/>
+        <t t-call="web.external_layout">
+            <div class="page hrms-contract">
+                <style>
+                    .hrms-contract { font-size: 13px; color: #222; }
+                    .hrms-contract .hc-title { text-align: center; letter-spacing: 2px; font-weight: bold;
+                        border-bottom: 2px solid #444; padding-bottom: 6px; margin-bottom: 4px; }
+                    .hrms-contract .hc-ref { text-align: center; color: #666; font-size: 12px; margin-bottom: 18px; }
+                    .hrms-contract h5 { font-size: 14px; font-weight: bold; text-transform: uppercase;
+                        border-bottom: 1px solid #ccc; padding-bottom: 3px; margin: 18px 0 8px 0; }
+                    .hrms-contract table.hc-terms { width: 100%; border-collapse: collapse; }
+                    .hrms-contract table.hc-terms td { border: 1px solid #ddd; padding: 5px 8px; vertical-align: top; }
+                    .hrms-contract table.hc-terms td.hc-label { width: 35%; background-color: #f4f4f4; font-weight: bold; }
+                    .hrms-contract table.hc-parties { width: 100%; }
+                    .hrms-contract table.hc-parties td { width: 50%; vertical-align: top; padding-right: 12px; }
+                    .hrms-contract ol.hc-clauses li { margin-bottom: 6px; text-align: justify; }
+                    .hrms-contract table.hc-sign { width: 100%; margin-top: 40px; page-break-inside: avoid; }
+                    .hrms-contract table.hc-sign td { width: 50%; vertical-align: bottom; padding-right: 30px; }
+                    .hrms-contract .hc-line { border-top: 1px solid #444; margin-top: 55px; padding-top: 4px; }
+                </style>
+
+                <h3 class="hc-title">EMPLOYMENT CONTRACT</h3>
+                <div class="hc-ref">
+                    <t t-if="v.name"><span t-out="v.name"/></t>
+                    <t t-if="v.name and v.contract_date_start"> · </t>
+                    <t t-if="v.contract_date_start">
+                        Effective <span t-out="v.contract_date_start" t-options='{"widget": "date"}'/>
+                    </t>
+                </div>
+
+                <!-- Parties -->
+                <p>This employment contract is made between:</p>
+                <table class="hc-parties">
+                    <tr>
+                        <td>
+                            <strong>The Employer</strong><br/>
+                            <strong t-out="company.name"/>
+                            <div t-out="company.partner_id"
+                                 t-options='{"widget": "contact", "fields": ["address"], "no_marker": True}'/>
+                        </td>
+                        <td>
+                            <strong>The Employee</strong><br/>
+                            <strong t-out="emp.name or '—'"/>
+                            <div t-if="v.identification_id">ID No.: <span t-out="v.identification_id"/></div>
+                            <div t-if="v.private_street" t-out="v.private_street"/>
+                            <div t-if="v.private_city or v.private_zip">
+                                <span t-out="v.private_city"/> <span t-out="v.private_zip"/>
+                            </div>
+                            <div t-if="v.private_state_id or v.private_country_id">
+                                <span t-out="v.private_state_id.name"/><t t-if="v.private_state_id and v.private_country_id">, </t><span t-out="v.private_country_id.name"/>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- Terms -->
+                <h5>1. Terms of Employment</h5>
+                <table class="hc-terms">
+                    <tr>
+                        <td class="hc-label">Position</td>
+                        <td><span t-out="v.job_title or v.job_id.name or '—'"/></td>
+                    </tr>
+                    <tr t-if="v.department_id">
+                        <td class="hc-label">Department</td>
+                        <td><span t-out="v.department_id.name"/></td>
+                    </tr>
+                    <tr t-if="v.work_location_id">
+                        <td class="hc-label">Work Location</td>
+                        <td><span t-out="v.work_location_id.name"/></td>
+                    </tr>
+                    <tr t-if="v.employee_type_id">
+                        <td class="hc-label">Employee Type</td>
+                        <td><span t-out="v.employee_type_id.name"/></td>
+                    </tr>
+                    <tr>
+                        <td class="hc-label">Contract Type</td>
+                        <td>
+                            <t t-if="v.contract_date_end or v.fixed_term">Fixed term</t>
+                            <t t-else="">Open-ended (permanent)</t>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="hc-label">Start Date</td>
+                        <td><span t-out="v.contract_date_start" t-options='{"widget": "date"}'/><t t-if="not v.contract_date_start">—</t></td>
+                    </tr>
+                    <tr t-if="v.contract_date_end">
+                        <td class="hc-label">End Date</td>
+                        <td><span t-out="v.contract_date_end" t-options='{"widget": "date"}'/></td>
+                    </tr>
+                    <tr t-if="v.trial_date_end">
+                        <td class="hc-label">Probation Until</td>
+                        <td><span t-out="v.trial_date_end" t-options='{"widget": "date"}'/></td>
+                    </tr>
+                    <tr>
+                        <td class="hc-label">Working Schedule</td>
+                        <td>
+                            <span t-out="v.resource_calendar_id.name"/>
+                            <t t-if="v.resource_calendar_id.hours_per_week and 'hour' not in (v.resource_calendar_id.name or '').lower()">
+                                (<span t-out="'%.0f' % v.resource_calendar_id.hours_per_week"/> hours / week)
+                            </t>
+                        </td>
+                    </tr>
+                    <tr t-if="show_wage">
+                        <td class="hc-label">Monthly Salary</td>
+                        <td><span t-out="v.wage" t-options='{"widget": "monetary", "display_currency": v.currency_id}'/></td>
+                    </tr>
+                    <tr t-if="show_ot and v.hrms_ot_mode">
+                        <td class="hc-label">Overtime</td>
+                        <td>
+                            <t t-if="v.hrms_ot_mode == 'fixed_hourly'">
+                                Fixed rate: <span t-out="v.hrms_ot_fixed_hourly_rate" t-options='{"widget": "monetary", "display_currency": v.currency_id}'/> per hour
+                            </t>
+                            <t t-elif="v.hrms_ot_mode == 'fixed_amount'">
+                                Fixed amount: <span t-out="v.hrms_ot_fixed_amount" t-options='{"widget": "monetary", "display_currency": v.currency_id}'/> per month
+                            </t>
+                            <t t-else="">As per the company overtime policy</t>
+                            <t t-if="company.hrms_ot_monthly_cap">
+                                (limited to <span t-out="company.hrms_ot_monthly_cap"/> hours per month)
+                            </t>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- General clauses -->
+                <h5>2. General Conditions</h5>
+                <ol class="hc-clauses">
+                    <li>The Employee shall perform the duties of the position above and any other reasonable
+                        duties assigned by the Employer, and shall follow the company's rules and policies.</li>
+                    <li>Working hours follow the working schedule above. Overtime is worked only when approved
+                        and is paid as per the company overtime policy.</li>
+                    <li t-if="v.trial_date_end">During the probation period either party may end this contract
+                        with the notice required by applicable law.</li>
+                    <li>Leave, public holidays and other benefits are granted as per company policy and applicable law.</li>
+                    <li>The Employee shall keep confidential all business information of the Employer, during
+                        and after employment.</li>
+                    <li>Either party may terminate this contract by giving notice as per company policy and
+                        applicable law.</li>
+                </ol>
+
+                <!-- Signatures -->
+                <table class="hc-sign">
+                    <tr>
+                        <td>
+                            For <strong t-out="company.name"/>
+                            <div class="hc-line">Authorised Signatory<br/>Date:</div>
+                        </td>
+                        <td>
+                            Accepted by the Employee
+                            <div class="hc-line"><span t-out="emp.name or 'Employee'"/><br/>Date:</div>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </t>
+    </template>
+
+    <!-- ================= From a contract (hr.version) ================= -->
+    <template id="report_contract">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="v" t-value="o.sudo()"/>
+                <t t-call="paseo_ms_hrms.report_contract_document" t-lang="v.employee_id.lang or user.lang"/>
+            </t>
+        </t>
+    </template>
+
+    <!-- ================= From an employee (current contract) ================= -->
+    <template id="report_employee_contract">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="v" t-value="o.sudo().version_id"/>
+                <t t-call="paseo_ms_hrms.report_contract_document" t-lang="o.sudo().lang or user.lang"/>
+            </t>
+        </t>
+    </template>
+</odoo>

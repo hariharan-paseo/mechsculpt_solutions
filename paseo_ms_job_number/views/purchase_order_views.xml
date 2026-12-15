@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="purchase_order_form_job_number" model="ir.ui.view">
+        <field name="name">purchase.order.form.job.number</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_ref']" position="after">
+                <field name="job_number_id"
+                       options="{'no_create': True, 'no_open': True}"
+                       required="1"
+                       readonly="state not in ('draft', 'sent')"/>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='analytic_distribution']"
+                   position="attributes">
+                <attribute name="optional">show</attribute>
+                <attribute name="required">parent.job_number_id and not display_type</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

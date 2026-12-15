@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Paper format: A4 portrait, small margins, no Odoo header/footer space -->
+    <record id="paperformat_daily_purchase" model="report.paperformat">
+        <field name="name">Daily Purchase A4</field>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">6</field>
+        <field name="margin_bottom">6</field>
+        <field name="margin_left">8</field>
+        <field name="margin_right">8</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <!-- Report action: full purchase list -->
+    <record id="action_report_daily_purchase" model="ir.actions.report">
+        <field name="name">Daily Purchase List</field>
+        <field name="model">daily.purchase</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">paseo_ms_daily_purchase.report_daily_purchase_document</field>
+        <field name="print_report_name">'Daily Purchase List - %s' % (object.name or '').replace('/', '-')</field>
+        <field name="paperformat_id" ref="paperformat_daily_purchase"/>
+        <field name="binding_model_id" ref="model_daily_purchase"/>
+    </record>
+
+    <!-- Report action: one printout per job number (Project No) -->
+    <record id="action_report_daily_purchase_job" model="ir.actions.report">
+        <field name="name">Job Number Report</field>
+        <field name="model">daily.purchase</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">paseo_ms_daily_purchase.report_daily_purchase_job_document</field>
+        <field name="print_report_name">'Job Number Report - %s' % (object.name or '').replace('/', '-')</field>
+        <field name="paperformat_id" ref="paperformat_daily_purchase"/>
+        <field name="binding_model_id" ref="model_daily_purchase"/>
+    </record>
+
+    <!--
+        Shared page layout. Expects:
+          o            daily.purchase record
+          lines        daily.purchase.line recordset to print
+          report_title title shown in the header box
+          job          account.analytic.account or False (shows "Job No" row and
+                       heads the column after Qty "Job No" instead of "Project No")
+          is_last      True for the last printout of the PDF (no page break after)
+    -->
+    <template id="report_daily_purchase_pages">
+        <t t-set="company" t-value="o.company_id"/>
+        <t t-set="doc_date" t-value="o.date.strftime('%d/%m/%Y') if o.date else context_timestamp(datetime.datetime.now()).strftime('%d/%m/%Y')"/>
+        <t t-set="per_page" t-value="40"/>
+        <t t-set="project_label" t-value="'Job No' if job else 'Project No'"/>
+
+        <!-- One block per page: 40 lines each, header and footer repeated on every page -->
+        <t t-foreach="range(0, max(len(lines), 1), per_page)" t-as="start">
+            <t t-set="chunk" t-value="lines[start:start + per_page]"/>
+            <div t-attf-style="font-family: 'Times New Roman', Times, serif; color: #000; border: 1px solid #000; {{ '' if (start_last and is_last) else 'page-break-after: always;' }}">
+
+                <!-- ================= HEADER ================= -->
+                <table style="width:100%; border-collapse:collapse; table-layout:fixed;">
+                    <tr>
+                        <td style="width:38%; padding:6px 8px; vertical-align:middle;">
+                            <img t-if="company.logo"
+                                 t-att-src="image_data_uri(company.logo)"
+                                 style="max-height:55px; max-width:100%;"/>
+                        </td>
+                        <td style="width:62%; padding:8px 8px 4px 8px; vertical-align:middle;">
+                            <div style="border:1px solid #000; background:#f2f2f2; text-align:center; font-weight:bold; font-size:12px; padding:9px 4px;">
+                                <t t-out="report_title"/>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="text-align:left; padding:2px 10px 4px 10px; font-weight:bold; font-size:13px; white-space:nowrap;">
+                            Reference No: <span t-field="o.name"/>
+                        </td>
+                        <td style="text-align:right; padding:2px 10px 4px 10px; font-weight:bold; font-size:13px; white-space:nowrap;">
+                            Date: <span t-out="doc_date"/>
+                        </td>
+                    </tr>
+                    <tr t-if="job">
+                        <td colspan="2" style="text-align:left; padding:2px 10px 4px 10px; font-weight:bold; font-size:13px;">
+                            Job No: <span t-out="job.name"/>
+                            <t t-if="job.code"> (<t t-out="job.code"/>)</t>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- ================= LINES (40 per page) ================= -->
+                <table style="width:100%; border-collapse:collapse; table-layout:fixed; font-size:11px; border-top:1px solid #000;">
+                    <thead>
+                        <tr style="height:34px; text-align:center; font-weight:bold; font-size:12px;">
+                            <th style="width:6%; border:1px solid #000; border-top:0; border-left:0;">S.No</th>
+                            <th style="width:23%; border:1px solid #000; border-top:0;">Description</th>
+                            <th style="width:14%; border:1px solid #000; border-top:0;">Size</th>
+                            <th style="width:8%; border:1px solid #000; border-top:0;">Qty</th>
+                            <th style="width:12%; border:1px solid #000; border-top:0;"><t t-out="project_label"/></th>
+                            <th style="width:15%; border:1px solid #000; border-top:0;">Requested By</th>
+                            <th style="width:22%; border:1px solid #000; border-top:0; border-right:0;">Supplier Name</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Actual lines: S.No continues across pages (1-40, 41-80, ...) -->
+                        <t t-foreach="chunk" t-as="line">
+                            <tr style="height:17px; text-align:center;">
+                                <td style="border:1px solid #000; border-left:0; font-weight:bold;">
+                                    <t t-out="start + line_index + 1"/>
+                                </td>
+                                <td style="border:1px solid #000; padding:0 3px;"><t t-out="line.description"/></td>
+                                <td style="border:1px solid #000; padding:0 3px;"><t t-out="line.size"/></td>
+                                <td style="border:1px solid #000; padding:0 3px;"><t t-if="line.qty" t-out="('%s %s' % (('%.3f' % line.qty).rstrip('0').rstrip('.'), line.uom_id.name or '')).strip()"/></td>
+                                <td style="border:1px solid #000; padding:0 3px;"><t t-out="line.analytic_account_id.name"/></td>
+                                <td style="border:1px solid #000; padding:0 3px;"><t t-out="line.requested_by.name"/></td>
+                                <td style="border:1px solid #000; border-right:0; padding:0 3px;"><t t-out="line.supplier_id.name"/></td>
+                            </tr>
+                        </t>
+                        <!-- Blank rows to complete 40 rows on every page -->
+                        <t t-foreach="range(per_page - len(chunk))" t-as="blank">
+                            <tr style="height:17px; text-align:center;">
+                                <td style="border:1px solid #000; border-left:0; font-weight:bold;">
+                                    <t t-out="start + len(chunk) + blank_index + 1"/>
+                                </td>
+                                <td style="border:1px solid #000;">&#160;</td>
+                                <td style="border:1px solid #000;"/>
+                                <td style="border:1px solid #000;"/>
+                                <td style="border:1px solid #000;"/>
+                                <td style="border:1px solid #000;"/>
+                                <td style="border:1px solid #000; border-right:0;"/>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+
+                <!-- ================= PREPARED BY ================= -->
+                <table style="width:100%; border-collapse:collapse; table-layout:fixed;">
+                    <tr>
+                        <td style="width:50%; border-top:1px solid #000; border-right:1px solid #000; padding:3px 6px; font-size:16px; font-weight:bold;">
+                            Prepared By: <span t-out="o.employee_id.name"/>
+                        </td>
+                        <td style="width:50%; border-top:1px solid #000;"/>
+                    </tr>
+                </table>
+
+                <!-- ================= FOOTER (company address, no images) ================= -->
+                <div style="border-top:1px solid #000; text-align:center; font-size:11px; line-height:1.45; padding:6px 4px;">
+                    <div style="font-weight:bold;"><t t-out="company.name"/></div>
+                    <div t-if="company.street or company.street2">
+                        <span t-out="company.street"/><t t-if="company.street and company.street2">, </t><span t-out="company.street2"/>
+                    </div>
+                    <div t-if="company.city or company.zip or company.country_id">
+                        <span t-out="company.city"/> <span t-out="company.zip"/><t t-if="company.country_id">, <t t-out="company.country_id.name"/></t>
+                    </div>
+                    <div t-if="company.email"><t t-out="company.email"/></div>
+                    <div t-if="company.phone">Tel: <t t-out="company.phone"/></div>
+                </div>
+
+            </div>
+        </t>
+    </template>
+
+    <!-- Daily Purchase List: all lines of the sheet -->
+    <template id="report_daily_purchase_document">
+        <t t-call="web.basic_layout">
+            <t t-foreach="docs" t-as="o">
+                <!-- Values are set before the t-call (not inside its body) so the
+                     called template reliably receives them on Odoo 20. -->
+                <t t-set="lines" t-value="o.purchase_line_ids"/>
+                <t t-set="report_title" t-value="'Daily Purchase List'"/>
+                <t t-set="job" t-value="False"/>
+                <t t-set="is_last" t-value="o_last"/>
+                <t t-call="paseo_ms_daily_purchase.report_daily_purchase_pages"/>
+            </t>
+        </t>
+    </template>
+
+    <!-- Job Number Report: one separate printout per job number on the sheet -->
+    <template id="report_daily_purchase_job_document">
+        <t t-call="web.basic_layout">
+            <t t-foreach="docs" t-as="o">
+                <t t-foreach="o._get_job_line_groups()" t-as="group">
+                    <t t-set="job" t-value="group[0]"/>
+                    <t t-set="lines" t-value="group[1]"/>
+                    <t t-set="report_title" t-value="'Daily Purchase List - Job Wise'"/>
+                    <t t-set="is_last" t-value="o_last and group_last"/>
+                    <t t-call="paseo_ms_daily_purchase.report_daily_purchase_pages"/>
+                </t>
+            </t>
+        </t>
+    </template>
+
+</odoo>

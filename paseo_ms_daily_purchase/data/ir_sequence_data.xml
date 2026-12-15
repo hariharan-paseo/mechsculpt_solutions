@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- noupdate so that upgrading the module never resets the running number -->
+    <data noupdate="1">
+
+        <!-- Reference format: DP-2026-00001 -->
+        <record id="seq_daily_purchase" model="ir.sequence">
+            <field name="name">Daily Purchase</field>
+            <field name="code">daily.purchase</field>
+            <field name="prefix">DP-%(year)s-</field>
+            <field name="padding">5</field>
+            <field name="number_next">1</field>
+            <field name="number_increment">1</field>
+            <field name="implementation">standard</field>
+            <field name="company_id" eval="False"/>
+        </record>
+
+    </data>
+</odoo>

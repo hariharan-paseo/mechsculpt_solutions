@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Form view -->
+    <record id="stock_picking_form_paseo_ms_pick" model="ir.ui.view">
+        <field name="name">stock.picking.form.paseo.ms.stock</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='origin']" position="after">
+                <field name="attender" />
+                <field name="product_id" required="1" />
+                <field name="job_number" invisible="1"/>
+                <field name="po_number" />
+            </xpath>
+            <xpath expr="//field[@name='move_ids']/list//field[@name='product_id']" position="after">
+                 <field name="product_description"/>
+            </xpath>
+            <xpath expr="//header/field[@name='state']" position="before">
+                <button name="action_send_delivery_email"
+                        string="Send"
+                        type="object"
+                        class="btn-primary"
+                        invisible="state in ('draft', 'cancel')"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Shared line block. Expects `lines` and `format_number` in context. -->
+    <template id="ms_delivery_lines_block">
+
+        <!-- Header row. Widths must match the line row table below. -->
+        <table style="width:100%; table-layout:fixed; border-collapse:collapse; font-weight:bold; margin-bottom:0;">
+            <tr>
+                <td style="border:1px solid #000; padding:4px; width:35px;">No.</td>
+                <td style="border:1px solid #000; padding:4px;">Product</td>
+                <td style="border:1px solid #000; padding:4px; text-align:right; width:100px;">Ordered</td>
+                <td style="border:1px solid #000; padding:4px; text-align:right; width:100px;">Delivered</td>
+            </tr>
+        </table>
+
+        <t t-foreach="lines" t-as="move">
+            <div style="padding:0;">
+
+                <!-- margin-top:0 so rows stack flush with no gap -->
+                <table style="width:100%; table-layout:fixed; border-collapse:collapse; margin-top:0;">
+                    <tr>
+                        <td style="border:none; padding:6px 4px 6px 4px; width:35px; vertical-align:top;">
+                            <span t-field="move.stock_move_sequence">1</span>
+                        </td>
+                        <td style="border:none; padding:6px 4px 6px 4px; vertical-align:top; word-wrap:break-word;">
+                            <span t-field="move.product_id">Customizable Desk</span>
+                        </td>
+                        <td style="border:none; padding:6px 4px 6px 4px; text-align:right; width:100px; vertical-align:top;">
+                            <span t-out="format_number(move.product_uom_qty)" class="text-nowrap">3.00</span>
+                            <span t-field="move.uom_id.name" groups="uom.group_uom">units</span>
+                        </td>
+                        <td style="border:none; padding:6px 4px 6px 4px; text-align:right; width:100px; vertical-align:top;">
+                            <span t-out="format_number(move.quantity)" class="text-nowrap">3.00</span>
+                            <span t-field="move.uom_id.name" groups="uom.group_uom">units</span>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- thead/tfoot repeat on every page fragment, so the top and
+                     bottom edges redraw after a page break. The tbody cell
+                     carries the left/right edges. 39px left padding keeps the
+                     text under the Product column. -->
+                <table t-if="move.product_description"
+                       style="width:100%; table-layout:fixed; border-collapse:collapse; margin:0;">
+                    <thead>
+                        <tr>
+                            <th style="border-top:1px solid #000; padding:0; height:0; font-size:0; line-height:0;"/>
+                        </tr>
+                    </thead>
+                    <tfoot>
+                        <tr>
+                            <td style="border-bottom:1px solid #000; padding:0; height:0; font-size:0; line-height:0;"/>
+                        </tr>
+                    </tfoot>
+                    <tbody>
+                        <tr>
+                            <td t-out="move.get_description_plain_html()"
+                                style="border-left:1px solid #000; border-right:1px solid #000;
+                                       font-weight:normal; white-space:normal;
+                                       padding:4px 4px 6px 39px;
+                                       vertical-align:top;"/>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <table t-if="move.description_picking and move.description_picking != move.product_id.name and move.description_picking != move.product_id.display_name"
+                       style="width:100%; table-layout:fixed; border-collapse:collapse; margin:0;">
+                    <thead>
+                        <tr>
+                            <th style="border-top:1px solid #000; padding:0; height:0; font-size:0; line-height:0;"/>
+                        </tr>
+                    </thead>
+                    <tfoot>
+                        <tr>
+                            <td style="border-bottom:1px solid #000; padding:0; height:0; font-size:0; line-height:0;"/>
+                        </tr>
+                    </tfoot>
+                    <tbody>
+                        <tr>
+                            <td style="border-left:1px solid #000; border-right:1px solid #000;
+                                       font-weight:normal; white-space:normal;
+                                       padding:4px 4px 6px 39px;
+                                       vertical-align:top;">
+                                <span t-out="move.description_picking" t-options="{'widget': 'text'}">Description on transfer</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </t>
+
+    </template>
+
+    <!-- Report -->
+    <template id="report_delivery_document_inherit"
+        inherit_id="stock.report_delivery_document">
+
+            <xpath expr="//div[@name='outgoing_warehouse_address']" position="replace"/>
+
+            <xpath expr="//div[@name='div_incoming_address']" position="inside">
+                <div name="outgoing_warehouse_address" class="text-start"
+                    t-if="not o.should_print_delivery_address() and o.picking_type_id.code != 'internal' and o.picking_type_id.warehouse_id.partner_id">
+                    <strong>Warehouse Address</strong>
+                    <div t-field="o.picking_type_id.warehouse_id.partner_id"
+                        t-options='{"widget": "contact", "fields": ["address", "name", "phone"], "no_marker": True, "phone_icons": True}'/>
+                </div>
+            </xpath>
+
+            <xpath expr="//div[@name='outgoing_delivery_address']" position="replace"/>
+
+            <xpath expr="//div[@name='div_incoming_address']" position="inside">
+                <div name="outgoing_delivery_address" class="text-start"
+                    t-if="o.should_print_delivery_address()">
+                    <div t-out="o.move_ids[0].partner_id or o.partner_id"
+                        t-options='{"widget": "contact", "fields": ["address", "name", "phone"], "no_marker": True, "phone_icons": True}'/>
+                </div>
+            </xpath>
+
+            <xpath expr="//div[@id='informations']" position="replace">
+                <div id="informations" class="report-wrapping-flexbox clearfix row mb-4">
+                    <div class="col col-3 mw-100 mb-2" name="div_origin">
+                        <strong>Order Number</strong>
+                        <div t-if="o.origin" t-field="o.origin" class="m-0">S0001</div>
+                        <div t-else="" class="m-0">-</div>
+                    </div>
+                    <div class="col col-3 mw-100 mb-2" name="div_contact">
+                        <strong>Customer</strong>
+                        <div t-if="o.partner_id" t-field="o.partner_id" class="m-0"/>
+                        <div t-else="" class="m-0">-</div>
+                    </div>
+                    <div class="col col-3 mw-100 mb-2" name="div_sched_date">
+                        <strong>Contact person name</strong>
+                        <div t-if="o.attender" t-field="o.attender"/>
+                        <div t-else="" class="m-0">-</div>
+                    </div>
+                    <div class="col col-3 mw-100 mb-2" name="div_sched_date">
+                        <strong>Shipping Date</strong>
+
+                        <div t-if="o.state == 'done' and o.date_done"
+                            t-field="o.date_done"
+                            t-options='{"widget": "date", "format": "MM/dd/yyyy"}'
+                            class="m-0"/>
+
+                        <div t-elif="o.state != 'done' and o.scheduled_date"
+                            t-field="o.scheduled_date"
+                            t-options='{"widget": "date", "format": "MM/dd/yyyy"}'
+                            class="m-0"/>
+
+                        <div t-else="" class="m-0">-</div>
+                    </div>
+                    
+                </div>
+                <div id="informations" class="report-wrapping-flexbox clearfix row mb-4">
+                    <div class="col col-3 mw-100 mb-2" name="div_contact">
+                        <strong>PO Number</strong>
+                        <div t-if="o.po_number" t-field="o.po_number" class="m-0"/>
+                        <div t-else="" class="m-0">-</div>
+                    </div>
+                    <div class="col col-3 mw-100 mb-2" name="div_origin">
+                        <strong>Job Number</strong>
+                        <div t-if="o.job_number" t-field="o.job_number" class="m-0"/>
+                        <div t-else="" class="m-0">-</div>
+                    </div>
+                    <div class="col col-3 mw-100 mb-2" />
+                    <div class="col col-3 mw-100 mb-2" />
+                </div>
+            </xpath>
+
+            <!-- Draft / in-progress state -->
+            <xpath expr="//table[@name='stock_move_table']" position="replace">
+                <t t-if="o.state != 'done'">
+                    <t t-set="format_number" t-value="lambda x: int(x) if x == int(x) else x"/>
+                    <t t-set="lines" t-value="o.move_ids.filtered(lambda x: x.product_uom_qty)"/>
+                    <t t-call="paseo_ms_stock.ms_delivery_lines_block"/>
+                </t>
+            </xpath>
+
+            <!-- Done state: iterate moves (not move lines) so the custom
+                 description field is available. -->
+            <xpath expr="//table[@name='stock_move_line_table']" position="replace">
+                <t t-elif="o.state == 'done'">
+                    <t t-set="format_number" t-value="lambda x: int(x) if x == int(x) else x"/>
+                    <t t-set="lines" t-value="o.move_ids.filtered(lambda x: x.product_uom_qty or x.quantity)"/>
+                    <t t-call="paseo_ms_stock.ms_delivery_lines_block"/>
+                </t>
+            </xpath>
+
+
+
+            <xpath expr="//div[@name='signature']" position="after">
+
+                <div t-if="o.note" class="mt16">
+                    <p t-field="o.note"/>
+                </div>
+
+                <div style="margin-top:50px; width:100%;">
+                    <br/>
+                    <br/>
+
+                    <div style="text-align:right; font-weight:bold; font-size:14px;">
+                        Received in Good Order and Collection
+                    </div>
+
+                    <div style="margin-top:40px; text-align:right;">
+                        <div style="border-top:1px solid #000; width:300px; margin-left:auto;"/>
+                        <div style="margin-top:5px;">
+                            To: <span t-field="o.partner_id.name"/>
+                        </div>
+                        <div>
+                            Please sign, stamp and date to confirm receipt
+                        </div>
+                    </div>
+                </div>
+
+            </xpath>
+
+    </template>
+
+
+
+    <!-- Mail template -->
+
+    <record id="email_template_delivery_slip" model="mail.template">
+            <field name="name">Delivery: Send by Email</field>
+            <field name="model_id" ref="stock.model_stock_picking"/>
+            <field name="subject">{{ object.company_id.name }} Delivery (Ref {{ object.name or 'n/a' }})</field>
+            <field name="partner_to">{{ object.partner_id.id }}</field>
+            <field name="description">Sent to customers with the delivery slip attached</field>
+            <field name="body_html" type="html">
+                    <div style="margin: 0px; padding: 0px;">
+                        <p style="margin: 0px; padding: 0px; font-size: 13px;">
+                            Hello<t t-if="object.partner_id.name"> <t t-out="object.partner_id.name">Brandon Freeman</t></t>,
+                            <br/><br/>
+                            Please find attached the delivery slip
+                            <t t-if="object.name"><strong t-out="object.name">WH/OUT/00001</strong></t>
+                            <t t-if="object.origin">
+                                for order <span style="font-weight:bold;" t-out="object.origin">S00001</span>
+                            </t>.
+                            <br/><br/>
+                            Do not hesitate to contact us if you have any questions.
+                        </p>
+                    </div>
+            </field>
+            <field name="report_template_ids" eval="[(4, ref('stock.action_report_delivery'))]"/>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+</odoo>

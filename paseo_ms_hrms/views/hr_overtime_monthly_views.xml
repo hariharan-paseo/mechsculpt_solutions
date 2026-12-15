@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hr_overtime_monthly_view_list" model="ir.ui.view">
+        <field name="name">hr.overtime.monthly.list</field>
+        <field name="model">hr.overtime.monthly</field>
+        <field name="arch" type="xml">
+            <list decoration-success="state == 'approved'" decoration-info="state == 'sent'">
+                <field name="name"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="approver_id"/>
+                <field name="employee_count"/>
+                <field name="total_hours"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hr_overtime_monthly_view_form" model="ir.ui.view">
+        <field name="name">hr.overtime.monthly.form</field>
+        <field name="model">hr.overtime.monthly</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_collect" type="object" string="Collect Submitted OT"
+                            invisible="state not in ('draft', 'sent')"/>
+                    <button name="action_send" type="object" string="Send for Approval" class="btn-primary"
+                            invisible="state != 'draft'"/>
+                    <button name="action_approve" type="object" string="Approve All" class="btn-primary"
+                            invisible="state != 'sent'"/>
+                    <button name="action_refuse" type="object" string="Refuse" invisible="state != 'sent'"/>
+                    <button name="action_reset" type="object" string="Reset to Draft"
+                            invisible="state not in ('approved', 'refused', 'sent')"/>
+                    <button name="%(action_report_monthly_ot)d" type="action" string="Print List"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="company_id" options="{'no_create': True}" readonly="state != 'draft'"/>
+                            <field name="month" readonly="state != 'draft'"/>
+                            <field name="approver_id"/>
+                        </group>
+                        <group>
+                            <field name="employee_count"/>
+                            <field name="total_hours" widget="float_time"/>
+                        </group>
+                    </group>
+                    <field name="line_ids" readonly="state != 'draft'">
+                        <list>
+                            <field name="employee_id"/>
+                            <field name="date"/>
+                            <field name="start_datetime"/>
+                            <field name="end_datetime"/>
+                            <field name="hours" sum="Total"/>
+                            <field name="approved_hours" sum="Total Approved"/>
+                            <field name="day_type"/>
+                            <field name="job_number"/>
+                            <field name="reason"/>
+                            <field name="state" widget="badge"/>
+                        </list>
+                    </field>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_hr_overtime_monthly" model="ir.actions.act_window">
+        <field name="name">Monthly OT Lists</field>
+        <field name="res_model">hr.overtime.monthly</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="ir_cron_refresh_achievement" model="ir.cron">
+        <field name="name">Salesperson Targets: refresh achievements</field>
+        <field name="model_id" ref="model_sale_employee_target_line"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_refresh_achievement()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+    </record>
+    <record id="ir_cron_crm_lead_auto_lost" model="ir.cron">
+        <field name="name">CRM: mark opportunities lost after the RFQ deadline</field>
+        <field name="model_id" ref="crm.model_crm_lead"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_paseo_auto_lost()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+    </record>
+
+    <record id="ir_cron_sale_order_cancel_expired" model="ir.cron">
+        <field name="name">Sales: cancel quotations past their expiration date</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_paseo_cancel_expired_quotations()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+    </record>
+
+    <!-- Not used any more: every company has its own RFQ sequence (res.company._paseo_rfq_sequence) -->
+    <record id="seq_crm_lead_rfq" model="ir.sequence">
+        <field name="name">CRM Lead RFQ Number (old, shared by all companies)</field>
+        <field name="code">crm.lead.rfq</field>
+        <field name="prefix"></field>
+        <field name="padding">5</field>
+        <field name="number_next">1</field>
+        <field name="number_increment">1</field>
+        <field name="company_id" eval="False"/>
+        <field name="active" eval="False"/>
+    </record>
+</odoo>

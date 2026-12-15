@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Dashboard > Target Dashboard: Own Target and Target Administrator -->
+    <menuitem id="menu_paseo_target_dashboard"
+        name="Target Dashboard"
+        parent="paseo_ms_target.menu_paseo_dashboard_root"
+        action="action_paseo_target_dashboard"
+        groups="paseo_ms_target.group_target_user"
+        sequence="2"/>
+
+    <!-- Targets: top-level CRM menu (Target Administrator only), after Dashboard and before Sales -->
+    <menuitem id="sale_employee_target_menu_root"
+        name="Targets"
+        parent="crm.crm_menu_root"
+        groups="paseo_ms_target.group_target_admin"
+        sequence="1">
+
+        <!-- Targets > Salespersons (moved from CRM > Configuration), first entry -->
+        <menuitem id="menu_crm_salespersons"
+            name="Salespersons"
+            action="action_crm_salespersons"
+            sequence="5"/>
+
+        <menuitem id="sale_employee_target_menu"
+            action="sale_employee_target_action_refresh"
+            sequence="10"/>
+
+        <!-- Excel / PDF download of the target report -->
+        <menuitem id="paseo_target_report_menu"
+            name="Download Report"
+            action="action_paseo_target_report_wizard"
+            sequence="30"/>
+
+    </menuitem>
+
+    <!-- move the standard CRM "Sales" menu after Targets (Dashboard 0, Targets 1, Sales 2) -->
+    <record id="crm.crm_menu_sales" model="ir.ui.menu">
+        <field name="sequence">2</field>
+    </record>
+
+</odoo>

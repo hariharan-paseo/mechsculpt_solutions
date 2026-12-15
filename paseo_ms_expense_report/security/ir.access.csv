@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,operation
+access_paseo_ms_expense_report_wizard,paseo.ms.expense.report.wizard,model_paseo_ms_expense_report_wizard,hr_expense.group_hr_expense_team_approver,crud,
+access_paseo_ms_sale_expense_report_wizard,paseo.ms.sale.expense.report.wizard,model_paseo_ms_sale_expense_report_wizard,account.group_account_user,crud
+

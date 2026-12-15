@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Petty cash dashboard: 100% XML + SCSS (no custom JavaScript).
+        Figures are computed live in one pass on standard objects; filters are remembered per user.
+    -->
+    <record id="view_petty_cash_dashboard_form" model="ir.ui.view">
+        <field name="name">paseo.petty.cash.dashboard.form</field>
+        <field name="model">paseo.petty.cash.dashboard</field>
+        <field name="arch" type="xml">
+            <form string="Petty Cash Dashboard" create="0" delete="0" duplicate="0" class="o_pcd">
+                <field name="currency_id" invisible="1"/>
+                <field name="user_id" invisible="1"/>
+                <field name="date_from" invisible="1"/>
+                <field name="date_to" invisible="1"/>
+                <field name="is_manager" invisible="1"/>
+                <field name="my_journal_id" invisible="1"/>
+                <field name="show_companies" invisible="1"/>
+                <div class="o_pcd_wrap">
+
+                    <!-- ===== Header: title + quick actions ===== -->
+                    <div class="o_pcd_header">
+                        <div class="o_pcd_title">
+                            <span class="o_pcd_logo"><i class="oi" data-icon="payments" title="Petty cash"/></span>
+                            <div>
+                                <h2>Petty Cash</h2>
+                                <div class="o_pcd_sub">
+                                    <field name="company_id" class="d-inline fw-bold" readonly="1" options="{'no_open': True}"/>
+                                    · <field name="period_label" class="d-inline"/>
+                                    · <field name="kpi_txn_count" class="d-inline"/> movements
+                                </div>
+                            </div>
+                        </div>
+                        <div class="o_pcd_actions">
+                            <button name="action_new_expense" type="object" class="btn btn-primary" icon="add_card" string="Expense"/>
+                            <button name="action_open_purchase_bills" type="object" class="btn btn-primary" icon="request_quote"
+                                    string="Purchase Bills" groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+                            <button name="action_new_issue" type="object" class="btn btn-secondary" icon="south" string="Send Funds"
+                                    groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+                            <button name="action_bulk_issue" type="object" class="btn btn-secondary" icon="group" string="Fund All"
+                                    groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+                            <button name="action_new_transfer" type="object" class="btn btn-secondary" icon="sync_alt" string="Transfer"/>
+                            <button name="action_new_return" type="object" class="btn btn-secondary" icon="undo" string="Return"
+                                    groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+                            <button name="action_statement" type="object" class="btn btn-secondary" icon="print" string="Statement"/>
+                            <button name="action_refresh" type="object" class="btn btn-light" icon="refresh" title="Refresh"/>
+                        </div>
+                    </div>
+
+                    <!-- ===== Filters ===== -->
+                    <div class="o_pcd_filters">
+                        <field name="period" widget="badges_selection" nolabel="1"/>
+                        <span class="o_pcd_custom" invisible="period != 'custom'">
+                            <field name="custom_date_from" placeholder="From" nolabel="1"/>
+                            <i class="oi" data-icon="arrow_forward" title="to"/>
+                            <field name="custom_date_to" placeholder="To" nolabel="1"/>
+                        </span>
+                        <span class="o_pcd_filter_fields" invisible="not is_manager">
+                            <field name="department_id" placeholder="All departments" nolabel="1"
+                                   options="{'no_create': True, 'no_open': True}"/>
+                            <field name="journal_filter_ids" widget="many2many_tags" placeholder="All holders"
+                                   nolabel="1" options="{'no_create': True}"/>
+                        </span>
+                        <button name="action_reset_filters" type="object" class="btn btn-link btn-sm" icon="filter_alt_off"
+                                string="Reset" invisible="not is_manager"/>
+                    </div>
+
+                    <!-- ===== KPI cards (click to drill down) ===== -->
+                    <div class="o_pcd_kpis">
+                        <button name="action_open_holders" type="object" class="o_pcd_kpi o_pcd_kpi_main" invisible="not is_manager">
+                            <span class="o_pcd_kpi_icon"><i class="oi" data-icon="account_balance_wallet" title="Cash in hand"/></span>
+                            <span class="o_pcd_kpi_label">Cash in hand</span>
+                            <field name="kpi_cash_in_hand" widget="monetary" class="o_pcd_kpi_value"/>
+                            <span class="o_pcd_kpi_foot"><field name="kpi_holder_count" class="d-inline"/> holders · available <field name="kpi_available" widget="monetary" class="d-inline"/></span>
+                        </button>
+                        <button name="action_open_my_holder" type="object" class="o_pcd_kpi o_pcd_kpi_main" invisible="is_manager or not my_journal_id">
+                            <span class="o_pcd_kpi_icon"><i class="oi" data-icon="account_balance_wallet" title="My cash"/></span>
+                            <span class="o_pcd_kpi_label">My cash in hand</span>
+                            <field name="kpi_cash_in_hand" widget="monetary" class="o_pcd_kpi_value"/>
+                            <span class="o_pcd_kpi_foot">available <field name="kpi_available" widget="monetary" class="d-inline"/></span>
+                        </button>
+                        <button name="action_open_owner_issues" type="object" class="o_pcd_kpi o_pcd_kpi_blue">
+                            <span class="o_pcd_kpi_icon"><i class="oi" data-icon="payments" title="From owner account"/></span>
+                            <span class="o_pcd_kpi_label">From Owner</span>
+                            <field name="kpi_owner_issued" widget="monetary" class="o_pcd_kpi_value"/>
+                            <span class="o_pcd_kpi_foot">returned <field name="kpi_returned" widget="monetary" class="d-inline"/> · <field name="kpi_owner_count" class="d-inline"/> account(s)</span>
+                        </button>
+                        <button name="action_open_transfers" type="object" class="o_pcd_kpi o_pcd_kpi_green">
+                            <span class="o_pcd_kpi_icon"><i class="oi" data-icon="sync_alt" title="Holder transfers"/></span>
+                            <span class="o_pcd_kpi_label">Holder Transfers</span>
+                            <field name="kpi_transfer" widget="monetary" class="o_pcd_kpi_value"/>
+                            <span class="o_pcd_kpi_foot"><field name="kpi_transfer_count" class="d-inline"/> transfer(s) between holders</span>
+                        </button>
+                        <button name="action_open_spent" type="object" class="o_pcd_kpi o_pcd_kpi_orange">
+                            <span class="o_pcd_kpi_icon"><i class="oi" data-icon="shopping_bag" title="Spent"/></span>
+                            <span class="o_pcd_kpi_label">Spent</span>
+                            <field name="kpi_spent" widget="monetary" class="o_pcd_kpi_value"/>
+                            <span class="o_pcd_kpi_foot">expenses <field name="kpi_expense" widget="monetary" class="d-inline"/> · purchase bills <field name="kpi_bills" widget="monetary" class="d-inline"/></span>
+                        </button>
+                        <button name="action_open_pending" type="object" class="o_pcd_kpi o_pcd_kpi_purple">
+                            <span class="o_pcd_kpi_icon"><i class="oi" data-icon="hourglass_top" title="Pending"/></span>
+                            <span class="o_pcd_kpi_label">Waiting approval</span>
+                            <field name="kpi_pending" widget="monetary" class="o_pcd_kpi_value"/>
+                            <span class="o_pcd_kpi_foot"><field name="kpi_pending_count" class="d-inline"/> expense(s)</span>
+                        </button>
+                        <button name="action_open_alert_holders" type="object" class="o_pcd_kpi o_pcd_kpi_red" invisible="not is_manager">
+                            <span class="o_pcd_kpi_icon"><i class="oi" data-icon="warning" title="Attention"/></span>
+                            <span class="o_pcd_kpi_label">Need attention</span>
+                            <field name="kpi_alert_count" class="o_pcd_kpi_value"/>
+                            <span class="o_pcd_kpi_foot"><field name="kpi_low_count" class="d-inline"/> low · <field name="kpi_negative_count" class="d-inline"/> overspent</span>
+                        </button>
+                        <button name="action_open_bills_todo" type="object" class="o_pcd_kpi o_pcd_kpi_blue" invisible="not is_manager">
+                            <span class="o_pcd_kpi_icon"><i class="oi" data-icon="description" title="Bills"/></span>
+                            <span class="o_pcd_kpi_label">Bills to pay</span>
+                            <field name="kpi_bill_todo_amount" widget="monetary" class="o_pcd_kpi_value"/>
+                            <span class="o_pcd_kpi_foot"><field name="kpi_bill_todo_count" class="d-inline"/> unpaid bill(s) of purchase orders</span>
+                        </button>
+                    </div>
+
+                    <!-- ===== Cash flow of the period ===== -->
+                    <div class="o_pcd_card">
+                        <div class="o_pcd_card_head">
+                            <span><i class="oi" data-icon="waterfall_chart" title="Flow"/> Cash flow of the period</span>
+                            <button name="action_open_ledger" type="object" class="btn btn-link btn-sm" string="Open ledger" icon="arrow_forward"/>
+                        </div>
+                        <field name="html_flow" nolabel="1" readonly="1"/>
+                    </div>
+
+                    <!-- ===== Approvals + holders ===== -->
+                    <div class="o_pcd_grid">
+                        <div class="o_pcd_card">
+                            <div class="o_pcd_card_head">
+                                <span><i class="oi" data-icon="task_alt" title="Approvals"/> Waiting approval
+                                    <span class="o_pcd_count"><field name="kpi_pending_count" class="d-inline"/></span></span>
+                                <button name="action_open_pending" type="object" class="btn btn-link btn-sm" string="All" icon="arrow_forward"/>
+                            </div>
+                            <field name="pending_expense_ids" nolabel="1" readonly="1" invisible="not kpi_pending_count"
+                                   class="o_pcd_list">
+                                <list create="0" delete="0">
+                                    <field name="company_currency_id" column_invisible="1"/>
+                                    <field name="can_approve" column_invisible="1"/>
+                                    <field name="state" column_invisible="1"/>
+                                    <field name="date"/>
+                                    <field name="employee_id" widget="many2one_avatar_employee"/>
+                                    <field name="name"/>
+                                    <field name="total_amount" string="Amount"/>
+                                    <button name="action_approve" type="object" icon="check" title="Approve"
+                                            class="btn-sm btn-success" invisible="not can_approve"
+                                            groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+                                </list>
+                            </field>
+                            <div class="o_pcd_empty" invisible="kpi_pending_count">
+                                <i class="oi" data-icon="check_circle" title="Done"/><span>Nothing to approve</span>
+                            </div>
+                        </div>
+                        <div class="o_pcd_card">
+                            <div class="o_pcd_card_head">
+                                <span><i class="oi" data-icon="groups" title="Holders"/> Cash in hand by holder</span>
+                                <button name="action_open_holders" type="object" class="btn btn-link btn-sm" string="All"
+                                        icon="arrow_forward" invisible="not is_manager"/>
+                            </div>
+                            <field name="html_holders" nolabel="1" readonly="1"/>
+                        </div>
+                    </div>
+
+                    <!-- ===== Spending ===== -->
+                    <div class="o_pcd_grid">
+                        <div class="o_pcd_card">
+                            <div class="o_pcd_card_head">
+                                <span><i class="oi" data-icon="donut_small" title="Categories"/> Spending by category</span>
+                                <button name="action_open_expenses" type="object" class="btn btn-link btn-sm" string="Expenses" icon="arrow_forward"/>
+                            </div>
+                            <field name="html_categories" nolabel="1" readonly="1"/>
+                        </div>
+                        <div class="o_pcd_card">
+                            <div class="o_pcd_card_head">
+                                <span><i class="oi" data-icon="storefront" title="Vendors"/> Top vendors</span>
+                                <button name="action_open_bills" type="object" class="btn btn-link btn-sm" string="Purchase bills"
+                                        icon="arrow_forward" invisible="not is_manager"/>
+                            </div>
+                            <field name="html_vendors" nolabel="1" readonly="1"/>
+                        </div>
+                    </div>
+
+                    <!-- ===== Trend + recent ===== -->
+                    <div class="o_pcd_grid">
+                        <div class="o_pcd_card">
+                            <div class="o_pcd_card_head">
+                                <span><i class="oi" data-icon="bar_chart" title="Trend"/> Last 6 months</span>
+                            </div>
+                            <field name="html_trend" nolabel="1" readonly="1"/>
+                        </div>
+                        <div class="o_pcd_card">
+                            <div class="o_pcd_card_head">
+                                <span><i class="oi" data-icon="history" title="Recent"/> Recent transactions</span>
+                                <button name="action_open_ledger" type="object" class="btn btn-link btn-sm" string="Ledger" icon="arrow_forward"/>
+                            </div>
+                            <field name="html_recent" nolabel="1" readonly="1"/>
+                        </div>
+                    </div>
+
+                    <!-- ===== Companies overview (managers, several companies selected) ===== -->
+                    <div class="o_pcd_card" invisible="not show_companies">
+                        <div class="o_pcd_card_head">
+                            <span><i class="oi" data-icon="domain" title="Companies"/> All selected companies</span>
+                        </div>
+                        <field name="html_companies" nolabel="1" readonly="1"/>
+                    </div>
+
+                    <!-- ===== Holder cards ===== -->
+                    <div class="o_pcd_card" invisible="not kpi_holder_count">
+                        <div class="o_pcd_card_head">
+                            <span><i class="oi" data-icon="badge" title="Holders"/> Cash holders
+                                <span class="o_pcd_count"><field name="kpi_holder_count" class="d-inline"/></span></span>
+                        </div>
+                        <field name="journal_ids" mode="kanban" nolabel="1" readonly="1" class="o_pcd_holders"
+                               context="{'form_view_ref': 'paseo_ms_petty_cash.view_petty_cash_holder_form'}">
+                            <kanban create="0">
+                                <field name="petty_cash_currency_id"/>
+                                <field name="petty_cash_status"/>
+                                <templates>
+                                    <t t-name="card" class="p-0">
+                                        <div t-attf-class="o_pc_card_strip o_pc_status_#{record.petty_cash_status.raw_value or 'healthy'}"/>
+                                        <div class="p-3">
+                                            <div class="d-flex align-items-center mb-2">
+                                                <field name="petty_cash_avatar_128" widget="image" class="o_pc_avatar me-2"
+                                                       options="{'img_class': 'rounded-circle object-fit-cover'}"/>
+                                                <div class="flex-grow-1 overflow-hidden">
+                                                    <field name="name" class="fw-bold text-truncate d-block"/>
+                                                    <div class="text-muted small text-truncate"><field name="petty_cash_department_id"/></div>
+                                                </div>
+                                                <field name="petty_cash_status" widget="badge"
+                                                       decoration-success="petty_cash_status == 'healthy'"
+                                                       decoration-warning="petty_cash_status in ('low', 'empty')"
+                                                       decoration-danger="petty_cash_status == 'negative'"/>
+                                            </div>
+                                            <div class="o_pc_card_balance">
+                                                <span class="text-muted small text-uppercase">Cash in hand</span>
+                                                <field name="petty_cash_balance" widget="monetary" class="o_pc_card_amount"/>
+                                            </div>
+                                            <field name="petty_cash_balance_pct" widget="progressbar" class="o_pc_card_progress"/>
+                                            <div class="o_pc_card_stats">
+                                                <div><span>Received</span><field name="petty_cash_received" widget="monetary"/></div>
+                                                <div><span>Spent</span><field name="petty_cash_spent" widget="monetary"/></div>
+                                                <div><span>Pending</span><field name="petty_cash_pending" widget="monetary"/></div>
+                                            </div>
+                                        </div>
+                                    </t>
+                                </templates>
+                            </kanban>
+                        </field>
+                    </div>
+
+                    <div class="o_pcd_empty o_pcd_card" invisible="kpi_holder_count or my_journal_id">
+                        <i class="oi" data-icon="person_add" title="No holder"/>
+                        <span invisible="not is_manager">No cash holder in this company yet: use <b>Operations › New Cash Holder</b>.</span>
+                        <span invisible="is_manager">No petty cash is assigned to you in this company.</span>
+                    </div>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_dashboard" model="ir.actions.server">
+        <field name="name">Dashboard</field>
+        <field name="model_id" ref="model_paseo_petty_cash_dashboard"/>
+        <field name="state">code</field>
+        <field name="path">petty-cash</field>
+        <field name="code">action = model.action_open_dashboard()</field>
+    </record>
+</odoo>

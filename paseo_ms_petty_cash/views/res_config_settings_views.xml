@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_petty_cash" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.petty.cash</field>
+        <field name="model">res.config.settings</field>
+        <field name="priority" eval="75"/>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Petty Cash" string="Petty Cash" name="paseo_ms_petty_cash"
+                     groups="paseo_ms_petty_cash.group_petty_cash_manager">
+                    <block title="Approvals" name="petty_cash_approval_block">
+                        <setting id="petty_cash_auto_approve" company_dependent="1" string="Auto-approval"
+                                 help="Petty cash expenses up to this amount are approved automatically when submitted (0 = always ask the approver).">
+                            <field name="petty_cash_auto_approve_limit" class="o_light_label"/>
+                        </setting>
+                        <setting id="petty_cash_receipt" company_dependent="1"
+                                 help="Employees must attach the bill / receipt before submitting.">
+                            <field name="petty_cash_receipt_required"/>
+                        </setting>
+                        <setting id="petty_cash_low_balance" company_dependent="1" string="Low balance alert"
+                                 help="Flag a holder as 'Low' when the cash in hand falls under this % of the limit.">
+                            <field name="petty_cash_low_balance_pct" class="o_light_label"/> %
+                        </setting>
+                    </block>
+                    <block title="Holder Transfers" name="petty_cash_transfer_block">
+                        <setting id="petty_cash_user_transfer" company_dependent="1"
+                                 help="Let holders hand part of their own petty cash to a colleague (managers can always do it).">
+                            <field name="petty_cash_allow_user_transfer"/>
+                        </setting>
+                        <setting id="petty_cash_transfer_account" company_dependent="1" string="Transfer account"
+                                 help="Reconcilable intermediate account. Empty: Liquidity Transfer account, or one is created on first use.">
+                            <field name="petty_cash_transfer_account_id" options="{'no_create': True}"/>
+                        </setting>
+                    </block>
+                    <block title="Accounting" name="petty_cash_accounting_block">
+                        <setting id="petty_cash_bill_auto_pay" company_dependent="1"
+                                 help="A vendor bill marked 'Paid by Petty Cash' is paid from that employee's cash as soon as it is confirmed.">
+                            <field name="petty_cash_bill_auto_pay"/>
+                        </setting>
+                        <setting id="petty_cash_auto_post" company_dependent="1"
+                                 help="Post the payment entry of a petty cash expense as soon as it is approved.">
+                            <field name="petty_cash_auto_post"/>
+                        </setting>
+                        <setting id="petty_cash_source_journal" company_dependent="1" string="Default 'Paid From' journal"
+                                 help="Bank or cash journal proposed when sending funds and receiving returns.">
+                            <field name="petty_cash_source_journal_id" options="{'no_create': True}"/>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_config_settings" model="ir.actions.act_window">
+        <field name="name">Settings</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="context">{'module': 'paseo_ms_petty_cash', 'bin_size': False}</field>
+    </record>
+</odoo>

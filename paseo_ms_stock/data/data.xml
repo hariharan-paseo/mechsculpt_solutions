@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+
+        <record id="email_template_delivery_slip" model="mail.template">
+            <field name="name">Delivery: Send by Email</field>
+            <field name="model_id" ref="stock.model_stock_picking"/>
+            <field name="subject">{{ object.company_id.name }} Delivery (Ref {{ object.name or 'n/a' }})</field>
+            <field name="partner_to">{{ object.partner_id.id }}</field>
+            <field name="description">Sent to customers with the delivery slip attached</field>
+            <field name="body_html" type="html">
+                <div style="margin: 0px; padding: 0px;">
+                    <p style="margin: 0px; padding: 0px; font-size: 13px;">
+                        Hello<t t-if="object.partner_id.name"> <t t-out="object.partner_id.name">Brandon Freeman</t></t>,
+                        <br/><br/>
+                        Please find attached the delivery slip
+                        <t t-if="object.name"><strong t-out="object.name">WH/OUT/00001</strong></t>
+                        <t t-if="object.origin">
+                            for order <span style="font-weight:bold;" t-out="object.origin">S00001</span>
+                        </t>.
+                        <br/><br/>
+                        Do not hesitate to contact us if you have any questions.
+                    </p>
+                </div>
+            </field>
+            <field name="report_template_ids" eval="[(4, ref('stock.action_report_delivery'))]"/>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+    </data>
+</odoo>

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Leave / overtime statement sent by the mobile app (download and e-mail icons).
+        Rendered only from the API with data={'statement': {...}} built in
+        controllers/api_leave.py and controllers/api_overtime.py, so it has no print menu.
+    -->
+    <record id="action_report_mobile_statement" model="ir.actions.report">
+        <field name="name">Mobile App Statement</field>
+        <field name="model">hr.employee</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">jwt_provider2.report_mobile_statement</field>
+        <field name="print_report_name">'Statement - %s' % object.name</field>
+    </record>
+
+    <template id="report_mobile_statement">
+        <t t-call="web.html_container">
+            <t t-set="st" t-value="statement or {}"/>
+            <t t-foreach="docs" t-as="o">
+                <t t-set="company" t-value="o.company_id"/>
+                <t t-call="web.external_layout">
+                    <div class="page" style="font-size: 12px;">
+                        <h3 style="margin-bottom: 2px;" t-out="st.get('title')"/>
+                        <div class="text-muted" t-out="st.get('subtitle')"/>
+
+                        <table class="table table-sm table-borderless" style="margin-top: 12px; width: auto;">
+                            <tr>
+                                <td class="text-muted">Employee</td>
+                                <td><b t-out="(st.get('employee') or {}).get('name') or o.name"/></td>
+                                <td class="text-muted" style="padding-left: 24px;">Employee No.</td>
+                                <td><b t-out="(st.get('employee') or {}).get('code') or '-'"/></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Job title</td>
+                                <td t-out="(st.get('employee') or {}).get('jobTitle') or '-'"/>
+                                <td class="text-muted" style="padding-left: 24px;">Department</td>
+                                <td t-out="(st.get('employee') or {}).get('department') or '-'"/>
+                            </tr>
+                        </table>
+
+                        <table t-if="st.get('tiles')" class="table table-bordered" style="margin-top: 8px;">
+                            <tr>
+                                <t t-foreach="st.get('tiles')" t-as="tile">
+                                    <td class="text-center" style="width: 25%;">
+                                        <div class="text-muted" style="font-size: 11px;" t-out="tile.get('label')"/>
+                                        <div style="font-size: 16px; font-weight: bold;" t-out="tile.get('value')"/>
+                                    </td>
+                                </t>
+                            </tr>
+                        </table>
+
+                        <t t-foreach="st.get('sections') or []" t-as="section">
+                            <h5 style="margin-top: 18px;" t-out="section.get('title')"/>
+                            <t t-set="align" t-value="section.get('align') or []"/>
+                            <table class="table table-sm table-striped">
+                                <thead>
+                                    <tr>
+                                        <t t-foreach="section.get('headers') or []" t-as="h">
+                                            <th t-att-class="'text-end' if (align[h_index] if h_index &lt; len(align) else 'l') == 'r' else ''"
+                                                t-out="h"/>
+                                        </t>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <t t-foreach="section.get('rows') or []" t-as="row">
+                                        <tr>
+                                            <t t-foreach="row" t-as="cell">
+                                                <td t-att-class="'text-end' if (align[cell_index] if cell_index &lt; len(align) else 'l') == 'r' else ''"
+                                                    t-out="cell"/>
+                                            </t>
+                                        </tr>
+                                    </t>
+                                    <tr t-if="not section.get('rows')">
+                                        <td t-att-colspan="len(section.get('headers') or []) or 1" class="text-muted text-center"
+                                            t-out="section.get('empty') or 'Nothing to show'"/>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </t>
+
+                        <t t-foreach="st.get('notes') or []" t-as="note">
+                            <p class="text-muted" style="margin: 2px 0;" t-out="note"/>
+                        </t>
+                        <p class="text-muted" style="margin-top: 12px; font-size: 10px;">
+                            Generated from the employee app on <span t-out="st.get('generated')"/>.
+                        </p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

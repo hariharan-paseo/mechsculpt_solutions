@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Daily Purchase Prefix on the company form, below Currency -->
+    <record id="view_company_form_daily_purchase" model="ir.ui.view">
+        <field name="name">res.company.form.inherit.daily.purchase</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='currency_id']" position="after">
+                <field name="daily_purchase_prefix" placeholder="e.g. MS"/>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

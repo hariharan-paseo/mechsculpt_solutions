@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_petty_cash_transfer_wizard_form" model="ir.ui.view">
+        <field name="name">paseo.petty.cash.transfer.wizard.form</field>
+        <field name="model">paseo.petty.cash.transfer.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Holder to Holder Transfer">
+                <field name="currency_id" invisible="1"/>
+                <field name="company_id" invisible="1"/>
+                <field name="is_manager" invisible="1"/>
+                <p class="text-muted">
+                    Cash handed from one holder to another. Two standard journal entries are posted
+                    (one in each holder journal) through the holder transfer account and reconciled.
+                </p>
+                <group>
+                    <group string="From">
+                        <field name="source_journal_id" options="{'no_create': True}" readonly="not is_manager"/>
+                        <field name="source_balance"/>
+                    </group>
+                    <group string="To">
+                        <field name="dest_holder"/>
+                        <field name="dest_balance" invisible="not is_manager or not dest_holder"/>
+                        <field name="dest_limit" invisible="not is_manager or not dest_limit"/>
+                    </group>
+                </group>
+                <group>
+                    <group>
+                        <field name="amount"/>
+                        <field name="date"/>
+                    </group>
+                    <group>
+                        <field name="memo"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_transfer" type="object" string="Transfer" class="btn-primary" data-hotkey="q"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_transfer_wizard" model="ir.actions.act_window">
+        <field name="name">Holder to Holder Transfer</field>
+        <field name="res_model">paseo.petty.cash.transfer.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

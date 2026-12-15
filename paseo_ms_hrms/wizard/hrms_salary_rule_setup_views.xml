@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hrms_salary_rule_setup_view_form" model="ir.ui.view">
+        <field name="name">hrms.salary.rule.setup.form</field>
+        <field name="model">hrms.salary.rule.setup</field>
+        <field name="arch" type="xml">
+            <form>
+                <div class="alert alert-info" role="alert">
+                    Adds the HRMS salary rules (overtime and excess overtime) to the selected salary structures.
+                    Rules already present are skipped. Rates come from the company HRMS tab.
+                </div>
+                <group>
+                    <field name="structure_ids" widget="many2many_tags"/>
+                    <field name="add_ot"/>
+                    <field name="add_excess"/>
+                    <field name="add_monday"/>
+                </group>
+                <footer>
+                    <button name="action_install" type="object" string="Install Rules" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="hrms_ot_excess_allocate_view_form" model="ir.ui.view">
+        <field name="name">hrms.ot.excess.allocate.form</field>
+        <field name="model">hrms.ot.excess.allocate</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="payslip_id" invisible="1"/>
+                    <field name="struct_id" invisible="1"/>
+                    <field name="excess_hours" widget="float_time"/>
+                    <field name="suggested_amount"/>
+                    <field name="salary_rule_id" options="{'no_create': True}"/>
+                    <field name="amount"/>
+                </group>
+                <footer>
+                    <button name="action_allocate" type="object" string="Allocate" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="view_hr_payslip_form_hrms" model="ir.ui.view">
+        <field name="name">hr.payslip.form.hrms</field>
+        <field name="model">hr.payslip</field>
+        <field name="inherit_id" ref="hr_payroll.view_hr_payslip_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_hrms_allocate_excess_ot" type="object" string="Allocate Excess OT"
+                        invisible="state != 'draft' or hrms_ot_excess_hours &lt;= 0"
+                        groups="hr_payroll.group_hr_payroll_user"/>
+                <field name="hrms_ot_excess_hours" invisible="1"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="action_hrms_salary_rule_setup" model="ir.actions.act_window">
+        <field name="name">Install HRMS Salary Rules</field>
+        <field name="res_model">hrms.salary.rule.setup</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

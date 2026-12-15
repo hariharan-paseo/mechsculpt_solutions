@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="account_analytic_plan_form_job_number" model="ir.ui.view">
+        <field name="name">account.analytic.plan.form.job.number</field>
+        <field name="model">account.analytic.plan</field>
+        <field name="inherit_id" ref="analytic.account_analytic_plan_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='default_applicability']" position="after">
+                <field name="is_job_number_plan"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

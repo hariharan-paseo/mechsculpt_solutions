@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- One single main menu for the whole petty cash workflow -->
+    <menuitem id="menu_petty_cash_root" name="Petty Cash" sequence="16"
+              web_icon="paseo_ms_petty_cash,static/description/icon.png"
+              groups="paseo_ms_petty_cash.group_petty_cash_user"/>
+
+    <menuitem id="menu_petty_cash_dashboard" name="Dashboard" parent="menu_petty_cash_root"
+              action="action_petty_cash_dashboard" sequence="1"/>
+
+    <!-- ===== Operations: actions only (create / approve) ===== -->
+    <menuitem id="menu_petty_cash_operations" name="Operations" parent="menu_petty_cash_root" sequence="10"/>
+    <menuitem id="menu_petty_cash_op_expense" name="Record Expense" parent="menu_petty_cash_operations"
+              action="action_petty_cash_expense_new" sequence="10"/>
+    <menuitem id="menu_petty_cash_op_bills_to_pay" name="Pay Purchase Bills" parent="menu_petty_cash_operations"
+              action="action_petty_cash_purchase_bills_to_pay" sequence="15"
+              groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+    <menuitem id="menu_petty_cash_op_bill" name="Record Purchase Bill" parent="menu_petty_cash_operations"
+              action="action_petty_cash_vendor_bill_new" sequence="20"
+              groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+    <menuitem id="menu_petty_cash_op_send" name="Send Funds" parent="menu_petty_cash_operations"
+              action="action_petty_cash_fund_wizard" sequence="30"
+              groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+    <menuitem id="menu_petty_cash_op_transfer" name="Holder Transfer" parent="menu_petty_cash_operations"
+              action="action_petty_cash_transfer_wizard" sequence="40"/>
+    <menuitem id="menu_petty_cash_op_return" name="Return Cash" parent="menu_petty_cash_operations"
+              action="action_petty_cash_return_wizard" sequence="50"
+              groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+    <menuitem id="menu_petty_cash_op_approve" name="Approve Expenses" parent="menu_petty_cash_operations"
+              action="action_petty_cash_expense_to_approve" sequence="60"
+              groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+    <menuitem id="menu_petty_cash_op_holder" name="New Cash Holder" parent="menu_petty_cash_operations"
+              action="action_petty_cash_holder_wizard" sequence="70"
+              groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+
+    <!-- ===== Cash Holders ===== -->
+    <menuitem id="menu_petty_cash_holders" name="Cash Holders" parent="menu_petty_cash_root" sequence="20"/>
+    <menuitem id="menu_petty_cash_holder_my" name="My Petty Cash" parent="menu_petty_cash_holders"
+              action="action_petty_cash_holder_my" sequence="10"/>
+    <menuitem id="menu_petty_cash_holder" name="All Cash Holders" parent="menu_petty_cash_holders"
+              action="action_petty_cash_holder" sequence="20"
+              groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+
+    <!-- ===== Reporting: reports + registers (list views) ===== -->
+    <menuitem id="menu_petty_cash_reporting" name="Reporting" parent="menu_petty_cash_root" sequence="30"/>
+
+    <menuitem id="menu_petty_cash_reports" name="Reports" parent="menu_petty_cash_reporting" sequence="10"/>
+    <menuitem id="menu_petty_cash_statement" name="Petty Cash Statement" parent="menu_petty_cash_reports"
+              action="action_petty_cash_statement_wizard" sequence="10"/>
+    <menuitem id="menu_petty_cash_ledger" name="Cash Ledger" parent="menu_petty_cash_reports"
+              action="action_petty_cash_ledger" sequence="20"/>
+    <menuitem id="menu_petty_cash_balances" name="Holder Balances" parent="menu_petty_cash_reports"
+              action="action_petty_cash_holder_balances" sequence="30"
+              groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+    <menuitem id="menu_petty_cash_analysis" name="Spending Analysis" parent="menu_petty_cash_reports"
+              action="action_petty_cash_expense_analysis" sequence="40"/>
+
+    <menuitem id="menu_petty_cash_registers" name="Registers" parent="menu_petty_cash_reporting" sequence="20"/>
+    <menuitem id="menu_petty_cash_reg_expense" name="Expenses" parent="menu_petty_cash_registers"
+              action="action_petty_cash_expense" sequence="10"/>
+    <menuitem id="menu_petty_cash_reg_bills" name="Purchase Bills" parent="menu_petty_cash_registers"
+              action="action_petty_cash_vendor_bills" sequence="20"
+              groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+    <menuitem id="menu_petty_cash_reg_issue" name="Fund Transfers" parent="menu_petty_cash_registers"
+              action="action_petty_cash_issue" sequence="30"
+              groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+    <menuitem id="menu_petty_cash_reg_transfer" name="Holder Transfers" parent="menu_petty_cash_registers"
+              action="action_petty_cash_transfer" sequence="40"
+              groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+    <menuitem id="menu_petty_cash_reg_return" name="Cash Returns" parent="menu_petty_cash_registers"
+              action="action_petty_cash_return" sequence="50"
+              groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+    <menuitem id="menu_petty_cash_reg_entries" name="All Journal Entries" parent="menu_petty_cash_registers"
+              action="action_petty_cash_all_entries" sequence="60"
+              groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+
+    <!-- ===== Configuration ===== -->
+    <menuitem id="menu_petty_cash_config" name="Configuration" parent="menu_petty_cash_root" sequence="90"
+              groups="paseo_ms_petty_cash.group_petty_cash_manager"/>
+    <menuitem id="menu_petty_cash_settings" name="Settings" parent="menu_petty_cash_config"
+              action="action_petty_cash_config_settings" sequence="1" groups="base.group_system"/>
+    <menuitem id="menu_petty_cash_category" name="Expense Categories" parent="menu_petty_cash_config"
+              action="action_petty_cash_categories" sequence="10"/>
+    <menuitem id="menu_petty_cash_employees" name="Employees" parent="menu_petty_cash_config"
+              action="hr.open_view_employee_list_my" sequence="20"/>
+</odoo>

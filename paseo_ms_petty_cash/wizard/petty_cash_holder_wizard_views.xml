@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_petty_cash_holder_wizard_form" model="ir.ui.view">
+        <field name="name">paseo.petty.cash.holder.wizard.form</field>
+        <field name="model">paseo.petty.cash.holder.wizard</field>
+        <field name="arch" type="xml">
+            <form string="New Cash Holder">
+                <p class="text-muted">
+                    A standard <b>Cash journal</b> (with its own cash account) is created for the employee.
+                    Everything the employee receives, spends or returns is posted on it.
+                </p>
+                <group>
+                    <group>
+                        <field name="employee_id" widget="many2one_avatar_employee" options="{'no_create': True}"/>
+                        <field name="name"/>
+                        <field name="code" placeholder="Auto (PC01…)"/>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                        <field name="currency_id" invisible="1"/>
+                    </group>
+                    <group>
+                        <field name="limit"/>
+                        <field name="allow_negative"/>
+                        <field name="approver_id" widget="many2one_avatar_user" options="{'no_create': True}"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_create" type="object" string="Create Holder" class="btn-primary" data-hotkey="q"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_holder_wizard" model="ir.actions.act_window">
+        <field name="name">New Cash Holder</field>
+        <field name="res_model">paseo.petty.cash.holder.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

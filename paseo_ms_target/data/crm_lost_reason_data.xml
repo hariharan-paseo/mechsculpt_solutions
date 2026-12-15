@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+
+    <record id="lost_reason_rfq_deadline_no_quotation" model="crm.lost.reason">
+        <field name="name">RFQ deadline passed without quotation</field>
+    </record>
+
+    <record id="lost_reason_quotation_expired" model="crm.lost.reason">
+        <field name="name">Quotation expired</field>
+    </record>
+
+</odoo>

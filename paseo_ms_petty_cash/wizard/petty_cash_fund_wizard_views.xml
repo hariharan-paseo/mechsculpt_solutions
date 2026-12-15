@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_petty_cash_fund_wizard_form" model="ir.ui.view">
+        <field name="name">paseo.petty.cash.fund.wizard.form</field>
+        <field name="model">paseo.petty.cash.fund.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Send Funds">
+                <field name="currency_id" invisible="1"/>
+                <field name="company_id" invisible="1"/>
+                <group>
+                    <group>
+                        <field name="journal_ids" widget="many2many_tags" options="{'no_create': True}"
+                               placeholder="Select one or more cash holders"/>
+                        <field name="mode" widget="radio"/>
+                        <field name="amount_each" invisible="mode != 'equal'"/>
+                    </group>
+                    <group>
+                        <field name="date"/>
+                        <field name="source_journal_id" options="{'no_create': True}"/>
+                        <field name="memo"/>
+                        <field name="auto_post"/>
+                    </group>
+                </group>
+                <field name="line_ids" nolabel="1">
+                    <list editable="bottom" create="0">
+                        <field name="currency_id" column_invisible="1"/>
+                        <field name="journal_id" readonly="1" force_save="1"/>
+                        <field name="current_balance"/>
+                        <field name="limit_amount" optional="show"/>
+                        <field name="amount" sum="Total"/>
+                        <field name="new_balance"/>
+                        <field name="note" optional="show"/>
+                    </list>
+                </field>
+                <div class="text-end fw-bold">
+                    <field name="holder_count" class="d-inline"/> holder(s) ·
+                    <field name="total_amount" widget="monetary" class="d-inline"/>
+                </div>
+                <footer>
+                    <button name="action_send" type="object" string="Send Funds" class="btn-primary" data-hotkey="q"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_fund_wizard" model="ir.actions.act_window">
+        <field name="name">Send Funds</field>
+        <field name="res_model">paseo.petty.cash.fund.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <record id="action_petty_cash_fund_wizard_bulk" model="ir.actions.act_window">
+        <field name="name">Send Funds to Holders</field>
+        <field name="res_model">paseo.petty.cash.fund.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="binding_model_id" ref="account.model_account_journal"/>
+        <field name="binding_view_types">list,kanban</field>
+        <field name="group_ids" eval="[(4, ref('paseo_ms_petty_cash.group_petty_cash_manager'))]"/>
+    </record>
+</odoo>

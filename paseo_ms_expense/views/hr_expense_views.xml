@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hr_expense_form_inherit_custom_fields" model="ir.ui.view">
+        <field name="name">hr.expense.form.inherit.custom.fields</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.hr_expense_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='payment_method_line_id']" position="before">
+                <field name="check_no"/>
+                <field name="doc_number"/>
+                <field name="gst_status"/>
+                <field name="related_field_2ce_1jsgf29mb"/>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

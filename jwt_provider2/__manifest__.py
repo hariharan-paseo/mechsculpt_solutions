@@ -1,0 +1,47 @@
+# -*- coding: utf-8 -*-
+{
+    'name': "jwt_provider",
+
+    'summary': """
+        Provide a simple rest using jwt for odoo""",
+
+    'description': """
+        Key features:
+         - jwt supported
+         - Login via endpoint
+         - MechSculpt ESS mobile API: leave, overtime and payslip screens (20.0.1.7.0)
+         - MechSculpt hand-off 7 Dec 2026 (20.0.1.8.0): sign-in success data + avatar, Home,
+           notices badge, CRM stage tabs / counts / rejection / resubmit / deadline extension,
+           attachment preview, devices + notifications (push rfq_rejected), approvers,
+           admin team attendance
+    """,
+
+    'author': "qnts",
+    'website': "http://github.com/qnts",
+    'license': 'LGPL-3',
+
+    'category': 'Uncategorized',
+    'version': '20.0.1.8.0',
+
+    'depends': ['web', 'base_setup', 'auth_signup', 'mail', 'hr', 'hr_attendance', 'hr_holidays', 'hr_payroll', 'crm', 'paseo_ms_hrms', 'paseo_ms_target'],
+
+    'external_dependencies': {
+        'python': ['jwt'],
+    },
+    'data': [
+        'security/ir.access.csv',
+        'views/user_view.xml',
+        'views/mobile_request_views.xml',
+        'views/mobile_app_version_views.xml',
+        'views/res_config_settings_views.xml',
+        'views/mobile_notification_views.xml',
+        'report/mobile_statement_reports.xml',
+    ],
+    'assets': {
+        'web.assets_backend': [
+            'jwt_provider2/static/src/css/jwt.css',
+        ],
+    },
+    'demo': [
+    ],
+}

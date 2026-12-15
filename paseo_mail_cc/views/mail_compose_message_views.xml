@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- The two partner_ids fields both sit inside a d-flex div, so anchoring
+         on the field name lands inside that flex row (unlabelled, and on the
+         hidden "Followers only" variant). Anchor on the div itself instead:
+         the field then becomes a normal labelled row between To and Subject. -->
+    <record id="email_compose_message_wizard_form_cc" model="ir.ui.view">
+        <field name="name">mail.compose.message.form.cc</field>
+        <field name="model">mail.compose.message</field>
+        <field name="inherit_id" ref="mail.email_compose_message_wizard_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//label[@for='partner_ids']/following-sibling::div[1]"
+                   position="after">
+                <label for="partner_cc_ids" string="Cc"
+                       invisible="composition_mode != 'comment' or subtype_is_log"/>
+                <div groups="base.group_user" class="d-flex gap-3"
+                     invisible="composition_mode != 'comment' or subtype_is_log">
+                    <field name="partner_cc_ids"
+                           widget="many2many_tags_email"
+                           placeholder="Add contacts in copy..."
+                           class="w-auto flex-grow-1"
+                           options="{'edit_tags': True}"
+                           context="{'force_email': True, 'show_email': True, 'form_view_ref': 'base.view_partner_simple_form'}"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

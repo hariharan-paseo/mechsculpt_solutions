@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_petty_cash_statement_wizard_form" model="ir.ui.view">
+        <field name="name">paseo.petty.cash.statement.wizard.form</field>
+        <field name="model">paseo.petty.cash.statement.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Petty Cash Statement">
+                <field name="is_manager" invisible="1"/>
+                <group>
+                    <group string="Period">
+                        <field name="date_from"/>
+                        <field name="date_to"/>
+                    </group>
+                    <group string="Employees">
+                        <field name="employee_ids" widget="many2many_tags_avatar" readonly="not is_manager"
+                               options="{'no_create': True}" placeholder="All cash holders"/>
+                        <field name="include_closed" invisible="not is_manager"/>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                    </group>
+                </group>
+                <div class="text-muted">
+                    <field name="holder_count" class="d-inline"/> holder statement(s) will be printed,
+                    each in its company currency with opening balance, every movement and closing balance.
+                </div>
+                <footer>
+                    <button name="action_print" type="object" string="Print PDF" class="btn-primary" icon="print" data-hotkey="q"/>
+                    <button name="action_view_ledger" type="object" string="View on Screen" class="btn-secondary" icon="list_alt"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_statement_wizard" model="ir.actions.act_window">
+        <field name="name">Petty Cash Statement</field>
+        <field name="res_model">paseo.petty.cash.statement.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

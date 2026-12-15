@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_employee_form_petty_cash" model="ir.ui.view">
+        <field name="name">hr.employee.form.petty.cash</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_open_petty_cash" type="object" class="oe_stat_button" icon="payments"
+                        groups="paseo_ms_petty_cash.group_petty_cash_manager">
+                    <div class="o_stat_info">
+                        <span class="o_stat_value">
+                            <field name="petty_cash_currency_id" invisible="1"/>
+                            <field name="petty_cash_balance" widget="monetary"
+                                   options="{'currency_field': 'petty_cash_currency_id'}"/>
+                        </span>
+                        <span class="o_stat_text">Petty Cash</span>
+                    </div>
+                </button>
+            </div>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,331 @@
+// Petty Cash – dashboard & holder styles (no JavaScript). Works in light and dark mode.
+//
+// Colours follow the Mech Sculpt Solutions logo:
+//   brand orange (gear) #f18a45 · brand blue (swoosh) #476d9e
+//   brand grey (gear)   #7d7874 · brand mauve (tail)  #9f989f
+// Cash in hand of the holders is always shown in GREEN.
+$pc-brand-orange: #f18a45;
+$pc-brand-blue: #476d9e;
+$pc-brand-grey: #7d7874;
+$pc-brand-mauve: #9f989f;
+
+$pc-green: #2f9e44;       // cash in hand (holders)
+$pc-orange: $pc-brand-orange;
+$pc-red: #d9480f;         // overspent / attention (warm red, matches the orange)
+$pc-blue: $pc-brand-blue;
+$pc-purple: $pc-brand-grey;   // kept for backward compatibility: now brand grey
+$pc-teal: $pc-green;          // kept for backward compatibility: now cash green
+$pc-grey: $pc-brand-grey;
+$pc-sky: $pc-brand-mauve;
+$pc-palette: $pc-brand-blue, $pc-brand-orange, $pc-brand-grey, #6f8fbf, #f6b07f,
+             $pc-brand-mauve, #2f4f78, #c96a2b;
+
+%pc-surface {
+    background: var(--o-view-background-color, var(--bs-body-bg, #fff));
+    border: 1px solid var(--bs-border-color, #e5e7eb);
+    border-radius: 14px;
+}
+
+// ---------------------------------------------------------------------
+// Dashboard form
+// ---------------------------------------------------------------------
+.o_form_view.o_pcd {
+    .o_form_sheet_bg { padding: 0; background: var(--bs-tertiary-bg, #f6f7f9); }
+    .o_form_sheet_bg > .o_form_sheet, .o_form_sheet { max-width: none; border: 0; box-shadow: none; padding: 0; margin: 0; background: transparent; }
+    .o_form_statusbar, .o_control_panel_breadcrumbs_actions { display: none; }
+}
+
+.o_pcd_wrap {
+    padding: 16px 20px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 1500px;
+    margin: 0 auto;
+}
+
+.o_pcd_header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.o_pcd_title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    h2 { margin: 0; font-weight: 700; }
+}
+.o_pcd_logo {
+    width: 46px; height: 46px; border-radius: 12px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, $pc-brand-orange, $pc-brand-blue);
+    color: #fff; font-size: 26px;
+}
+.o_pcd_sub { color: var(--bs-secondary-color, #6c757d); font-size: .875rem; .o_field_widget { width: auto; } }
+.o_pcd_actions {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    .btn { border-radius: 10px; }
+    .btn-primary {
+        --btn-bg: #{$pc-brand-orange}; --btn-border-color: #{$pc-brand-orange};
+        --btn-hover-bg: #{darken($pc-brand-orange, 8%)}; --btn-hover-border-color: #{darken($pc-brand-orange, 8%)};
+        --btn-active-bg: #{darken($pc-brand-orange, 12%)}; --btn-active-border-color: #{darken($pc-brand-orange, 12%)};
+        background-color: $pc-brand-orange; border-color: $pc-brand-orange; color: #fff;
+        &:hover, &:focus { background-color: darken($pc-brand-orange, 8%); border-color: darken($pc-brand-orange, 8%); color: #fff; }
+    }
+    .btn-secondary {
+        color: $pc-brand-blue; border-color: color-mix(in srgb, #{$pc-brand-blue} 35%, transparent);
+        &:hover, &:focus { background-color: color-mix(in srgb, #{$pc-brand-blue} 10%, transparent); color: $pc-brand-blue; }
+    }
+}
+.o_pcd_filters .o_field_badges_selection .badge.active,
+.o_pcd_filters .o_field_badges_selection .o_selection_badge.active {
+    background-color: $pc-brand-blue !important; border-color: $pc-brand-blue !important; color: #fff !important;
+}
+
+.o_pcd_filters {
+    @extend %pc-surface;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 8px 12px;
+    .o_field_badges_selection, .o_field_widget[name="period"] { flex: 0 1 auto; }
+    .o_pcd_custom, .o_pcd_filter_fields {
+        display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        .o_field_widget { min-width: 150px; width: auto; }
+    }
+    .o_pcd_filter_fields .o_field_many2many_tags { min-width: 220px; }
+}
+
+// KPI cards
+.o_pcd_kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+}
+button.o_pcd_kpi {
+    --pcd-a: #{$pc-blue};
+    --pcd-b: #{darken($pc-blue, 12%)};
+    position: relative;
+    overflow: hidden;
+    text-align: left;
+    padding: 14px 16px 12px;
+    display: flex; flex-direction: column; gap: 2px;
+    border: 0;
+    border-radius: 14px;
+    color: #fff;
+    background: linear-gradient(135deg, var(--pcd-a) 0%, var(--pcd-b) 100%);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--pcd-a) 35%, transparent);
+    transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+    // soft decorative circle
+    &::after {
+        content: ""; position: absolute; right: -28px; bottom: -38px;
+        width: 110px; height: 110px; border-radius: 50%;
+        background: rgba(255, 255, 255, .12);
+    }
+    &:hover { transform: translateY(-2px); filter: brightness(1.05); box-shadow: 0 8px 22px color-mix(in srgb, var(--pcd-a) 45%, transparent); }
+    &, .o_field_widget, span { color: #fff !important; }
+    .o_pcd_kpi_icon {
+        position: absolute; top: 12px; right: 12px;
+        width: 36px; height: 36px; border-radius: 10px;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: rgba(255, 255, 255, .2);
+        font-size: 21px;
+        .oi { color: #fff; }
+    }
+    .o_pcd_kpi_label { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; opacity: .9; }
+    .o_pcd_kpi_value, .o_pcd_kpi_value span { font-size: 1.5rem; font-weight: 700; line-height: 1.3; }
+    .o_pcd_kpi_foot { font-size: .75rem; opacity: .92; position: relative; z-index: 1;
+        .o_field_widget, span { font-size: .75rem; font-weight: 600; } }
+}
+// one colour per operation (logo palette; cash in hand = green)
+button.o_pcd_kpi.o_pcd_kpi_main   { --pcd-a: #{$pc-green};                    --pcd-b: #{darken($pc-green, 10%)}; }           // cash in hand
+button.o_pcd_kpi.o_pcd_kpi_green  { --pcd-a: #{$pc-brand-blue};               --pcd-b: #{darken($pc-brand-blue, 12%)}; }      // funds sent
+button.o_pcd_kpi.o_pcd_kpi_orange { --pcd-a: #{$pc-brand-orange};             --pcd-b: #{darken($pc-brand-orange, 14%)}; }    // spent
+button.o_pcd_kpi.o_pcd_kpi_purple { --pcd-a: #{$pc-brand-grey};               --pcd-b: #{darken($pc-brand-grey, 12%)}; }      // waiting approval
+button.o_pcd_kpi.o_pcd_kpi_red    { --pcd-a: #{$pc-red};                      --pcd-b: #{darken($pc-red, 10%)}; }             // attention
+button.o_pcd_kpi.o_pcd_kpi_blue   { --pcd-a: #{darken($pc-brand-blue, 12%)};  --pcd-b: #{darken($pc-brand-blue, 24%)}; }      // purchase bills
+
+// Cards
+.o_pcd_grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 16px;
+    @media (max-width: 768px) { grid-template-columns: 1fr; }
+}
+.o_pcd_card {
+    @extend %pc-surface;
+    border-top: 3px solid $pc-brand-blue;
+    padding: 14px 16px;
+    min-width: 0;
+    > .o_field_html, > .o_field_widget { width: 100%; }
+    .o_field_html .o_readonly, .o_field_html > div { padding: 0; border: 0; }
+}
+.o_pcd_card_head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px;
+    > span { font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+    .oi { color: var(--bs-secondary-color, #6c757d); }
+    .btn-link { padding: 0 4px; text-decoration: none; }
+}
+.o_pcd_count {
+    display: inline-block; min-width: 22px; padding: 0 7px; border-radius: 11px;
+    background: var(--bs-secondary-bg, #e9ecef); font-size: .75rem; text-align: center;
+}
+.o_pcd_empty {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 18px; color: var(--bs-secondary-color, #6c757d);
+    .oi { font-size: 22px; }
+}
+.o_pcd_note { margin-top: 8px; font-size: .75rem; color: var(--bs-secondary-color, #6c757d); }
+.o_pcd_tag { font-size: .7rem; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, #{$pc-brand-orange} 18%, transparent); color: darken($pc-brand-orange, 10%); }
+
+// Cash flow strip
+.o_pcd_flow { display: flex; flex-wrap: wrap; gap: 8px; }
+.o_pcd_flow_step {
+    flex: 1 1 120px;
+    display: flex; flex-direction: column;
+    padding: 10px 12px; border-radius: 10px;
+    background: var(--bs-tertiary-bg, #f6f7f9);
+    span { font-size: .72rem; text-transform: uppercase; color: var(--bs-secondary-color, #6c757d); }
+    b { font-size: 1.05rem; }
+}
+@mixin pcd-flow($c) {
+    background: color-mix(in srgb, #{$c} 13%, transparent);
+    border-left: 4px solid $c;
+    b { color: $c; }
+}
+.o_pcd_flow_step { border-left: 4px solid transparent; }
+.o_pcd_flow_base { @include pcd-flow($pc-brand-grey); }
+.o_pcd_flow_in { @include pcd-flow($pc-brand-blue); }
+.o_pcd_flow_transfer { @include pcd-flow($pc-brand-mauve); }
+.o_pcd_flow_out { @include pcd-flow($pc-brand-orange); }
+.o_pcd_flow_bill { @include pcd-flow(darken($pc-brand-orange, 14%)); }
+.o_pcd_flow_return { @include pcd-flow($pc-brand-grey); }
+.o_pcd_flow_neutral { @include pcd-flow($pc-brand-mauve); }
+.o_pcd_flow_total {   // closing = cash in hand -> green
+    background: linear-gradient(135deg, $pc-green, darken($pc-green, 10%));
+    border-left-color: darken($pc-green, 15%);
+    span, b { color: #fff !important; }
+    b { font-size: 1.2rem; }
+}
+
+// Horizontal bars
+.o_pcd_bar {
+    display: grid; grid-template-columns: minmax(90px, 30%) 1fr auto;
+    align-items: center; gap: 10px; padding: 4px 0;
+}
+.o_pcd_bar_label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.o_pcd_bar_track {
+    position: relative; height: 10px; border-radius: 5px;
+    background: var(--bs-secondary-bg, #e9ecef); overflow: visible;
+}
+.o_pcd_bar_fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; display: block; }
+.o_pcd_bar_limit { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--bs-body-color, #343a40); opacity: .6; }
+.o_pcd_bar_value { font-weight: 600; white-space: nowrap; small { color: var(--bs-secondary-color, #6c757d); font-weight: 400; } }
+@for $i from 1 through length($pc-palette) {
+    .o_pcd_c#{$i - 1} { background: nth($pc-palette, $i); }
+}
+.o_pcd_st_healthy { background: $pc-green; }
+.o_pcd_st_low, .o_pcd_st_empty { background: $pc-brand-orange; }
+.o_pcd_st_negative { background: $pc-red; }
+.o_pcd_legend {
+    display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px;
+    font-size: .75rem; color: var(--bs-secondary-color, #6c757d);
+    span { display: inline-flex; align-items: center; gap: 5px; }
+    i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+    .o_pcd_limit_key { width: 2px; height: 12px; background: var(--bs-body-color, #343a40); border-radius: 0; }
+}
+
+// Trend columns
+.o_pcd_cols { display: flex; align-items: flex-end; gap: 12px; height: 170px; padding-top: 6px; }
+.o_pcd_col {
+    flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    > span { font-size: .75rem; color: var(--bs-secondary-color, #6c757d); }
+}
+.o_pcd_col_bars {
+    flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 4px;
+    i { width: 40%; max-width: 22px; min-height: 2px; border-radius: 4px 4px 0 0; display: block; }
+}
+.o_pcd_in { background: $pc-brand-blue; }
+.o_pcd_out { background: $pc-brand-orange; }
+
+// Tables
+.o_pcd_table {
+    width: 100%;
+    th { font-size: .72rem; text-transform: uppercase; color: var(--bs-secondary-color, #6c757d); font-weight: 600; padding: 4px 6px; }
+    td { padding: 7px 6px; border-top: 1px solid var(--bs-border-color, #eef0f2); vertical-align: middle; }
+    .oi { color: var(--bs-secondary-color, #6c757d); }
+}
+.o_pcd_recent {
+    .o_pcd_txn_icon { width: 40px; }
+    .o_pcd_txn_icon .oi {
+        width: 32px; height: 32px; border-radius: 9px;
+        display: inline-flex; align-items: center; justify-content: center; color: #fff !important;
+    }
+    td.o_pcd_in { color: $pc-green; background: none; }   // cash coming into a holder
+    td.o_pcd_out { color: $pc-red; background: none; }
+}
+.o_pcd_op_issue { background: $pc-brand-blue; }
+.o_pcd_op_expense { background: $pc-brand-orange; }
+.o_pcd_op_purchase { background: darken($pc-brand-orange, 14%); }
+.o_pcd_op_return { background: $pc-brand-grey; }
+.o_pcd_op_transfer { background: $pc-brand-mauve; }
+.o_pcd_op_other { background: $pc-brand-grey; }
+
+.o_pcd_list .o_list_renderer { border: 0; }
+
+// recent transactions: row tinted by operation
+$pc-op-colors: (issue: $pc-brand-blue, expense: $pc-brand-orange, purchase: darken($pc-brand-orange, 14%),
+                return: $pc-brand-grey, transfer: $pc-brand-mauve, other: $pc-brand-grey);
+@each $op, $c in $pc-op-colors {
+    .o_pcd_recent tr.o_pcd_row_#{$op} td { background: color-mix(in srgb, #{$c} 8%, transparent); }
+    .o_pcd_recent tr.o_pcd_row_#{$op} td:first-child { box-shadow: inset 4px 0 0 $c; }
+}
+.o_pcd_recent { border-collapse: separate; border-spacing: 0 4px; td { border-top: 0; } }
+
+// Holder cards in the dashboard
+.o_pcd_holders .o_kanban_renderer {
+    padding: 0 !important;
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+    .o_kanban_record { width: auto !important; margin: 0 !important; }
+    .o_kanban_ghost { display: none; }
+}
+
+// ---------------------------------------------------------------------
+// Holder kanban card & form
+// ---------------------------------------------------------------------
+.o_pc_card_strip {
+    height: 4px; border-radius: 4px 4px 0 0;
+    &.o_pc_status_healthy { background: $pc-green; }
+    &.o_pc_status_low, &.o_pc_status_empty { background: $pc-brand-orange; }
+    &.o_pc_status_negative { background: $pc-red; }
+}
+.o_pc_avatar img { width: 40px; height: 40px; }
+.o_pc_card_balance {
+    display: flex; justify-content: space-between; align-items: baseline;
+    .o_pc_card_amount { font-size: 1.25rem; font-weight: 700; color: $pc-green; }   // holder cash in hand
+}
+.o_pc_card_progress { width: 100%; margin: 4px 0 8px; }
+.o_pc_card_stats {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    > div { display: flex; flex-direction: column; font-size: .8rem;
+        > span { font-size: .68rem; text-transform: uppercase; color: var(--bs-secondary-color, #6c757d); } }
+}
+.o_pc_holder_figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px; margin-top: 12px;
+    > div {
+        border: 1px solid var(--bs-border-color, #e5e7eb); border-radius: 10px;
+        padding: 10px 12px; display: flex; flex-direction: column;
+        > span:first-child { font-size: .72rem; text-transform: uppercase; color: var(--bs-secondary-color, #6c757d); }
+        .o_field_widget { font-size: 1.1rem; font-weight: 600; }
+    }
+    > .o_pc_hl { border-color: $pc-green; background: color-mix(in srgb, #{$pc-green} 8%, transparent);
+        .o_field_widget { color: $pc-green; } }   // holder cash in hand
+}
+
+// Holder cards: progress bar in cash green
+.o_pc_card_progress .progress-bar, .o_pc_card_progress .bg-primary { background-color: $pc-green !important; }

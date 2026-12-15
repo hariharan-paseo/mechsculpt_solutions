@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Job Number dashboard: 100% XML + SCSS (no custom JavaScript).
+        Figures are computed live in one pass on standard objects;
+        filters are remembered per user.
+    -->
+    <record id="view_job_number_dashboard_form" model="ir.ui.view">
+        <field name="name">job.number.dashboard.form</field>
+        <field name="model">job.number.dashboard</field>
+        <field name="arch" type="xml">
+            <form string="Job Number Dashboard" create="0" delete="0" duplicate="0" class="o_jnd">
+                <field name="user_id" invisible="1"/>
+                <field name="currency_id" invisible="1"/>
+                <field name="is_manager" invisible="1"/>
+                <field name="allowed_company_ids" invisible="1"/>
+                <field name="date_from" invisible="1"/>
+                <field name="date_to" invisible="1"/>
+                <field name="show_companies" invisible="1"/>
+                <div class="o_jnd_wrap">
+
+                    <!-- ===== Header ===== -->
+                    <div class="o_jnd_header">
+                        <div class="o_jnd_title">
+                            <span class="o_jnd_logo"><i class="oi" data-icon="workspaces" title="Job number"/></span>
+                            <div>
+                                <h2>Job Number</h2>
+                                <div class="o_jnd_sub">
+                                    <field name="company_id" class="d-inline fw-bold" readonly="1" options="{'no_open': True}"/>
+                                    · <field name="period_label" class="d-inline"/>
+                                    · <field name="kpi_job_count" class="d-inline"/> job number(s)
+                                </div>
+                            </div>
+                        </div>
+                        <div class="o_jnd_actions">
+                            <button name="action_open_jobs" type="object" class="btn btn-primary"
+                                    icon="folder_open" string="Job Numbers"/>
+                            <button name="action_refresh" type="object" class="btn btn-light"
+                                    icon="refresh" title="Refresh"/>
+                        </div>
+                    </div>
+
+                    <!-- ===== Filters ===== -->
+                    <div class="o_jnd_filters">
+                        <span class="o_jnd_filter_fields">
+                            <field name="company_id" nolabel="1" options="{'no_create': True, 'no_open': True}"
+                                   placeholder="Company"/>
+                            <field name="year" nolabel="1"/>
+                            <field name="quarter" nolabel="1"/>
+                            <field name="month" nolabel="1"/>
+                            <field name="state_filter" nolabel="1"/>
+                            <field name="job_filter_ids" widget="many2many_tags" nolabel="1"
+                                   placeholder="All job numbers" options="{'no_create': True}"/>
+                        </span>
+                        <button name="action_reset_filters" type="object" class="btn btn-link btn-sm"
+                                icon="filter_alt_off" string="Reset"/>
+                    </div>
+
+                    <!-- ===== KPI cards (click to drill down) ===== -->
+                    <div class="o_jnd_kpis">
+                        <button name="action_open_invoices" type="object" class="o_jnd_kpi o_jnd_kpi_green">
+                            <span class="o_jnd_kpi_icon"><i class="oi" data-icon="trending_up" title="Income"/></span>
+                            <span class="o_jnd_kpi_label">Income</span>
+                            <field name="kpi_income" widget="monetary" class="o_jnd_kpi_value"/>
+                            <span class="o_jnd_kpi_foot"><field name="kpi_invoice_count" class="d-inline"/> posted customer invoice(s)</span>
+                        </button>
+                        <button name="action_open_bills" type="object" class="o_jnd_kpi o_jnd_kpi_orange">
+                            <span class="o_jnd_kpi_icon"><i class="oi" data-icon="trending_down" title="Cost"/></span>
+                            <span class="o_jnd_kpi_label">Cost</span>
+                            <field name="kpi_cost" widget="monetary" class="o_jnd_kpi_value"/>
+                            <span class="o_jnd_kpi_foot">bills, expenses and employee cost</span>
+                        </button>
+                        <button name="action_open_jobs" type="object" class="o_jnd_kpi o_jnd_kpi_main">
+                            <span class="o_jnd_kpi_icon"><i class="oi" data-icon="savings" title="Gross margin"/></span>
+                            <span class="o_jnd_kpi_label">Gross Margin</span>
+                            <field name="kpi_margin" widget="monetary" class="o_jnd_kpi_value"/>
+                            <span class="o_jnd_kpi_foot"><field name="kpi_margin_pct" widget="float" digits="[6,1]" class="d-inline"/>% of income</span>
+                        </button>
+                        <button name="action_open_jobs" type="object" class="o_jnd_kpi o_jnd_kpi_blue">
+                            <span class="o_jnd_kpi_icon"><i class="oi" data-icon="workspaces" title="Job numbers"/></span>
+                            <span class="o_jnd_kpi_label">Job Numbers</span>
+                            <field name="kpi_job_count" class="o_jnd_kpi_value"/>
+                            <span class="o_jnd_kpi_foot"><field name="kpi_open_count" class="d-inline"/> in use · <field name="kpi_loss_count" class="d-inline"/> at a loss</span>
+                        </button>
+                    </div>
+
+                    <!-- ===== Where the money comes from and goes ===== -->
+                    <div class="o_jnd_grid">
+                        <div class="o_jnd_card">
+                            <div class="o_jnd_card_head">
+                                <span><i class="oi" data-icon="bar_chart" title="Breakdown"/> Income and cost</span>
+                                <button name="action_open_invoices" type="object" class="btn btn-link btn-sm"
+                                        string="Invoices" icon="arrow_forward"/>
+                            </div>
+                            <field name="html_breakdown" nolabel="1" readonly="1"/>
+                        </div>
+                        <div class="o_jnd_card">
+                            <div class="o_jnd_card_head">
+                                <span><i class="oi" data-icon="receipt_long" title="Documents"/> Documents under the job numbers</span>
+                            </div>
+                            <div class="o_jnd_docs">
+                                <button name="action_open_invoices" type="object" class="o_jnd_doc">
+                                    <i class="oi" data-icon="description" title="Customer invoices"/>
+                                    <span class="o_jnd_doc_label">Customer Invoices</span>
+                                    <field name="kpi_invoiced" widget="monetary" class="o_jnd_doc_value"/>
+                                    <span class="o_jnd_doc_foot"><field name="kpi_invoice_count" class="d-inline"/> document(s)</span>
+                                </button>
+                                <button name="action_open_bills" type="object" class="o_jnd_doc">
+                                    <i class="oi" data-icon="request_quote" title="Vendor bills"/>
+                                    <span class="o_jnd_doc_label">Vendor Bills</span>
+                                    <field name="kpi_bills" widget="monetary" class="o_jnd_doc_value"/>
+                                    <span class="o_jnd_doc_foot"><field name="kpi_bill_count" class="d-inline"/> document(s)</span>
+                                </button>
+                                <button name="action_open_expenses" type="object" class="o_jnd_doc">
+                                    <i class="oi" data-icon="receipt_long" title="Expenses"/>
+                                    <span class="o_jnd_doc_label">Expenses</span>
+                                    <field name="kpi_expense" widget="monetary" class="o_jnd_doc_value"/>
+                                    <span class="o_jnd_doc_foot"><field name="kpi_expense_count" class="d-inline"/> expense(s)</span>
+                                </button>
+                                <button name="action_open_timesheets" type="object" class="o_jnd_doc">
+                                    <i class="oi" data-icon="schedule" title="Employee cost"/>
+                                    <span class="o_jnd_doc_label">Employee Cost</span>
+                                    <field name="kpi_labour" widget="monetary" class="o_jnd_doc_value"/>
+                                    <span class="o_jnd_doc_foot"><field name="kpi_labour_hours" widget="float_time" class="d-inline"/> logged</span>
+                                </button>
+                                <button name="action_open_sales" type="object" class="o_jnd_doc o_jnd_doc_soft">
+                                    <i class="oi" data-icon="shopping_cart" title="Sales orders"/>
+                                    <span class="o_jnd_doc_label">Sales Orders</span>
+                                    <field name="kpi_sale_order" widget="monetary" class="o_jnd_doc_value"/>
+                                    <span class="o_jnd_doc_foot"><field name="kpi_so_count" class="d-inline"/> order(s) · not booked</span>
+                                </button>
+                                <button name="action_open_purchases" type="object" class="o_jnd_doc o_jnd_doc_soft">
+                                    <i class="oi" data-icon="local_shipping" title="Purchase orders"/>
+                                    <span class="o_jnd_doc_label">Purchase Orders</span>
+                                    <field name="kpi_purchase_order" widget="monetary" class="o_jnd_doc_value"/>
+                                    <span class="o_jnd_doc_foot"><field name="kpi_po_count" class="d-inline"/> order(s) · not booked</span>
+                                </button>
+                                <button name="action_open_receipts" type="object" class="o_jnd_doc o_jnd_doc_soft">
+                                    <i class="oi" data-icon="inventory_2" title="Receipts"/>
+                                    <span class="o_jnd_doc_label">Receipts</span>
+                                    <field name="kpi_receipt_count" class="o_jnd_doc_value"/>
+                                    <span class="o_jnd_doc_foot">validated receipt(s)</span>
+                                </button>
+                            </div>
+                            <div class="o_jnd_note">
+                                Sales orders, purchase orders and receipts are commitments: they are
+                                not part of the gross margin until they are invoiced or billed.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ===== Month by month ===== -->
+                    <div class="o_jnd_card">
+                        <div class="o_jnd_card_head">
+                            <span><i class="oi" data-icon="stacked_bar_chart" title="Trend"/> Income and cost per month</span>
+                        </div>
+                        <field name="html_trend" nolabel="1" readonly="1"/>
+                    </div>
+
+                    <!-- ===== Job-wise summary ===== -->
+                    <div class="o_jnd_card">
+                        <div class="o_jnd_card_head">
+                            <span><i class="oi" data-icon="table_rows" title="Job numbers"/> Job-wise summary
+                                <span class="o_jnd_count"><field name="kpi_job_count" class="d-inline"/></span></span>
+                            <button name="action_open_jobs" type="object" class="btn btn-link btn-sm"
+                                    string="All job numbers" icon="arrow_forward"/>
+                        </div>
+                        <field name="html_jobs" nolabel="1" readonly="1"/>
+                    </div>
+
+                    <!-- ===== Companies overview (managers, several companies) ===== -->
+                    <div class="o_jnd_card" invisible="not show_companies">
+                        <div class="o_jnd_card_head">
+                            <span><i class="oi" data-icon="domain" title="Companies"/> All allowed companies</span>
+                        </div>
+                        <field name="html_companies" nolabel="1" readonly="1"/>
+                    </div>
+
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_job_number_dashboard" model="ir.actions.server">
+        <field name="name">Dashboard</field>
+        <field name="model_id" ref="model_job_number_dashboard"/>
+        <field name="state">code</field>
+        <field name="path">job-number</field>
+        <field name="code">action = model.action_open_dashboard()</field>
+    </record>
+
+    <!-- Root application menu: no action of its own so both entries show. -->
+    <menuitem id="menu_job_number_root"
+              name="Job Number"
+              web_icon="paseo_ms_job_number,static/description/job_number_icon.svg"
+              groups="paseo_ms_job_number.group_job_number_user"
+              sequence="50"/>
+
+    <menuitem id="menu_job_number_dashboard"
+              name="Dashboard"
+              parent="menu_job_number_root"
+              action="action_job_number_dashboard"
+              sequence="1"/>
+</odoo>

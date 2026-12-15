@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_paseo_ms_sale_expense_report_wizard_form" model="ir.ui.view">
+        <field name="name">paseo.ms.sale.expense.report.wizard.form</field>
+        <field name="model">paseo.ms.sale.expense.report.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Sale Expense Report">
+                <group>
+                    <group>
+                        <field name="date_from"/>
+                        <field name="date_to"/>
+                    </group>
+                    <group>
+                        <field name="partner_id" options="{'no_create': True}"/>
+                        <field name="currency_id" options="{'no_create': True, 'no_open': True}"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_download_report" type="object"
+                            string="Download" class="btn-primary" data-hotkey="q"/>
+                    <button string="Close" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_paseo_ms_sale_expense_report_wizard" model="ir.actions.act_window">
+        <field name="name">Sale Expense Report</field>
+        <field name="res_model">paseo.ms.sale.expense.report.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <!-- Accounting > Reporting > Excel Report > Sale Expense Report -->
+    <menuitem id="menu_paseo_ms_excel_report"
+              name="Excel Report"
+              parent="account.menu_finance_reports"
+              groups="account.group_account_user"
+              sequence="90"/>
+
+    <menuitem id="menu_paseo_ms_sale_expense_report"
+              name="Sale Expense Report"
+              parent="menu_paseo_ms_excel_report"
+              action="action_paseo_ms_sale_expense_report_wizard"
+              groups="account.group_account_user"
+              sequence="10"/>
+</odoo>

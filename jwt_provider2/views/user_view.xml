@@ -1,0 +1,47 @@
+<odoo>
+  <data>
+    <record model="ir.ui.view" id="access_token_list_view">
+      <field name="name">JWT token list</field>
+      <field name="model">res.users</field>
+      <field name="inherit_id" ref="base.view_users_form" />
+      <field name="arch" type="xml">
+        <xpath expr="//page[@name='access_rights']" position="after">
+          <page name="access_token" string="JWT Tokens" groups="base.group_user">
+            <field name="access_token_ids">
+              <list edit="0" delete="1" create="0">
+                <field name="token" />
+                <field name="employee_id" optional="show" />
+                <field name="company_id" optional="hide" />
+                <field name="create_date" string="Issued At" />
+                <field name="expires" string="Expires At" />
+                <field name="is_expired" string="Expired" />
+              </list>
+            </field>
+          </page>
+        </xpath>
+      </field>
+    </record>
+
+      <record id="view_attendance_tree_job" model="ir.ui.view">
+        <field name="name">hr.attendance.tree.job</field>
+        <field name="model">hr.attendance</field>
+        <field name="inherit_id" ref="hr_attendance.view_attendance_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='check_out']" position="after">
+                <field name="job_id" optional="show"/>
+                <field name="check_in_type" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+  </data>
+    <record id="hr_expense_view_form_inherit_job" model="ir.ui.view">
+        <field name="name">hr.expense.form.inherit.job</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.hr_expense_view_form"/>
+        <field name="arch" type="xml">
+            <field name="product_id" position="after">
+                <field name="job_id" options="{'no_create': True}"/>
+            </field>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <data>
+
+    <!-- App notifications (list shown in the app + push) -->
+    <record id="view_mech_mobile_notification_list" model="ir.ui.view">
+      <field name="name">mech.mobile.notification.list</field>
+      <field name="model">mech.mobile.notification</field>
+      <field name="arch" type="xml">
+        <list create="0" decoration-muted="is_read">
+          <field name="create_date" string="Sent On"/>
+          <field name="employee_id"/>
+          <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+          <field name="notification_type"/>
+          <field name="title"/>
+          <field name="body" optional="show"/>
+          <field name="is_read" optional="show"/>
+          <field name="push_state" widget="badge"
+                 decoration-success="push_state == 'sent'"
+                 decoration-danger="push_state == 'failed'"
+                 decoration-muted="push_state == 'skipped'"/>
+          <field name="push_info" optional="hide"/>
+        </list>
+      </field>
+    </record>
+
+    <record id="view_mech_mobile_notification_form" model="ir.ui.view">
+      <field name="name">mech.mobile.notification.form</field>
+      <field name="model">mech.mobile.notification</field>
+      <field name="arch" type="xml">
+        <form create="0" edit="0">
+          <header>
+            <button name="action_resend_push" type="object" string="Send Push Again"
+                    invisible="push_state == 'sent'"/>
+            <field name="push_state" widget="statusbar"/>
+          </header>
+          <sheet>
+            <group>
+              <group>
+                <field name="employee_id"/>
+                <field name="notification_type"/>
+                <field name="title"/>
+                <field name="body"/>
+              </group>
+              <group>
+                <field name="create_date" string="Sent On"/>
+                <field name="is_read"/>
+                <field name="read_date"/>
+                <field name="deep_link"/>
+                <field name="res_model"/>
+                <field name="res_id"/>
+                <field name="push_info"/>
+              </group>
+            </group>
+            <group string="Push data">
+              <field name="payload" nolabel="1" colspan="2"/>
+            </group>
+          </sheet>
+        </form>
+      </field>
+    </record>
+
+    <record id="view_mech_mobile_notification_search" model="ir.ui.view">
+      <field name="name">mech.mobile.notification.search</field>
+      <field name="model">mech.mobile.notification</field>
+      <field name="arch" type="xml">
+        <search>
+          <field name="employee_id"/>
+          <field name="title"/>
+          <filter name="unread" string="Unread" domain="[('is_read', '=', False)]"/>
+          <filter name="push_failed" string="Push Failed" domain="[('push_state', '=', 'failed')]"/>
+          <separator/>
+          <filter name="group_type" string="Type" context="{'group_by': 'notification_type'}"/>
+          <filter name="group_employee" string="Employee" context="{'group_by': 'employee_id'}"/>
+        </search>
+      </field>
+    </record>
+
+    <record id="action_mech_mobile_notification" model="ir.actions.act_window">
+      <field name="name">Mobile App Notifications</field>
+      <field name="res_model">mech.mobile.notification</field>
+      <field name="view_mode">list,form</field>
+      <field name="help" type="html">
+        <p class="o_view_nocontent_smiling_face">No notifications yet</p>
+        <p>Notifications sent to the mobile app (for example "RFQ rejected") appear here, with the push status.</p>
+      </field>
+    </record>
+
+    <menuitem id="menu_mech_mobile_notification"
+              name="Mobile App Notifications"
+              parent="hr.menu_human_resources_configuration"
+              action="action_mech_mobile_notification"
+              groups="hr.group_hr_manager"
+              sequence="96"/>
+
+    <!-- Registered phones -->
+    <record id="view_mech_mobile_device_list" model="ir.ui.view">
+      <field name="name">mech.mobile.device.list</field>
+      <field name="model">mech.mobile.device</field>
+      <field name="arch" type="xml">
+        <list create="0" editable="bottom">
+          <field name="employee_id" readonly="1"/>
+          <field name="platform" readonly="1"/>
+          <field name="lang" readonly="1"/>
+          <field name="app_version" readonly="1" optional="show"/>
+          <field name="last_seen" readonly="1"/>
+          <field name="active" widget="boolean_toggle"/>
+          <field name="last_error" optional="hide"/>
+          <field name="push_token" optional="hide" readonly="1"/>
+        </list>
+      </field>
+    </record>
+
+    <record id="action_mech_mobile_device" model="ir.actions.act_window">
+      <field name="name">Mobile App Devices</field>
+      <field name="res_model">mech.mobile.device</field>
+      <field name="view_mode">list</field>
+      <field name="context">{'active_test': False}</field>
+    </record>
+
+    <menuitem id="menu_mech_mobile_device"
+              name="Mobile App Devices"
+              parent="hr.menu_human_resources_configuration"
+              action="action_mech_mobile_device"
+              groups="hr.group_hr_manager"
+              sequence="97"/>
+
+    <!-- Employee form > Mobile App tab: app admin flag and registered phones -->
+    <record id="view_employee_form_mobile_app_admin" model="ir.ui.view">
+      <field name="name">hr.employee.form.mobile.app.admin</field>
+      <field name="model">hr.employee</field>
+      <field name="inherit_id" ref="jwt_provider2.view_employee_form_mobile_app"/>
+      <field name="arch" type="xml">
+        <xpath expr="//field[@name='mobile_lang']" position="after">
+          <field name="mobile_is_admin"/>
+        </xpath>
+        <xpath expr="//page[@name='mobile_app']" position="inside">
+          <group string="Devices (push notifications)">
+            <field name="mobile_device_ids" nolabel="1" colspan="2" readonly="1"
+                   context="{'active_test': False}">
+              <list>
+                <field name="platform"/>
+                <field name="lang"/>
+                <field name="app_version"/>
+                <field name="last_seen"/>
+                <field name="active"/>
+              </list>
+            </field>
+          </group>
+        </xpath>
+      </field>
+    </record>
+
+    <!-- Mobile app requests: reference shown in the app (HR-0021) -->
+    <record id="view_mech_mobile_request_list_reference" model="ir.ui.view">
+      <field name="name">mech.mobile.request.list.reference</field>
+      <field name="model">mech.mobile.request</field>
+      <field name="inherit_id" ref="jwt_provider2.view_mech_mobile_request_list"/>
+      <field name="arch" type="xml">
+        <field name="create_date" position="after">
+          <field name="reference" optional="show"/>
+        </field>
+      </field>
+    </record>
+
+    <record id="view_mech_mobile_request_form_reference" model="ir.ui.view">
+      <field name="name">mech.mobile.request.form.reference</field>
+      <field name="model">mech.mobile.request</field>
+      <field name="inherit_id" ref="jwt_provider2.view_mech_mobile_request_form"/>
+      <field name="arch" type="xml">
+        <field name="request_type" position="before">
+          <field name="reference" readonly="1"/>
+        </field>
+      </field>
+    </record>
+
+    <!-- Settings > Mobile App: Firebase push -->
+    <record id="res_config_settings_view_form_mobile_push" model="ir.ui.view">
+      <field name="name">res.config.settings.view.form.mobile.push</field>
+      <field name="model">res.config.settings</field>
+      <field name="inherit_id" ref="jwt_provider2.res_config_settings_view_form_mobile_app"/>
+      <field name="arch" type="xml">
+        <setting id="mobile_app_version_setting" position="after">
+          <setting id="mobile_fcm_setting" string="Push Notifications" groups="base.group_system"
+                   help="Firebase Cloud Messaging service account (JSON). Without it notifications are only listed in the app, no push is sent.">
+            <field name="mobile_fcm_service_account" password="True" class="w-100"
+                   placeholder='{"type": "service_account", "project_id": "...", ...}'/>
+          </setting>
+        </setting>
+      </field>
+    </record>
+
+  </data>
+</odoo>

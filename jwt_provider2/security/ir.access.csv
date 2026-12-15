@@ -1,0 +1,11 @@
+id,name,model_id,group_id/id,operation,domain
+access_jwt_access_token,Read jwt access token,jwt_provider.access_token,base.group_user,rd,
+access_mech_mobile_request_hr_user,HR officer: mobile app requests,mech.mobile.request,hr.group_hr_user,cru,
+access_mech_mobile_request_hr_manager,HR manager: mobile app requests,mech.mobile.request,hr.group_hr_manager,crud,
+access_mech_app_version_user,Employees: read mobile app versions,mech.app.version,base.group_user,r,
+access_mech_app_version_hr_manager,HR manager: mobile app versions,mech.app.version,hr.group_hr_manager,crud,
+access_mech_app_version_system,Admin: mobile app versions,mech.app.version,base.group_system,crud,
+access_mech_mobile_device_hr_user,HR officer: mobile app devices,mech.mobile.device,hr.group_hr_user,r,
+access_mech_mobile_device_hr_manager,HR manager: mobile app devices,mech.mobile.device,hr.group_hr_manager,crud,
+access_mech_mobile_notification_hr_user,HR officer: mobile app notifications,mech.mobile.notification,hr.group_hr_user,r,
+access_mech_mobile_notification_hr_manager,HR manager: mobile app notifications,mech.mobile.notification,hr.group_hr_manager,crud,

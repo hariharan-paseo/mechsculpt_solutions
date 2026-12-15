@@ -1,0 +1,323 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_paseo_crm" model="ir.actions.report">
+        <field name="name">CRM Report</field>
+        <field name="model">paseo.crm.report.wizard</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">paseo_ms_target.report_crm_document</field>
+        <field name="print_report_name">'CRM Report - %s' % (object.period_label or '')</field>
+        <field name="paperformat_id" ref="paperformat_paseo_target_landscape"/>
+    </record>
+
+    <template id="report_crm_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-set="r" t-value="reports.get(doc.id)"/>
+                <t t-set="company" t-value="doc.env.company"/>
+                <t t-call="web.external_layout">
+                    <div class="page pt_wrap">
+                        <t t-call="paseo_ms_target.report_target_styles"/>
+                        <style>
+                            .pt_glance_main { background-color: #1f9d68; color: #fff; border-radius: 6px; padding: 10px 12px; vertical-align: top; }
+                            .pt_glance_v { font-size: 20px; font-weight: bold; margin-top: 2px; }
+                            .pt_glance_t { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 9px; background-color: #fff; font-weight: bold; font-size: 9.5px; }
+                            .pt_stat { border: 1px solid #eee3d6; border-radius: 6px; padding: 8px 10px; vertical-align: top; background-color: #fff; }
+                            .pt_stat_v { font-size: 16px; font-weight: bold; margin-top: 2px; }
+                            .pt_kf_group td { background-color: #e67e22; color: #fff; font-weight: bold; text-transform: uppercase; font-size: 9px; }
+                            .pt_cols { width: 100%; border-collapse: collapse; }
+                            .pt_cols > tbody > tr > td { vertical-align: top; padding: 0; }
+                        </style>
+
+                        <!-- ===== Title + filters ===== -->
+                        <h1 class="pt_title">CRM Report</h1>
+                        <div class="pt_period" t-out="r['period_label']"/>
+                        <table class="pt_filters">
+                            <tr>
+                                <td><span class="pt_k">Companies</span><br/><t t-out="r['company_names']"/></td>
+                                <td><span class="pt_k">Sales Person</span><br/><t t-out="r['employee_name']"/></td>
+                                <td><span class="pt_k">Sales Team</span><br/><t t-out="r['team_name']"/></td>
+                                <td><span class="pt_k">Source</span><br/><t t-out="r['source_label']"/></td>
+                                <td><span class="pt_k">Generated</span><br/><t t-out="r['generated_on']"/></td>
+                            </tr>
+                        </table>
+
+                        <!-- ===== At a glance + key figures ===== -->
+                        <t t-if="doc.include_summary">
+                            <t t-set="g" t-value="r['glance']"/>
+                            <div class="pt_h2">At a Glance</div>
+                            <table class="pt_kpis">
+                                <tr>
+                                    <td class="pt_glance_main" style="width: 28%;">
+                                        <div class="pt_kpi_l">Confirmed sales</div>
+                                        <div class="pt_glance_v" t-out="g['sales']"/>
+                                        <div class="pt_kpi_s"><t t-out="g['orders']"/> order(s)</div>
+                                        <span class="pt_glance_t" t-attf-style="color: {{ '#157a50' if g['trend_up'] else '#b42318' }};" t-out="g['trend']"/>
+                                    </td>
+                                    <t t-foreach="g['stats']" t-as="st">
+                                        <td class="pt_stat" t-attf-style="width: 18%; border-top: 4px solid {{ st[2] }};">
+                                            <div class="pt_kpi_l" style="color: #78716c;" t-out="st[0]"/>
+                                            <div class="pt_stat_v" t-attf-style="color: {{ st[2] }};" t-out="st[1]"/>
+                                            <div class="pt_sub" t-out="st[3]"/>
+                                        </td>
+                                    </t>
+                                </tr>
+                            </table>
+
+                            <div class="pt_h2">Key Figures</div>
+                            <table class="pt_cols">
+                                <tr>
+                                    <t t-foreach="r['key_figures']" t-as="grp">
+                                        <td t-attf-style="width: 25%; padding-right: {{ '0' if grp_last else '8px' }};">
+                                            <table class="pt_table">
+                                                <tr class="pt_kf_group"><td colspan="2" t-out="grp[0]"/></tr>
+                                                <t t-foreach="grp[1]" t-as="item">
+                                                    <tr t-att-class="'pt_even' if item_index % 2 else ''">
+                                                        <td t-out="item[0]"/>
+                                                        <td class="pt_r pt_amt" t-out="item[1]"/>
+                                                    </tr>
+                                                </t>
+                                            </table>
+                                        </td>
+                                    </t>
+                                </tr>
+                            </table>
+                        </t>
+
+                        <!-- ===== Sales persons ===== -->
+                        <t t-if="doc.include_salespersons">
+                            <div class="pt_h2">Sales Person Summary</div>
+                            <t t-if="not r['salesperson_rows']">
+                                <div class="pt_empty">No data for the selected period.</div>
+                            </t>
+                            <table t-else="" class="pt_table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 5%;">Rank</th>
+                                        <th>Sales Person</th>
+                                        <th class="pt_r">RFQs</th>
+                                        <th class="pt_r">Won</th>
+                                        <th class="pt_r">Lost</th>
+                                        <th style="width: 14%;">Win Rate</th>
+                                        <th class="pt_r">Orders</th>
+                                        <th class="pt_r">Sales (untaxed)</th>
+                                        <th class="pt_r">Invoiced</th>
+                                        <th class="pt_r">Expenses</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <t t-foreach="r['salesperson_rows']" t-as="row">
+                                        <tr t-att-class="'pt_even' if row_index % 2 else ''">
+                                            <td><span t-attf-class="pt_rank pt_rank_{{ row['rank'] }}" t-out="row['rank']"/></td>
+                                            <td class="pt_name" t-out="row['name']"/>
+                                            <td class="pt_r" t-out="row['leads']"/>
+                                            <td class="pt_r pt_pos" t-out="row['won']"/>
+                                            <td class="pt_r pt_neg" t-out="row['lost']"/>
+                                            <td>
+                                                <table style="width: 100%;"><tr>
+                                                    <td style="padding: 0; border: none; width: 65%;">
+                                                        <div class="pt_bar"><div class="pt_bar_fill" t-attf-style="width: {{ row['win_bar'] }}%; background-color: {{ row['win_color'] }};"/></div>
+                                                    </td>
+                                                    <td class="pt_r" style="padding: 0 0 0 4px; border: none; font-weight: bold;" t-out="row['win_rate']"/>
+                                                </tr></table>
+                                            </td>
+                                            <td class="pt_r" t-out="row['orders']"/>
+                                            <td class="pt_r pt_amt" t-out="row['sales']"/>
+                                            <td class="pt_r" t-out="row['invoiced']"/>
+                                            <td class="pt_r" t-out="row['expenses']"/>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                                <tfoot>
+                                    <t t-set="st" t-value="r['salesperson_total']"/>
+                                    <tr>
+                                        <td/>
+                                        <td>Total</td>
+                                        <td class="pt_r" t-out="st['leads']"/>
+                                        <td class="pt_r" t-out="st['won']"/>
+                                        <td class="pt_r" t-out="st['lost']"/>
+                                        <td class="pt_r" t-out="st['win_rate']"/>
+                                        <td class="pt_r" t-out="st['orders']"/>
+                                        <td class="pt_r" t-out="st['sales']"/>
+                                        <td class="pt_r" t-out="st['invoiced']"/>
+                                        <td class="pt_r" t-out="st['expenses']"/>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </t>
+
+                        <!-- ===== By company ===== -->
+                        <t t-if="doc.include_companies and r['company_rows']">
+                            <div class="pt_h2">By Company</div>
+                            <div class="pt_sub" style="margin-bottom: 4px;">Amounts in each company's currency · one total per currency.</div>
+                            <table class="pt_table">
+                                <thead>
+                                    <tr>
+                                        <th>Company</th>
+                                        <th class="pt_r">RFQs</th>
+                                        <th class="pt_r">Won</th>
+                                        <th class="pt_r">Lost</th>
+                                        <th class="pt_r">Win Rate</th>
+                                        <th class="pt_r">Confirmed Sales</th>
+                                        <th class="pt_r">Invoiced</th>
+                                        <th class="pt_r">Collected</th>
+                                        <th class="pt_r">Outstanding</th>
+                                        <th class="pt_r">Expenses</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <t t-foreach="r['company_rows']" t-as="cr">
+                                        <tr t-att-class="'pt_even' if cr_index % 2 else ''">
+                                            <td class="pt_name" t-out="cr['name']"/>
+                                            <td class="pt_r" t-out="cr['leads']"/>
+                                            <td class="pt_r pt_pos" t-out="cr['won']"/>
+                                            <td class="pt_r pt_neg" t-out="cr['lost']"/>
+                                            <td class="pt_r" t-out="cr['win_rate']"/>
+                                            <td class="pt_r pt_amt" t-out="cr['sales']"/>
+                                            <td class="pt_r" t-out="cr['invoiced']"/>
+                                            <td class="pt_r" t-out="cr['collected']"/>
+                                            <td class="pt_r" t-out="cr['due']"/>
+                                            <td class="pt_r" t-out="cr['expenses']"/>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                                <tfoot>
+                                    <t t-foreach="r['company_totals']" t-as="ct">
+                                        <tr>
+                                            <td t-out="ct['label']"/>
+                                            <td class="pt_r" t-out="ct['leads']"/>
+                                            <td class="pt_r" t-out="ct['won']"/>
+                                            <td class="pt_r" t-out="ct['lost']"/>
+                                            <td class="pt_r" t-out="ct['win_rate']"/>
+                                            <td class="pt_r" t-out="ct['sales']"/>
+                                            <td class="pt_r" t-out="ct['invoiced']"/>
+                                            <td class="pt_r" t-out="ct['collected']"/>
+                                            <td class="pt_r" t-out="ct['due']"/>
+                                            <td class="pt_r" t-out="ct['expenses']"/>
+                                        </tr>
+                                    </t>
+                                </tfoot>
+                            </table>
+                        </t>
+
+                        <!-- ===== Lost reasons ===== -->
+                        <t t-if="doc.include_lost_reasons">
+                            <div class="pt_h2">Why We Lost</div>
+                            <t t-if="not r['lost_rows']">
+                                <div class="pt_empty">No lost leads for this period.</div>
+                            </t>
+                            <table t-else="" class="pt_table">
+                                <thead>
+                                    <tr>
+                                        <th>Reason</th>
+                                        <th class="pt_r" style="width: 10%;">Lost Leads</th>
+                                        <th style="width: 30%;">Share</th>
+                                        <th class="pt_r" style="width: 18%;">Expected Revenue</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <t t-foreach="r['lost_rows']" t-as="lr">
+                                        <tr t-att-class="'pt_even' if lr_index % 2 else ''">
+                                            <td class="pt_name" t-out="lr['label']"/>
+                                            <td class="pt_r" t-out="lr['count']"/>
+                                            <td>
+                                                <table style="width: 100%;"><tr>
+                                                    <td style="padding: 0; border: none; width: 80%;">
+                                                        <div class="pt_bar"><div class="pt_bar_fill" t-attf-style="width: {{ lr['bar'] }}%; background-color: #e5484d;"/></div>
+                                                    </td>
+                                                    <td class="pt_r" style="padding: 0 0 0 4px; border: none; font-weight: bold;" t-out="lr['share']"/>
+                                                </tr></table>
+                                            </td>
+                                            <td class="pt_r pt_amt" t-out="lr['revenue']"/>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                            </table>
+                        </t>
+
+                        <!-- ===== Won / lost deals ===== -->
+                        <t t-if="doc.include_deals">
+                            <div class="pt_h2">Won / Lost Deals</div>
+                            <t t-if="not r['deal_rows']">
+                                <div class="pt_empty">No won or lost deals in this period.</div>
+                            </t>
+                            <table t-else="" class="pt_table">
+                                <thead>
+                                    <tr>
+                                        <th>Opportunity</th>
+                                        <th>Customer</th>
+                                        <th>Sales Person</th>
+                                        <th class="pt_c">Status</th>
+                                        <th class="pt_r">Expected Revenue</th>
+                                        <th class="pt_c">Closed On</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <t t-foreach="r['deal_rows']" t-as="d">
+                                        <tr t-att-class="'pt_even' if d_index % 2 else ''">
+                                            <td class="pt_name" t-out="d['name']"/>
+                                            <td t-out="d['customer']"/>
+                                            <td t-out="d['salesperson']"/>
+                                            <td class="pt_c">
+                                                <span class="pt_status" t-attf-style="background-color: {{ '#dcfce7' if d['won'] else '#fee2e2' }}; color: {{ '#15803d' if d['won'] else '#dc2626' }};" t-out="d['status']"/>
+                                            </td>
+                                            <td class="pt_r pt_amt" t-out="d['revenue']"/>
+                                            <td class="pt_c" t-out="d['date']"/>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                            </table>
+                        </t>
+
+                        <!-- ===== Open pipeline ===== -->
+                        <t t-if="doc.include_pipeline">
+                            <div class="pt_h2">Open Pipeline</div>
+                            <t t-if="not r['pipeline_rows']">
+                                <div class="pt_empty">No open opportunities.</div>
+                            </t>
+                            <table t-else="" class="pt_table">
+                                <thead>
+                                    <tr>
+                                        <th>Opportunity</th>
+                                        <th>Customer</th>
+                                        <th>Sales Person</th>
+                                        <th>Stage</th>
+                                        <th class="pt_r">Expected Revenue</th>
+                                        <th class="pt_r">Probability</th>
+                                        <th class="pt_r">Age (days)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <t t-foreach="r['pipeline_rows']" t-as="p">
+                                        <tr t-att-class="'pt_even' if p_index % 2 else ''">
+                                            <td class="pt_name" t-out="p['name']"/>
+                                            <td t-out="p['customer']"/>
+                                            <td t-out="p['salesperson']"/>
+                                            <td t-out="p['stage']"/>
+                                            <td class="pt_r pt_amt" t-out="p['revenue']"/>
+                                            <td class="pt_r" t-out="p['probability']"/>
+                                            <td class="pt_r" t-out="p['age']"/>
+                                        </tr>
+                                    </t>
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="4">Total</td>
+                                        <td class="pt_r" t-out="r['pipeline_total']"/>
+                                        <td/>
+                                        <td/>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </t>
+
+                        <p class="pt_note">
+                            Conversion = won / RFQs generated; win rate = won / (won + lost).
+                            Amounts in <t t-out="r['currency'].name"/>, the currency of the current company.
+                            Lists show at most <t t-out="r['row_limit']"/> rows. Generated by <t t-out="r['generated_by']"/>.
+                        </p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

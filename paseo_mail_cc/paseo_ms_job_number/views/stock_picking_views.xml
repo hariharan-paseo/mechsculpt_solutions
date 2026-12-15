@@ -1,0 +1,16 @@
+<odoo>
+    <record id="view_picking_form_job_number" model="ir.ui.view">
+        <field name="name">stock.picking.form.job.number</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="job_number_plan_id" invisible="1" force_save="1"/>
+                <field name="job_number_id"
+                       required="1"
+                       readonly="state in ('done', 'cancel')"
+                       options="{'no_create': True}"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

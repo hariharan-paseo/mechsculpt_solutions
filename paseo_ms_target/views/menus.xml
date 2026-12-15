@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_paseo_crm_dashboard" model="ir.actions.server">
+        <field name="name">CRM Dashboard</field>
+        <field name="model_id" ref="paseo_ms_target.model_paseo_crm_dashboard"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_open_dashboard()</field>
+    </record>
+
+    <!--
+        CRM top bar:  Dashboard (0) | Targets (1) | Sales (2) | Leads (5) | Reporting (20) | Configuration (25)
+        Dashboard is a dropdown: 1. CRM Dashboard  2. Target Dashboard (defined in sale_employee_target_menus.xml)
+    -->
+    <menuitem id="menu_paseo_dashboard_root"
+              name="Dashboard"
+              parent="crm.crm_menu_root"
+              sequence="0"/>
+
+    <menuitem id="menu_paseo_crm_dashboard"
+              name="CRM Dashboard"
+              parent="menu_paseo_dashboard_root"
+              action="action_paseo_crm_dashboard"
+              groups="paseo_ms_target.group_crm_dashboard_admin"
+              sequence="1"/>
+</odoo>

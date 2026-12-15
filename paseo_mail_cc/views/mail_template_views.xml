@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Core already renders email_cc on the template form, but hides it
+         whenever "Default recipients" is on. This only unhides it; it does
+         not add a second field. -->
+    <record id="email_template_form_cc" model="ir.ui.view">
+        <field name="name">mail.template.form.cc</field>
+        <field name="model">mail.template</field>
+        <field name="inherit_id" ref="mail.email_template_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='email_cc']" position="attributes">
+                <attribute name="invisible">0</attribute>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

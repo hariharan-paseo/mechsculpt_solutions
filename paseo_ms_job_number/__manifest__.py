@@ -1,0 +1,75 @@
+# -*- coding: utf-8 -*-
+{
+    'name': 'Mechsculpt Job Number',
+    'author': 'Paseo',
+    'summary': 'Track all income and expenses under a single entity: the Job Number',
+    'category': 'Account',
+    'version': '20.0.2.2.0',
+    'website': 'https://paseo.org.in/',
+    'description': """Customisation
+
+2.2.0
+-----
+* Dashboard tiles: label and icon aligned on one row; tiles grouped into
+  "Booked - in gross margin" and "Commitments - not booked yet", colour
+  coded (income green, cost orange, commitments blue), tooltips, empty
+  tiles muted.
+* Whole amounts on cards, tiles, bars and trend; tables keep full amounts.
+* Cost card shows the split (bills / expenses / employee) and is no longer a
+  drill-down to vendor bills only. Margin % shows "-" without income.
+* Fix: bills created from expense reports were counted in Vendor Bills and in
+  Expenses (domain now uses 'not any').
+* "All allowed companies" uses the same gross margin formula as the
+  dashboard (bills + expenses + employee cost).
+* Quarter / Month hidden when Year is "All"; trend labelled "Last 12 months".
+* Job-wise table: job number opens the record, loss-making jobs listed first
+  and highlighted, document count excludes timesheet lines.
+
+2.1.0
+-----
+* User form: Job Number access is now No / Own Documents / Administrator.
+* Own Documents users only get their own job numbers in the Job Number app
+  (dashboard and Job Numbers list); administrators get all of them.
+* The dashboard follows the company switcher (top right): switching company
+  reloads it on that company's job numbers. The job-number filter is
+  remembered per company.
+
+2.0.0
+-----
+* Job Number Dashboard: income, cost and gross margin of every job number,
+  with year / quarter / month filters, a single-company selector and
+  drill-down to invoices, bills, expenses, timesheets, sales orders,
+  purchase orders and receipts. XML + SCSS only, no custom JavaScript.
+* Access levels: Own Job Numbers / All Job Numbers (res.groups.privilege).
+* Responsible user on the job number, set from the sales order salesperson.
+""",
+    'depends': [
+        'base', 'analytic', 'account', 'purchase_stock', 'accountant',
+        'sale_management', 'stock', 'project', 'hr', 'hr_expense',
+        'hr_timesheet', 'sale_project', 'sale_timesheet',
+    ],
+    'data': [
+        'security/job_number_security.xml',
+        'report/job_card_report.xml',
+        'report/job_card_template.xml',
+        'views/res_company_views.xml',
+        'views/account_analytic_plan.xml',
+        'views/sale_order_views.xml',
+        'views/account_move_views.xml',
+        'views/stock_picking_views.xml',
+        'views/hr_expense_views.xml',
+        'views/purchase_order_views.xml',
+        'views/job_number_dashboard_views.xml',
+        'views/account_analytic_account_views.xml',
+        'security/ir.access.csv',
+    ],
+    'assets': {
+        'web.assets_backend': [
+            'paseo_ms_job_number/static/src/scss/job_number.scss',
+        ],
+    },
+    'license': 'LGPL-3',
+    'installable': True,
+    'application': True,
+    'auto_install': False,
+}

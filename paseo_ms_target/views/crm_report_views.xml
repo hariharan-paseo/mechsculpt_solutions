@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paseo_crm_report_wizard_view_form" model="ir.ui.view">
+        <field name="name">paseo.crm.report.wizard.form</field>
+        <field name="model">paseo.crm.report.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Download CRM Report" class="o_paseo_crm_report_wizard">
+                <field name="xlsx_file" invisible="1"/>
+                <field name="xlsx_filename" invisible="1"/>
+                <div class="o_paseo_tgt_report_period">
+                    <i class="oi me-2" title="Period" data-icon="calendar_today"/>
+                    <field name="period_label" nolabel="1" readonly="1" class="fw-bold"/>
+                </div>
+                <group>
+                    <group string="Period">
+                        <field name="period"/>
+                        <field name="date_from" invisible="period != 'custom'" required="period == 'custom'"/>
+                        <field name="date_to" invisible="period != 'custom'" required="period == 'custom'"/>
+                    </group>
+                    <group string="Filters">
+                        <field name="company_ids" widget="many2many_tags" placeholder="Switcher companies"
+                               options="{'no_create': True, 'no_open': True}"/>
+                        <field name="employee_id" placeholder="All sales persons"
+                               options="{'no_create': True, 'no_open': True}"/>
+                        <field name="team_id" placeholder="All teams"
+                               options="{'no_create': True, 'no_open': True}"/>
+                        <field name="only_from_leads" widget="boolean_toggle" string="Only sales from RFQs"/>
+                    </group>
+                </group>
+                <group string="Include in the report">
+                    <group>
+                        <field name="include_summary"/>
+                        <field name="include_salespersons"/>
+                        <field name="include_companies"/>
+                        <field name="include_lost_reasons"/>
+                    </group>
+                    <group>
+                        <field name="include_deals"/>
+                        <field name="include_pipeline"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_download_xlsx" type="object" string="Download Excel"
+                            icon="download" class="btn-primary" data-hotkey="q"/>
+                    <button name="action_download_pdf" type="object" string="Download PDF"
+                            icon="print" class="btn-secondary" data-hotkey="w"/>
+                    <button string="Close" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hr_expense_view_form_petty_cash" model="ir.ui.view">
+        <field name="name">hr.expense.form.petty.cash</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.hr_expense_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='warning_duplicate_receipt_expense']" position="before">
+                <div class="alert alert-danger" role="alert" invisible="not petty_cash_over_balance">
+                    This amount is higher than the cash in hand of the holder
+                    (<field name="petty_cash_balance" widget="monetary" class="oe_inline"
+                            options="{'currency_field': 'company_currency_id'}"/>).
+                </div>
+            </xpath>
+            <field name="payment_method_line_id" position="before">
+                <field name="petty_cash_journal_id" options="{'no_create': True}"
+                       invisible="payment_mode != 'company_account'" readonly="state != 'draft'"/>
+                <field name="petty_cash_balance" invisible="not petty_cash_journal_id"
+                       options="{'currency_field': 'company_currency_id'}"/>
+                <field name="petty_cash_over_balance" invisible="1"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="hr_expense_view_search_petty_cash" model="ir.ui.view">
+        <field name="name">hr.expense.search.petty.cash</field>
+        <field name="model">hr.expense</field>
+        <field name="inherit_id" ref="hr_expense.hr_expense_view_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <field name="petty_cash_journal_id" string="Cash Holder"/>
+                <separator/>
+                <filter name="petty_cash" string="Paid From Petty Cash" domain="[('petty_cash_journal_id', '!=', False)]"/>
+                <filter name="pc_to_approve" string="Waiting Approval" domain="[('state', '=', 'submitted')]"/>
+                <group>
+                    <filter name="group_pc_journal" string="Cash Holder" context="{'group_by': 'petty_cash_journal_id'}"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_petty_cash_expense_list" model="ir.ui.view">
+        <field name="name">hr.expense.petty.cash.list</field>
+        <field name="model">hr.expense</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list string="Petty Cash Expenses" decoration-info="state == 'draft'" decoration-muted="state == 'refused'"
+                  decoration-warning="state == 'submitted'">
+                <field name="company_currency_id" column_invisible="1"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="date"/>
+                <field name="employee_id" widget="many2one_avatar_employee"/>
+                <field name="petty_cash_journal_id" string="Cash Holder" optional="hide"/>
+                <field name="name"/>
+                <field name="product_id" string="Category" optional="show"/>
+                <field name="vendor_id" optional="hide"/>
+                <field name="nb_attachment" string="Receipts" optional="hide"/>
+                <field name="total_amount" string="Total" sum="Total"/>
+                <field name="state" widget="badge" decoration-info="state == 'draft'"
+                       decoration-warning="state == 'submitted'" decoration-success="state in ('approved', 'paid', 'posted')"
+                       decoration-danger="state == 'refused'"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_expense" model="ir.actions.act_window">
+        <field name="name">Expenses</field>
+        <field name="res_model">hr.expense</field>
+        <field name="path">petty-cash-expenses</field>
+        <field name="view_mode">list,kanban,form,pivot,graph,activity</field>
+        <field name="domain">[('petty_cash_journal_id', '!=', False)]</field>
+        <field name="context">{'petty_cash_mode': True, 'default_payment_mode': 'company_account'}</field>
+        <field name="search_view_id" ref="hr_expense.hr_expense_view_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_petty_cash_expense_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('hr_expense.hr_expense_view_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_expense_receipt">Record what you paid from your petty cash</p>
+            <p>Choose a category, enter the amount, attach the bill and submit it for approval.
+               Once approved it is deducted from your cash in hand.</p>
+        </field>
+    </record>
+
+    <record id="action_petty_cash_expense_to_approve" model="ir.actions.act_window">
+        <field name="name">Approve Expenses</field>
+        <field name="res_model">hr.expense</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('petty_cash_journal_id', '!=', False), ('state', '=', 'submitted')]</field>
+        <field name="context">{'petty_cash_mode': True, 'default_payment_mode': 'company_account'}</field>
+        <field name="search_view_id" ref="hr_expense.hr_expense_view_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_petty_cash_expense_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('hr_expense.hr_expense_view_form')})]"/>
+    </record>
+
+    <record id="action_petty_cash_expense_new" model="ir.actions.act_window">
+        <field name="name">Record Expense</field>
+        <field name="res_model">hr.expense</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="hr_expense.hr_expense_view_form"/>
+        <field name="context">{'petty_cash_mode': True, 'default_payment_mode': 'company_account'}</field>
+        <field name="target">current</field>
+    </record>
+
+    <record id="action_petty_cash_expense_analysis" model="ir.actions.act_window">
+        <field name="name">Spending Analysis</field>
+        <field name="res_model">hr.expense</field>
+        <field name="view_mode">pivot,graph,list</field>
+        <field name="domain">[('petty_cash_journal_id', '!=', False), ('state', 'in', ('approved', 'posted', 'in_payment', 'paid'))]</field>
+        <field name="context">{'pivot_measures': ['total_amount']}</field>
+        <field name="search_view_id" ref="hr_expense.hr_expense_view_search"/>
+    </record>
+
+    <record id="action_petty_cash_categories" model="ir.actions.act_window">
+        <field name="name">Expense Categories</field>
+        <field name="res_model">product.product</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('can_be_expensed', '=', True)]</field>
+        <field name="context">{'default_can_be_expensed': 1, 'default_type': 'service', 'default_sale_ok': False,
+                               'default_standard_price': 0.0}</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('hr_expense.product_product_expense_tree_view')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('hr_expense.product_product_expense_form_view')})]"/>
+    </record>
+</odoo>

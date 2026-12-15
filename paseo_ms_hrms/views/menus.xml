@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_hrms_root" name="Overtime" sequence="45" groups="base.group_user" parent="hr.menu_hr_root"/>
+    <menuitem id="menu_hrms_overtime" name="Overtime" parent="menu_hrms_root" sequence="10"/>
+    <menuitem id="menu_hrms_overtime_requests" name="Overtime Requests" parent="menu_hrms_overtime"
+              action="action_hr_overtime_request" sequence="10"/>
+    <menuitem id="menu_hrms_overtime_monthly" name="Monthly OT Lists" parent="menu_hrms_overtime"
+              action="action_hr_overtime_monthly" sequence="20" groups="hr.group_hr_user"/>
+    <menuitem id="menu_hrms_config" name="Configuration" parent="menu_hrms_root" sequence="90"
+              groups="hr.group_hr_manager"/>
+    <menuitem id="menu_hrms_overtime_policy" name="Overtime Policy" parent="menu_hrms_config"
+              action="action_hr_overtime_rate" sequence="10"/>
+    <menuitem id="menu_hrms_salary_rule_setup" name="Install Salary Rules" parent="menu_hrms_config"
+              action="action_hrms_salary_rule_setup" sequence="20" groups="hr_payroll.group_hr_payroll_manager"/>
+</odoo>

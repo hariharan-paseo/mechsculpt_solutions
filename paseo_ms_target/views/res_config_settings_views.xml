@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.sale.employee.target</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="sale.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <block name="invoicing_setting_container" position="after">
+                <block title="Salesperson Targets" name="sale_employee_target_setting_container">
+                    <setting id="sale_employee_target_order_field" string="Salesperson on Sales Orders"
+                        help="Employee field that credits a confirmed sales order to a salesperson">
+                        <field name="employee_target_order_field_id" class="w-100" options="{'no_create': True, 'no_open': True}"/>
+                    </setting>
+                    <setting id="sale_employee_target_invoice_field" string="Salesperson on Invoices"
+                        help="Employee field that credits a posted invoice or credit note to a salesperson">
+                        <field name="employee_target_invoice_field_id" class="w-100" options="{'no_create': True, 'no_open': True}"/>
+                    </setting>
+                </block>
+            </block>
+        </field>
+    </record>
+
+    <!-- CRM settings: RFQ deadline -->
+    <record id="res_config_settings_view_form_crm_rfq_deadline" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.crm.rfq.deadline</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="crm.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//app[@name='crm']" position="inside">
+                <block title="RFQ" name="paseo_rfq_setting_container">
+                    <setting id="paseo_rfq_deadline_days" string="RFQ Deadline" company_dependent="1"
+                        help="Deadline of a new opportunity, counted in days from its creation date. Open opportunities past their deadline are marked as lost when they have no quotation or all their quotations have expired.">
+                        <div class="content-group">
+                            <div class="mt8">
+                                <field name="rfq_deadline_days" class="o_light_label oe_inline"/> days
+                            </div>
+                        </div>
+                    </setting>
+                    <setting id="paseo_rfq_approver" string="RFQ Approver" company_dependent="1"
+                        help="Approves or rejects RFQs submitted from the mobile app and decides deadline extension requests. Sales Administrators can always do it too.">
+                        <field name="rfq_approver_id" options="{'no_create': True}"/>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

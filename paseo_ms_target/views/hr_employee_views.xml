@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_employee_form_inherit_paseo" model="ir.ui.view">
+        <field name="name">hr.employee.form.paseo.crm</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_paseo_view_leads" type="object" class="oe_stat_button"
+                        icon="handshake" invisible="not is_crm_salesperson"
+                        groups="sales_team.group_sale_salesman">
+                    <div class="o_stat_info">
+                        <span class="o_stat_value"><field name="paseo_lead_count"/> / <field name="paseo_won_count"/></span>
+                        <span class="o_stat_text">Leads / Won</span>
+                    </div>
+                </button>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page name="paseo_crm" string="CRM" groups="hr.group_hr_user,sales_team.group_sale_manager">
+                    <group>
+                        <group string="Sales">
+                            <field name="is_crm_salesperson"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_employee_filter_inherit_paseo" model="ir.ui.view">
+        <field name="name">hr.employee.search.paseo.crm</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <filter string="CRM Sales Persons" name="paseo_crm_salesperson"
+                        domain="[('is_crm_salesperson', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

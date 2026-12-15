@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_monthly_ot" model="ir.actions.report">
+        <field name="name">Monthly Overtime List</field>
+        <field name="model">hr.overtime.monthly</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">paseo_ms_hrms.report_monthly_ot</field>
+        <field name="print_report_name">'OT List - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_hr_overtime_monthly"/>
+        <field name="binding_type">report</field>
+    </record>
+    <record id="action_report_offer_letter" model="ir.actions.report">
+        <field name="name">Offer Letter</field>
+        <field name="model">hr.employee</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">paseo_ms_hrms.report_offer_letter</field>
+        <field name="print_report_name">'Offer Letter - %s' % object.name</field>
+        <field name="binding_model_id" ref="hr.model_hr_employee"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[(4, ref('hr.group_hr_user'))]"/>
+    </record>
+    <record id="action_report_experience_letter" model="ir.actions.report">
+        <field name="name">Experience Letter</field>
+        <field name="model">hr.employee</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">paseo_ms_hrms.report_experience_letter</field>
+        <field name="print_report_name">'Experience Letter - %s' % object.name</field>
+        <field name="binding_model_id" ref="hr.model_hr_employee"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[(4, ref('hr.group_hr_user'))]"/>
+    </record>
+    <record id="action_report_contract" model="ir.actions.report">
+        <field name="name">Employment Contract</field>
+        <field name="model">hr.version</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">paseo_ms_hrms.report_contract</field>
+        <field name="print_report_name">'Contract - %s' % (object.employee_id.name or object.name)</field>
+        <field name="binding_model_id" ref="hr.model_hr_version"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[(4, ref('hr.group_hr_user'))]"/>
+    </record>
+    <record id="action_report_employee_contract" model="ir.actions.report">
+        <field name="name">Employment Contract</field>
+        <field name="model">hr.employee</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">paseo_ms_hrms.report_employee_contract</field>
+        <field name="print_report_name">'Contract - %s' % object.name</field>
+        <field name="binding_model_id" ref="hr.model_hr_employee"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[(4, ref('hr.group_hr_user'))]"/>
+    </record>
+</odoo>

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="report_petty_cash_statement_document">
+        <t t-call="web.external_layout">
+            <t t-set="st" t-value="statements[o.id]"/>
+            <t t-set="cur" t-value="st['currency']"/>
+            <div class="page">
+                <h3 class="mb-1">Petty Cash Statement</h3>
+                <div class="text-muted mb-3">
+                    <t t-if="date_from or date_to">
+                        Period: <span t-out="date_from" t-options="{'widget': 'date'}"/> – <span t-out="date_to" t-options="{'widget': 'date'}"/>
+                    </t>
+                    <t t-else="">All transactions</t>
+                    · Currency: <span t-out="cur.name"/>
+                </div>
+                <table class="table table-sm table-borderless mb-3">
+                    <tr>
+                        <td style="width:50%">
+                            <strong>Employee:</strong> <span t-out="o.petty_cash_employee_id.name"/><br/>
+                            <t t-if="o.petty_cash_job_title"><strong>Job:</strong> <span t-out="o.petty_cash_job_title"/><br/></t>
+                            <t t-if="o.petty_cash_department_id"><strong>Department:</strong> <span t-out="o.petty_cash_department_id.name"/><br/></t>
+                            <strong>Holder:</strong> <span t-out="o.name"/> (<span t-out="o.code"/>)
+                        </td>
+                        <td class="text-end">
+                            <strong>Company:</strong> <span t-out="o.company_id.name"/><br/>
+                            <t t-if="o.petty_cash_limit"><strong>Cash limit:</strong> <span t-out="cur.format(o.petty_cash_limit)"/><br/></t>
+                            <t t-if="o.petty_cash_approver_id"><strong>Approver:</strong> <span t-out="o.petty_cash_approver_id.name"/><br/></t>
+                            <strong>Printed:</strong> <span t-out="context_timestamp(datetime.datetime.now()).strftime('%Y-%m-%d %H:%M')"/>
+                        </td>
+                    </tr>
+                </table>
+
+                <table class="table table-sm table-bordered mb-4 text-center">
+                    <thead>
+                        <tr>
+                            <th>Opening</th><th>+ Funds Received</th><th>± Holder Transfers</th>
+                            <th>− Spent</th><th>− Returned</th>
+                            <th t-if="not cur.is_zero(st['other'])">± Adjustments</th>
+                            <th>Closing</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td t-out="cur.format(st['opening'])"/>
+                            <td t-out="cur.format(st['received'])"/>
+                            <td t-out="cur.format(st['transfers'])"/>
+                            <td t-out="cur.format(st['spent'])"/>
+                            <td t-out="cur.format(st['returned'])"/>
+                            <td t-if="not cur.is_zero(st['other'])" t-out="cur.format(st['other'])"/>
+                            <td><strong t-out="cur.format(st['closing'])"/></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <table class="table table-sm o_main_table">
+                    <thead>
+                        <tr>
+                            <th>Date</th><th>Reference</th><th>Type</th><th>Description</th><th>Partner</th>
+                            <th class="text-end">Cash In</th><th class="text-end">Cash Out</th><th class="text-end">Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="fst-italic">
+                            <td colspan="7">Opening balance</td>
+                            <td class="text-end" t-out="cur.format(st['opening'])"/>
+                        </tr>
+                        <tr t-foreach="st['lines']" t-as="line">
+                            <td><span t-out="line['date']" t-options="{'widget': 'date'}"/></td>
+                            <td><span t-out="line['reference']"/></td>
+                            <td><span t-out="line['type']"/></td>
+                            <td><span t-out="line['description']"/></td>
+                            <td><span t-out="line['partner']"/></td>
+                            <td class="text-end"><span t-if="line['cash_in']" t-out="cur.format(line['cash_in'])"/></td>
+                            <td class="text-end"><span t-if="line['cash_out']" t-out="cur.format(line['cash_out'])"/></td>
+                            <td class="text-end"><span t-out="cur.format(line['balance'])"/></td>
+                        </tr>
+                        <tr t-if="not st['lines']">
+                            <td colspan="8" class="text-center text-muted">No transactions in this period.</td>
+                        </tr>
+                        <tr class="fw-bold border-top">
+                            <td colspan="5">Total / Closing balance</td>
+                            <td class="text-end" t-out="cur.format(st['cash_in'])"/>
+                            <td class="text-end" t-out="cur.format(st['cash_out'])"/>
+                            <td class="text-end" t-out="cur.format(st['closing'])"/>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="row mt-5" style="page-break-inside: avoid;">
+                    <div class="col-4 text-center">______________________<br/>Holder</div>
+                    <div class="col-4 text-center">______________________<br/>Approved by</div>
+                    <div class="col-4 text-center">______________________<br/>Accounts</div>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="report_petty_cash_statement">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="paseo_ms_petty_cash.report_petty_cash_statement_document"/>
+            </t>
+        </t>
+    </template>
+</odoo>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sale_customer_po_wizard_form" model="ir.ui.view">
+        <field name="name">sale.customer.po.wizard.form</field>
+        <field name="model">sale.customer.po.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Customer PO Number">
+                <group>
+                    <field name="order_id" invisible="1"/>
+                    <field name="customer_po_number" placeholder="Enter the customer PO number"/>
+                </group>
+                <footer>
+                    <button name="action_confirm_order" string="Confirm" type="object" class="btn-primary" data-hotkey="q"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

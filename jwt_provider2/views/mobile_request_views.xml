@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <data>
+
+    <!-- Employee form: "Mobile App" tab to set the email-login password -->
+    <record id="view_employee_form_mobile_app" model="ir.ui.view">
+      <field name="name">hr.employee.form.mobile.app</field>
+      <field name="model">hr.employee</field>
+      <field name="inherit_id" ref="hr.view_employee_form"/>
+      <field name="arch" type="xml">
+        <xpath expr="//notebook" position="inside">
+          <page name="mobile_app" string="Mobile App" groups="hr.group_hr_user">
+            <group>
+              <group string="Email Login">
+                <field name="work_email" readonly="1" string="Login Email"/>
+                <field name="mobile_password_set" readonly="1"/>
+                <field name="mobile_password_new" password="True"/>
+              </group>
+              <group string="PIN Login">
+                <div class="text-muted" colspan="2">
+                  The PIN is the standard employee PIN (HR Settings tab).
+                  It must be unique per company and contain digits only.
+                </div>
+              </group>
+            </group>
+            <group string="App Preferences (set by the employee)">
+              <group>
+                <field name="mobile_notifications_enabled"/>
+                <field name="mobile_lang"/>
+              </group>
+            </group>
+          </page>
+        </xpath>
+      </field>
+    </record>
+
+    <!-- Company > HR Settings: default project for permission / break timesheets -->
+    <record id="view_company_form_mobile_request" model="ir.ui.view">
+      <field name="name">res.company.form.mobile.request</field>
+      <field name="model">res.company</field>
+      <field name="inherit_id" ref="paseo_ms_hrms.view_company_form_hrms"/>
+      <field name="arch" type="xml">
+        <xpath expr="//page[@name='hr_settings']" position="inside">
+          <separator string="Mobile App: Permission &amp; Break"/>
+          <group>
+            <field name="mobile_request_project_id"/>
+          </group>
+        </xpath>
+      </field>
+    </record>
+
+    <!-- Mobile app requests -->
+    <record id="view_mech_mobile_request_list" model="ir.ui.view">
+      <field name="name">mech.mobile.request.list</field>
+      <field name="model">mech.mobile.request</field>
+      <field name="arch" type="xml">
+        <list create="0" decoration-info="state == 'pending'" decoration-muted="state == 'rejected'">
+          <field name="create_date" string="Requested On"/>
+          <field name="request_type"/>
+          <field name="employee_id"/>
+          <field name="company_id" groups="base.group_multi_company"/>
+          <field name="date" optional="show"/>
+          <field name="hours" widget="float_time" optional="show"/>
+          <field name="reason" optional="show"/>
+          <field name="contact" optional="hide"/>
+          <field name="processed_by" optional="show"/>
+          <field name="processed_date" optional="hide"/>
+          <field name="state" widget="badge"
+                 decoration-warning="state == 'pending'"
+                 decoration-success="state == 'done'"
+                 decoration-danger="state == 'rejected'"/>
+        </list>
+      </field>
+    </record>
+
+    <record id="view_mech_mobile_request_form" model="ir.ui.view">
+      <field name="name">mech.mobile.request.form</field>
+      <field name="model">mech.mobile.request</field>
+      <field name="arch" type="xml">
+        <form create="0">
+          <header>
+            <button name="action_done" type="object" string="Mark as Done" class="btn-primary"
+                    invisible="state != 'pending' or request_type in ('account_deletion', 'permission', 'break')"/>
+            <button name="action_done" type="object" string="Approve &amp; Create Timesheet" class="btn-primary"
+                    invisible="state != 'pending' or not is_time_request"/>
+            <button name="action_done" type="object" string="Approve &amp; Archive Employee" class="btn-primary"
+                    invisible="state != 'pending' or request_type != 'account_deletion'"
+                    confirm="This archives the employee, removes their PIN and app password and logs them out of the mobile app. Continue?"/>
+            <button name="action_reject" type="object" string="Reject" invisible="state != 'pending'"/>
+            <button name="action_reject" type="object" string="Cancel Approval"
+                    invisible="state != 'done' or not is_time_request"
+                    confirm="This removes the timesheet and marks the request as rejected. Continue?"/>
+            <button name="action_open_employee" type="object" string="Open Employee"/>
+            <field name="state" widget="statusbar" statusbar_visible="pending,done"/>
+          </header>
+          <sheet>
+            <field name="is_time_request" invisible="1"/>
+            <div class="oe_button_box" name="button_box">
+              <button name="action_view_timesheet" type="object" class="oe_stat_button" icon="fa-clock-o"
+                      invisible="not timesheet_id">
+                <span>Timesheet</span>
+              </button>
+            </div>
+            <div class="oe_title">
+              <h1><field name="name" readonly="1"/></h1>
+            </div>
+            <div class="alert alert-info" role="alert"
+                 invisible="state != 'pending' or request_type != 'forgot_pin'">
+              Open the employee, set a new PIN in the HR Settings tab, share it with the employee, then mark this request as done.
+            </div>
+            <div class="alert alert-info" role="alert"
+                 invisible="state != 'pending' or request_type != 'contact_hr'">
+              The employee wants to contact HR. Write your reply in the HR Note (the employee sees it in the app), then mark this request as done.
+            </div>
+            <div class="alert alert-info" role="alert"
+                 invisible="state != 'pending' or request_type != 'forgot_password'">
+              Open the employee, set a new password in the Mobile App tab, share it with the employee, then mark this request as done.
+            </div>
+            <group>
+              <group>
+                <field name="request_type" readonly="1"/>
+                <field name="employee_id" readonly="1"/>
+                <field name="company_id" readonly="1"/>
+                <field name="contact" readonly="1" invisible="not contact"/>
+              </group>
+              <group>
+                <field name="create_date" string="Requested On" readonly="1"/>
+                <field name="ip_address" readonly="1"/>
+                <field name="processed_by"/>
+                <field name="processed_date"/>
+              </group>
+            </group>
+            <group string="Time" invisible="not is_time_request">
+              <group>
+                <field name="start_datetime" readonly="state != 'pending'"/>
+                <field name="end_datetime" readonly="state != 'pending'"/>
+                <field name="date"/>
+                <field name="hours" widget="float_time"/>
+              </group>
+              <group>
+                <field name="job_id" readonly="state != 'pending'"/>
+                <field name="project_id" readonly="state != 'pending'" required="is_time_request and state == 'pending'"/>
+                <field name="task_id" readonly="state != 'pending'"/>
+                <field name="timesheet_id" invisible="not timesheet_id"/>
+              </group>
+            </group>
+            <group>
+              <field name="reason" readonly="1"/>
+              <field name="hr_note"/>
+            </group>
+          </sheet>
+        </form>
+      </field>
+    </record>
+
+    <record id="view_mech_mobile_request_search" model="ir.ui.view">
+      <field name="name">mech.mobile.request.search</field>
+      <field name="model">mech.mobile.request</field>
+      <field name="arch" type="xml">
+        <search>
+          <field name="employee_id"/>
+          <field name="contact"/>
+          <filter name="pending" string="Pending" domain="[('state', '=', 'pending')]"/>
+          <filter name="done" string="Done" domain="[('state', '=', 'done')]"/>
+          <filter name="rejected" string="Rejected" domain="[('state', '=', 'rejected')]"/>
+          <separator/>
+          <filter name="time_requests" string="Permission &amp; Break" domain="[('request_type', 'in', ('permission', 'break'))]"/>
+          <filter name="contact_hr" string="Contact HR" domain="[('request_type', '=', 'contact_hr')]"/>
+          <separator/>
+          <filter name="group_type" string="Request" context="{'group_by': 'request_type'}"/>
+          <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+        </search>
+      </field>
+    </record>
+
+    <record id="action_mech_mobile_request" model="ir.actions.act_window">
+      <field name="name">Mobile App Requests</field>
+      <field name="res_model">mech.mobile.request</field>
+      <field name="view_mode">list,form</field>
+      <field name="context">{'search_default_pending': 1}</field>
+      <field name="help" type="html">
+        <p class="o_view_nocontent_smiling_face">No mobile app requests</p>
+        <p>Forgot PIN, forgot password, permission, break, Contact HR, PIN changes and account deletion requests from the mobile app appear here.</p>
+      </field>
+    </record>
+
+    <menuitem id="menu_mech_mobile_request"
+              name="Mobile App Requests"
+              parent="hr.menu_hr_root"
+              action="action_mech_mobile_request"
+              groups="hr.group_hr_user"
+              sequence="90"/>
+
+  </data>
+</odoo>

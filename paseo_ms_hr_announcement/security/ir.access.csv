@@ -1,0 +1,4 @@
+id,name,model_id,group_id/id,operation,domain
+access_announcement_recipient,hr.announcement.recipient.user,hr.announcement,paseo_ms_hr_announcement.group_announcement_user,cru,"[('create_uid', '=', user.id)]"
+access_read_own,hr.announcement.read,hr.announcement.read,base.group_user,crud,""
+access_announcement_master,announcement.master ,announcement.master,base.group_user,crud,""

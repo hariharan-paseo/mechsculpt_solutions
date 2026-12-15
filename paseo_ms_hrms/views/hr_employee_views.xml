@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_employee_form_hrms" model="ir.ui.view">
+        <field name="name">hr.employee.form.hrms</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='personal_information']" position="after">
+                <page string="HR Documents" name="hr_documents" groups="hr.group_hr_user">
+                    <group>
+                        <group string="Work Permit">
+                            <field name="hrms_employee_no"/>
+                            <field name="hrms_work_permit_no"/>
+                            <field name="hrms_work_permit_expiry"/>
+                        </group>
+                        <group string="Medical Certificate">
+                            <field name="hrms_medical_certificate_name" invisible="1"/>
+                            <field name="hrms_medical_certificate" filename="hrms_medical_certificate_name"/>
+                            <field name="hrms_medical_certificate_date"/>
+                            <field name="hrms_medical_certificate_expiry"/>
+                        </group>
+                    </group>
+                    <separator string="Flight Tickets"/>
+                    <field name="hrms_flight_ticket_ids">
+                        <list editable="bottom">
+                            <field name="ticket_type"/>
+                            <field name="airline"/>
+                            <field name="ticket_no"/>
+                            <field name="origin"/>
+                            <field name="destination"/>
+                            <field name="travel_date"/>
+                            <field name="return_date"/>
+                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="note"/>
+                        </list>
+                    </field>
+                    <separator string="Previous Experience"/>
+                    <field name="hrms_experience_ids">
+                        <list editable="bottom">
+                            <field name="employer"/>
+                            <field name="designation"/>
+                            <field name="date_from"/>
+                            <field name="date_to"/>
+                            <field name="note"/>
+                            <field name="attachment_ids" widget="many2many_binary"/>
+                        </list>
+                    </field>
+                    <separator string="Education"/>
+                    <field name="hrms_education_ids">
+                        <list editable="bottom">
+                            <field name="qualification"/>
+                            <field name="institution"/>
+                            <field name="year"/>
+                            <field name="grade"/>
+                            <field name="attachment_ids" widget="many2many_binary"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+            <xpath expr="//page[@name='payroll_information']" position="inside">
+                <group name="hrms_payroll" string="Overtime (HRMS)" groups="hr_payroll.group_hr_payroll_user">
+                    <group>
+                        <field name="hrms_ot_mode"/>
+                        <field name="hrms_ot_fixed_hourly_rate" invisible="hrms_ot_mode != 'fixed_hourly'"/>
+                        <field name="hrms_ot_fixed_amount" invisible="hrms_ot_mode != 'fixed_amount'"/>
+                    </group>
+                </group>
+            </xpath>
+            <xpath expr="//button[@name='action_open_versions']" position="replace">
+                <button name="action_open_versions"
+                    class="oe_stat_button"
+                    icon="contact_page" icon_class="oi-filled"
+                    type="object"
+                    groups="hr.group_hr_user"
+                    invisible="not id">
+                    <div class="o_stat_info">
+                        Contract
+                        <span class="o_stat_value">
+                            <field name="versions_count"/>
+                        </span>
+                    </div>
+                </button>
+            </xpath>
+        </field>
+    </record>
+</odoo>

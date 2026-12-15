@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- List view -->
+    <record id="view_daily_purchase_list" model="ir.ui.view">
+        <field name="name">daily.purchase.list</field>
+        <field name="model">daily.purchase</field>
+        <field name="arch" type="xml">
+            <list string="Daily Purchase">
+                <field name="name"/>
+                <field name="date"/>
+                <field name="user_id"/>
+                <field name="employee_id"/>
+                <field name="approver_id"/>
+                <field name="approved_by_id" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="status" widget="badge"
+                       decoration-info="status == 'draft'"
+                       decoration-success="status == 'approved'"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Form view -->
+    <record id="view_daily_purchase_form" model="ir.ui.view">
+        <field name="name">daily.purchase.form</field>
+        <field name="model">daily.purchase</field>
+        <field name="arch" type="xml">
+            <form string="Daily Purchase">
+                <header>
+                    <!-- Approve is reserved to Daily Purchase / Administrator -->
+                    <button name="action_approve" string="Approve" type="object"
+                            class="oe_highlight"
+                            groups="paseo_ms_daily_purchase.group_daily_purchase_admin"
+                            invisible="status != 'draft'"/>
+                    <button name="action_set_to_draft" string="Set to Draft" type="object"
+                            groups="paseo_ms_daily_purchase.group_daily_purchase_admin"
+                            invisible="status != 'approved'"/>
+                    <button name="action_print_report" string="Download Report"
+                            type="object" icon="download"/>
+                    <button name="action_print_job_report" string="Job Number Report"
+                            type="object" icon="download"
+                            invisible="not purchase_line_ids"/>
+                    <field name="status" widget="statusbar"
+                           statusbar_visible="draft,approved"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="date" readonly="status == 'approved'"/>
+                            <field name="user_id"/>
+                            <field name="company_id"/>
+                        </group>
+                        <group>
+                            <field name="employee_id" readonly="status == 'approved'" required="1" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"/>
+                            <field name="approver_id" readonly="status == 'approved'" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"/>
+                            <field name="approved_by_id" invisible="status != 'approved'" options="{'no_open': True}"/>
+                            <field name="approved_date" invisible="status != 'approved'"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Purchase List" name="purchase_lines">
+                            <field name="purchase_line_ids"
+                                   readonly="status == 'approved'">
+                                <list editable="bottom">
+                                    <field name="daily_purchase_sequence_number"
+                                           string="No."
+                                           width="60px"
+                                           groups="paseo_ms_line_seq_number.access_display_order_line_number"/>
+                                    <field name="product_id"/>
+                                    <field name="description"/>
+                                    <field name="onhand_qty"/>
+                                    <field name="size"/>
+                                    <field name="qty" string="Purchase Qty"/>
+                                    <field name="uom_id"/>
+                                    <field name="analytic_account_id" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"
+                                                domain="['|', ('company_id', '=', False), ('company_id', '=', parent.company_id)]"/>
+                                    <field name="requested_by" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"/>
+                                    <field name="supplier_id" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <!-- Action -->
+    <record id="action_daily_purchase" model="ir.actions.act_window">
+        <field name="name">Daily Purchase</field>
+        <field name="res_model">daily.purchase</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Create your first daily purchase
+            </p>
+        </field>
+    </record>
+
+    <!-- Menus: only visible to Daily Purchase users / administrators -->
+    <menuitem id="menu_daily_purchase_root"
+              name="Daily Purchase"
+              web_icon="paseo_ms_daily_purchase,static/description/icon.png"
+              groups="group_daily_purchase_user"
+              sequence="50"/>
+
+    <menuitem id="menu_daily_purchase"
+              name="Daily Purchase"
+              parent="menu_daily_purchase_root"
+              action="action_daily_purchase"
+              groups="group_daily_purchase_user"
+              sequence="10"/>
+
+    <menuitem id="menu_daily_purchase_configuration"
+              name="Configuration"
+              parent="menu_daily_purchase_root"
+              groups="base.group_system"
+              sequence="90"/>
+
+    <menuitem id="menu_daily_purchase_settings"
+              name="Settings"
+              parent="menu_daily_purchase_configuration"
+              action="action_daily_purchase_config_settings"
+              groups="base.group_system"
+              sequence="10"/>
+
+</odoo>

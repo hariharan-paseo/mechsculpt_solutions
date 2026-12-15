@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Access levels. On the user form (Settings > Users > Access Rights)
+        this renders as one "Job Number" selection with three choices:
+
+          No              no Job Number app and no dashboard
+          Own Documents   only the job numbers the user is responsible for
+                          (or created), in the app and on the dashboard
+          Administrator   every job number of the companies they may access
+
+        The xml ids are the same as in 2.0.0, so users keep their level when
+        the module is upgraded.
+    -->
+    <record id="module_category_job_number" model="ir.module.category">
+        <field name="name">Job Number</field>
+        <field name="sequence">50</field>
+    </record>
+
+    <record id="res_groups_privilege_job_number" model="res.groups.privilege">
+        <field name="name">Job Number</field>
+        <field name="sequence">50</field>
+        <field name="placeholder">No</field>
+        <field name="description">Access to the Job Number app and its dashboard.</field>
+        <field name="category_id" ref="module_category_job_number"/>
+    </record>
+
+    <record id="group_job_number_user" model="res.groups">
+        <field name="name">Own Documents</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="res_groups_privilege_job_number"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="comment">the user only sees the job numbers they are responsible for or created, in the Job Number app and on the dashboard.</field>
+    </record>
+
+    <record id="group_job_number_manager" model="res.groups">
+        <field name="name">Administrator</field>
+        <field name="sequence">20</field>
+        <field name="privilege_id" ref="res_groups_privilege_job_number"/>
+        <field name="implied_ids" eval="[(4, ref('group_job_number_user'))]"/>
+        <field name="user_ids" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
+        <field name="comment">the user sees and manages every job number of the allowed companies, including the all-companies overview on the dashboard.</field>
+    </record>
+</odoo>

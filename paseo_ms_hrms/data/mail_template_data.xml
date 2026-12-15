@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="mail_template_document_expiry" model="mail.template">
+            <field name="name">HRMS: Document Expiry Alert</field>
+            <field name="model_id" ref="hr.model_hr_employee"/>
+            <field name="subject">Action needed: your {{ ctx.get('hrms_doc_name') }} expires on {{ ctx.get('hrms_expiry') }}</field>
+            <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="use_default_to" eval="False"/>
+            <field name="description">Sent to the employee ahead of work permit / medical certificate expiry (CC from company settings)</field>
+            <field name="body_html" type="html">
+<div style="font-size:14px;">
+    <p>Dear <t t-out="object.name"/>,</p>
+    <p>
+        Your <b><t t-out="ctx.get('hrms_doc_name')"/></b>
+        <t t-if="ctx.get('hrms_doc_ref')">(<t t-out="ctx.get('hrms_doc_ref')"/>)</t>
+        will expire on <b><t t-out="ctx.get('hrms_expiry')"/></b>
+        (<t t-out="ctx.get('hrms_days_left')"/> day(s) from now).
+    </p>
+    <p>Please submit the renewed document to HR before the expiry date.</p>
+    <p>Regards,<br/><t t-out="object.company_id.name"/> HR</p>
+</div>
+            </field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <record id="mail_template_monthly_ot" model="mail.template">
+            <field name="name">HRMS: Monthly Overtime List for Approval</field>
+            <field name="model_id" ref="model_hr_overtime_monthly"/>
+            <field name="subject">{{ object.name }} - approval required</field>
+            <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="use_default_to" eval="False"/>
+            <field name="description">Monthly OT list sent to the company OT approver</field>
+            <field name="report_template_ids" eval="[(4, ref('paseo_ms_hrms.action_report_monthly_ot'))]"/>
+            <field name="body_html" type="html">
+<div style="font-size:14px;">
+    <p>Dear <t t-out="object.approver_id.name"/>,</p>
+    <p>
+        The overtime list for <b><t t-out="object.month.strftime('%B %Y')"/></b> is ready for your approval:
+        <b><t t-out="object.employee_count"/></b> employee(s),
+        <b><t t-out="'%.2f' % object.total_hours"/></b> hours in total.
+    </p>
+    <p>The detailed list is attached. Please open it in Odoo (HRMS &gt; Monthly OT Lists) to approve or refuse.</p>
+    <p>Regards,<br/><t t-out="object.company_id.name"/> HR</p>
+</div>
+            </field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,15 @@
+id,name,model_id,group_id/id,operation,domain
+access_pc_journal_user,Petty cash holder: own journal,account.journal,group_petty_cash_user,r,"[('is_petty_cash', '=', True), ('petty_cash_user_id', '=', user.id)]"
+access_pc_journal_manager,Petty cash holder: manage holder journals,account.journal,group_petty_cash_manager,ru,"[('is_petty_cash', '=', True)]"
+access_pc_move_user,Petty cash: own holder entries,account.move,group_petty_cash_user,r,"[('journal_id.is_petty_cash', '=', True), ('journal_id.petty_cash_user_id', '=', user.id)]"
+access_pc_move_line_user,Petty cash: own holder journal items,account.move.line,group_petty_cash_user,r,"[('journal_id.is_petty_cash', '=', True), ('journal_id.petty_cash_user_id', '=', user.id)]"
+access_pc_payment_user,Petty cash: own holder payments,account.payment,group_petty_cash_user,r,"[('journal_id.is_petty_cash', '=', True), ('journal_id.petty_cash_user_id', '=', user.id)]"
+access_pc_dashboard_user,Petty cash dashboard: own,paseo.petty.cash.dashboard,group_petty_cash_user,crud,"[('user_id', '=', user.id)]"
+access_pc_holder_wizard,Petty cash new holder wizard,paseo.petty.cash.holder.wizard,group_petty_cash_manager,crud,
+access_pc_fund_wizard,Petty cash send funds wizard,paseo.petty.cash.fund.wizard,group_petty_cash_manager,crud,
+access_pc_fund_wizard_line,Petty cash send funds wizard line,paseo.petty.cash.fund.wizard.line,group_petty_cash_manager,crud,
+access_pc_transfer_wizard,Petty cash holder transfer wizard,paseo.petty.cash.transfer.wizard,group_petty_cash_user,crud,
+access_pc_return_wizard,Petty cash return wizard,paseo.petty.cash.return.wizard,group_petty_cash_manager,crud,
+access_pc_statement_wizard,Petty cash statement wizard,paseo.petty.cash.statement.wizard,group_petty_cash_user,crud,
+access_pc_bill_pay_wizard,Petty cash pay purchase bills wizard,paseo.petty.cash.bill.pay.wizard,group_petty_cash_manager,crud,
+access_pc_bill_pay_wizard_line,Petty cash pay purchase bills wizard line,paseo.petty.cash.bill.pay.wizard.line,group_petty_cash_manager,crud,

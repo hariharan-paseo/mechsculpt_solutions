@@ -1,0 +1,13 @@
+# -*- coding: utf-8 -*-
+
+from . import res_users
+from . import access_token
+from . import hr_employee
+from . import mobile_request
+from . import account_analytic_line
+from . import res_company
+from . import crm_lead
+from . import res_config_settings
+from . import mobile_app_version
+from . import hr_leave
+from . import mobile_notification

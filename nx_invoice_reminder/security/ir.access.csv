@@ -1,0 +1,8 @@
+id,name,model_id,group_id/id,operation,domain
+access_nx_reminder_billing,nx.reminder billing,nx.reminder,account.group_account_invoice,crud,
+access_nx_reminder_level_billing,nx.reminder.level billing,nx.reminder.level,account.group_account_invoice,r,
+access_nx_reminder_level_manager,nx.reminder.level manager,nx.reminder.level,account.group_account_manager,crud,
+access_nx_reminder_exclusion_billing,nx.reminder.exclusion billing,nx.reminder.exclusion,account.group_account_invoice,crud,
+nx_reminder_rule_company,Payment Reminder: multi-company,nx.reminder,,crud,"[('company_id', 'in', company_ids)]"
+nx_reminder_level_rule_company,Payment Reminder Level: multi-company,nx.reminder.level,,crud,"[('company_id', 'in', company_ids)]"
+nx_reminder_exclusion_rule_company,Payment Reminder Exclusion: multi-company,nx.reminder.exclusion,,crud,"[('company_id', 'in', company_ids)]"

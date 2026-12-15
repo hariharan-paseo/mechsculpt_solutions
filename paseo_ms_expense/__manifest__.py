@@ -1,0 +1,13 @@
+{
+    "name": "Expense Custom Fields",
+    "version": "20.0.0.0.1",
+    "category": "Human Resources/Expenses",
+    "summary": "Move custom expense fields from Studio into a custom module",
+    "depends": ["hr_expense"],
+    "data": [
+        'views/hr_expense_views.xml',
+    ],
+    "installable": True,
+    "application": False,
+    "license": "LGPL-3",
+}

@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="report_saleorder_document_inherit"
+        inherit_id="sale.report_saleorder_document">
+
+        <!-- 1. Move customer address + title below the layout header -->
+        <xpath expr="//t[@t-set='address']" position="replace">
+            <t t-set="address" t-value="''"/>
+        </xpath>
+
+        <xpath expr="//t[@t-set='layout_document_title']" position="replace">
+            <t t-set="layout_document_title" t-value="''"/>
+        </xpath>
+
+        <xpath expr="//div[@id='informations']" position="before">
+            <div name="customer_address" class="text-start mb-4">
+                <div t-field="doc.partner_id" class="mb-0"
+                    t-options='{"widget": "contact", "fields": ["address", "name"], "no_marker": True}'/>
+                <p t-if="doc.partner_id.vat" class="mb-0">
+                    <t t-if="doc.company_id.account_fiscal_country_id.vat_label"
+                        t-out="doc.company_id.account_fiscal_country_id.vat_label"/>
+                    <t t-else="">Tax ID</t>: <span t-field="doc.partner_id.vat"/>
+                </p>
+            </div>
+
+            <h2 class="mt-3 mb-4" name="document_title">
+                <span t-if="is_proforma">Pro-Forma Invoice # </span>
+                <span t-elif="doc.state in ['draft','sent']">Quotation # </span>
+                <span t-else="">Order # </span>
+                <span t-field="doc.name">SO0000</span>
+            </h2>
+        </xpath>
+
+        <!-- 2. Order details -->
+        <xpath expr="//div[@id='informations']" position="replace">
+            <div class="row mb-4" id="informations">
+                <div class="col-3" name="informations_contact">
+                    <strong>Contact person</strong>
+                    <div t-if="doc.attender" t-field="doc.attender"/>
+                    <div t-else="" class="m-0">-</div>
+                </div>
+                <div class="col-3" name="informations_date">
+                    <strong t-if="is_proforma">Issued Date</strong>
+                    <strong t-elif="doc.state in ['draft', 'sent']">Quotation Date</strong>
+                    <strong t-else="">Order Date</strong>
+                    <div t-if="doc.date_order" t-field="doc.date_order" t-options='{"widget": "date"}' class="m-0">2023-12-31</div>
+                    <div t-else="" class="m-0">-</div>
+                </div>
+                <div class="col-3" name="delivery_date"/>
+                <div class="col-3" name="informations_salesperson"/>
+            </div>
+        </xpath>
+
+        <!-- Line table -->
+        <xpath expr="//table[hasclass('o_main_table')]" position="replace">
+
+            <div name="product_id_preview" class="mb-2" t-if="doc.product_id">
+                <span style="font-weight:bold;">Product Name :</span>
+                <span style="font-weight:bold; font-size:20px; color:orange;" t-out="doc.product_id.name"/>
+            </div>
+
+            <t t-set="show_hsn" t-value="doc.company_id.country_id.code == 'IN'"/>
+            <table style="width:100%; table-layout:fixed; border-collapse:collapse; font-weight:bold; margin-bottom:0;">
+                <tr>
+                    <td style="border:1px solid #000; padding:4px; width:35px;">No.</td>
+                    <td style="border:1px solid #000; padding:4px; text-align:center;">Description</td>
+                    <td t-if="show_hsn" style="border:1px solid #000; padding:4px; text-align:right; width:90px;">HSN/SAC Code</td>
+                    <td style="border:1px solid #000; padding:4px; text-align:right; width:85px;">Quantity</td>
+                    <td style="border:1px solid #000; padding:4px; text-align:right; width:90px;">Unit Price</td>
+                    <td style="border:1px solid #000; padding:4px; text-align:right; width:60px;">Taxes</td>
+                    <td style="border:1px solid #000; padding:4px; text-align:right; width:100px;">Amount</td>
+                </tr>
+            </table>
+
+            <t t-foreach="lines_to_report" t-as="line">
+
+                <!-- Odoo 20: the description text lives in line.label (not line.name) -->
+                <t t-if="line.display_type in ('line_section', 'line_subsection')">
+                    <div style="font-weight:bolder; margin-top:10px;">
+                        <span t-field="line.label">A section title</span>
+                    </div>
+                </t>
+
+                <t t-elif="line.display_type == 'line_note'">
+                    <div style="font-style:italic;">
+                        <span t-field="line.label">A note</span>
+                    </div>
+                </t>
+
+                <t t-else="">
+                    <div style="padding:0;">
+                        <table style="width:100%; table-layout:fixed; border-collapse:collapse; margin-top:0;">
+                            <tr>
+                                <td style="border:none; padding:6px 4px; width:35px; vertical-align:top;">
+                                    <span t-field="line.sale_sequence_number">1</span>
+                                </td>
+                                <td style="border:none; padding:6px 4px; font-weight:700; vertical-align:top; word-wrap:break-word;">
+                                    <span t-field="line.label">Product</span>
+                                </td>
+                                <td t-if="show_hsn" style="border:none; padding:6px 4px; text-align:right; width:90px; vertical-align:top;">
+                                    <!-- check the exact field name in your l10n_in version -->
+                                    <span t-out="line.product_id.l10n_in_hsn_code or ''"/>
+                                </td>
+                                <td style="border:none; padding:6px 4px; text-align:right; width:85px; vertical-align:top;">
+                                    <span t-field="line.product_uom_qty">1</span>
+                                    <span t-field="line.product_uom_id">Units</span>
+                                </td>
+                                <td style="border:none; padding:6px 4px; text-align:right; width:90px; vertical-align:top;">
+                                    <span t-field="line.price_unit">0.00</span>
+                                </td>
+                                <td style="border:none; padding:6px 4px; text-align:right; width:60px; vertical-align:top;">
+                                    <span t-out="', '.join(tax.tax_label for tax in line.tax_ids if tax.tax_label)"/>
+                                </td>
+                                <td style="border:none; padding:6px 4px; text-align:right; width:100px; vertical-align:top;">
+                                    <span t-field="line.price_subtotal">0.00</span>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <table t-if="line.product_description"
+                               style="width:100%; table-layout:fixed; border-collapse:collapse; margin:0;">
+                            <thead>
+                                <tr>
+                                    <th style="border-top:1px solid #000; padding:0; height:0; font-size:0; line-height:0;"/>
+                                </tr>
+                            </thead>
+                            <tfoot>
+                                <tr>
+                                    <td style="border-bottom:1px solid #000; padding:0; height:0; font-size:0; line-height:0;"/>
+                                </tr>
+                            </tfoot>
+                            <tbody>
+                                <tr>
+                                    <td t-out="line._get_description_plain_html()"
+                                        style="border-left:1px solid #000; border-right:1px solid #000;
+                                               font-weight:normal; white-space:normal;
+                                               padding:4px 4px 6px 43px; vertical-align:top;"/>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </t>
+
+            </t>
+        </xpath>
+
+        <!-- 3. Terms beside the totals -->
+        <xpath expr="//div[@id='total']" position="attributes">
+            <attribute name="class">row mt-4</attribute>
+        </xpath>
+
+        <xpath expr="//table[hasclass('o_total_table')]/.." position="attributes">
+            <!-- With no terms, push totals to the right half explicitly -->
+            <attribute name="t-attf-class">#{'col-6' if report_type != 'html' else 'col-sm-7 col-md-6'} #{'' if not is_html_empty(doc.note) else 'offset-6'}</attribute>
+        </xpath>
+
+        <xpath expr="//table[hasclass('o_total_table')]/.." position="before">
+            <div t-if="not is_html_empty(doc.note)"
+                 t-attf-class="#{'col-6' if report_type != 'html' else 'col-sm-5 col-md-6'}" name="terms_column">
+                <strong>Terms &amp; Conditions</strong>
+                <span t-field="doc.note"
+                      t-attf-style="#{'text-align:justify;text-justify:inter-word;' if doc.company_id.terms_type != 'html' else ''}"/>
+            </div>
+        </xpath>
+
+        <xpath expr="//span[@name='order_note']" position="replace"/>
+
+    </template>
+
+    <template id="document_tax_totals_template_inherit_paseo_sale_report"
+            inherit_id="account.document_tax_totals_template">
+        <xpath expr="//tr[hasclass('o_total')]" position="attributes">
+            <attribute name="style">border-bottom: 1px solid black !important;</attribute>
+        </xpath>
+    </template>
+</odoo>

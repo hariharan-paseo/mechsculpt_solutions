@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="res_company_form_inherit_rfq_prefix" model="ir.ui.view">
+        <field name="name">res.company.form.rfq.prefix</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='currency_id']" position="after">
+                <field name="rfq_prefix"/>
+                <field name="rfq_deadline_days"/>
+                <field name="rfq_approver_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="crm_lead_view_form_inherit_paseo" model="ir.ui.view">
+        <field name="name">crm.lead.form.paseo.sales.employee</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//h1[hasclass('o_outlined')]" position="before">
+               <h1 class="o_outlined">
+                        <field name="rfq_sequence" readonly="1"/>
+                    </h1>
+            </xpath>
+            <xpath expr="//sheet" position="before">
+                <field name="lost_reason_banner"
+                       nolabel="1"
+                       invisible="active or not lost_reason_banner"/>
+                <!-- RFQ approval (mobile app): rejection / waiting / extension banners -->
+                <div class="alert alert-danger py-1 px-3 mb-2" role="alert"
+                     invisible="rfq_approval_state != 'rejected' or not active">
+                    <strong>Rejected</strong> by <field name="rfq_rejected_by_id" readonly="1" class="oe_inline" options="{'no_open': True}"/>
+                    <span invisible="not rfq_rejected_by_team"> (<field name="rfq_rejected_by_team" readonly="1" class="oe_inline"/>)</span>
+                    · <field name="rfq_rejected_on" readonly="1" class="oe_inline"/>
+                    <div><strong>Reason:</strong> <field name="rfq_rejection_reason" readonly="1" class="oe_inline"/></div>
+                </div>
+                <div class="alert alert-warning py-1 px-3 mb-2" role="alert"
+                     invisible="rfq_approval_state != 'submitted' or not active or rfq_app_stage in ('quoted', 'sale_order')">
+                    <strong>Waiting for RFQ approval</strong>
+                    <span invisible="not rfq_approver_id"> by <field name="rfq_approver_id" readonly="1" class="oe_inline" options="{'no_open': True}"/></span>
+                </div>
+                <div class="alert alert-info py-1 px-3 mb-2" role="alert"
+                     invisible="rfq_extension_state != 'requested'">
+                    <strong>Deadline extension requested</strong> to
+                    <field name="rfq_extension_deadline" readonly="1" class="oe_inline"/>
+                    <div invisible="not rfq_extension_reason"><strong>Reason:</strong> <field name="rfq_extension_reason" readonly="1" class="oe_inline"/></div>
+                </div>
+            </xpath>
+            <xpath expr="//header" position="inside">
+                <field name="rfq_can_decide" invisible="1"/>
+                <field name="rfq_approval_state" invisible="1"/>
+                <field name="rfq_app_stage" invisible="1"/>
+                <field name="rfq_extension_state" invisible="1"/>
+                <button name="action_rfq_approve" type="object" string="Approve RFQ" class="btn-primary"
+                        invisible="type == 'lead' or not active or rfq_approval_state == 'approved' or not rfq_can_decide or rfq_app_stage in ('quoted', 'sale_order')"/>
+                <button name="action_rfq_reject" type="object" string="Reject RFQ"
+                        invisible="type == 'lead' or not active or rfq_approval_state == 'rejected' or not rfq_can_decide or rfq_app_stage in ('quoted', 'sale_order')"/>
+                <button name="action_rfq_extension_approve" type="object" string="Approve Extension" class="btn-primary"
+                        invisible="rfq_extension_state != 'requested' or not rfq_can_decide"/>
+                <button name="action_rfq_extension_refuse" type="object" string="Refuse Extension"
+                        invisible="rfq_extension_state != 'requested' or not rfq_can_decide"/>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="RFQ Approval" name="paseo_rfq_approval" invisible="type == 'lead'">
+                    <group>
+                        <group string="Approval">
+                            <field name="rfq_app_stage" readonly="1"/>
+                            <field name="rfq_approval_state" readonly="1"/>
+                            <field name="rfq_approver_id" readonly="1"/>
+                            <field name="rfq_submitted_on" readonly="1"/>
+                            <field name="rfq_approved_by_id" readonly="1" invisible="not rfq_approved_by_id"/>
+                            <field name="rfq_approved_on" readonly="1" invisible="not rfq_approved_on"/>
+                            <field name="rfq_resubmit_count" readonly="1"/>
+                        </group>
+                        <group string="Rejection" invisible="rfq_approval_state != 'rejected'">
+                            <field name="rfq_rejected_by_id" readonly="1"/>
+                            <field name="rfq_rejected_by_team" readonly="1"/>
+                            <field name="rfq_rejected_on" readonly="1"/>
+                            <field name="rfq_rejection_reason" readonly="1"/>
+                        </group>
+                        <group string="Deadline Extension" invisible="not rfq_extension_state">
+                            <field name="rfq_extension_deadline" readonly="1"/>
+                            <field name="rfq_extension_reason" readonly="1"/>
+                            <field name="rfq_extension_requested_by_id" readonly="1"/>
+                            <field name="rfq_extension_requested_on" readonly="1"/>
+                            <field name="rfq_extension_decided_by_id" readonly="1"/>
+                            <field name="rfq_extension_decided_on" readonly="1"/>
+                            <field name="rfq_extension_refuse_reason" readonly="1"
+                                   invisible="rfq_extension_state != 'refused'"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+             <xpath expr="//label[@for='date_deadline']" position="replace">
+                <label for="date_deadline"  string="RFQ Deadline" invisible="type == 'lead'"/>
+            </xpath>
+             <xpath expr="//field[@name='user_id']" position="attributes">
+                 <attribute name="invisible">1</attribute>
+             </xpath>
+            <xpath expr="//field[@name='lost_reason_id']" position="after">
+                <field name="product_id"/>
+                <field name="is_sale_confirmed" invisible="type == 'lead'"/>
+            </xpath>
+            <xpath expr="//field[@name='user_id']" position="after">
+                <field name="sales_employee_id" options="{'no_create': True}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="crm_stage_form_qualified" model="ir.ui.view">
+        <field name="name">crm.stage.form.qualified</field>
+        <field name="model">crm.stage</field>
+        <field name="inherit_id" ref="crm.crm_stage_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='fold']" position="after">
+                <field name="is_qualified_stage"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="crm_case_tree_view_oppor_inherit_paseo" model="ir.ui.view">
+    <field name="name">crm.lead.list.opportunity.paseo</field>
+    <field name="model">crm.lead</field>
+    <field name="inherit_id" ref="crm.crm_case_tree_view_oppor"/>
+    <field name="arch" type="xml">
+        <xpath expr="//field[@name='user_id']" position="after">
+            <field name="sales_employee_id" optional="show"/>
+            <field name="won_status" optional="hide"/>
+            <field name="is_sale_confirmed" optional="hide"/>
+            <field name="rfq_app_stage" optional="show" widget="badge"
+                   decoration-success="rfq_app_stage == 'submitted'"
+                   decoration-info="rfq_app_stage == 'approved'"
+                   decoration-danger="rfq_app_stage == 'rejected'"
+                   decoration-muted="rfq_app_stage == 'lost'"
+                   decoration-warning="rfq_app_stage == 'sale_order'"/>
+            <field name="rfq_extension_state" optional="hide"/>
+            <field name="lost_reason_text"
+                   invisible="won_status != 'lost'"/>
+        </xpath>
+    </field>
+</record>
+
+    <record id="crm_case_tree_view_leads_inherit_paseo" model="ir.ui.view">
+        <field name="name">crm.lead.list.lead.paseo</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_tree_view_leads"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='user_id']" position="after">
+                <field name="sales_employee_id" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="crm_case_kanban_view_leads_inherit_paseo" model="ir.ui.view">
+        <field name="name">crm.lead.kanban.lead.paseo</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_kanban_view_leads"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="before">
+                <field name="rfq_sequence" readonly="1"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_crm_case_opportunities_filter_inherit_paseo" model="ir.ui.view">
+        <field name="name">crm.lead.search.opportunity.paseo</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.view_crm_case_opportunities_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <field name="sales_employee_id"/>
+                <separator/>
+                <filter string="RFQ: Waiting for Approval" name="rfq_to_approve"
+                        domain="[('rfq_approval_state', '=', 'submitted'), ('rfq_app_stage', '=', 'submitted')]"/>
+                <filter string="RFQ: Rejected" name="rfq_rejected"
+                        domain="[('rfq_approval_state', '=', 'rejected')]"/>
+                <filter string="RFQ: Extension Requested" name="rfq_extension_requested"
+                        domain="[('rfq_extension_state', '=', 'requested')]"/>
+                <filter string="App Stage" name="groupby_rfq_app_stage"
+                        context="{'group_by': 'rfq_app_stage'}"/>
+                <filter string="Sales Person (Employee)" name="groupby_sales_employee"
+                        context="{'group_by': 'sales_employee_id'}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_crm_case_leads_filter_inherit_paseo" model="ir.ui.view">
+        <field name="name">crm.lead.search.lead.paseo</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.view_crm_case_leads_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <field name="sales_employee_id"/>
+                <filter string="Sales Person (Employee)" name="groupby_sales_employee"
+                        context="{'group_by': 'sales_employee_id'}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- ========== Salespersons Action (with domain) ========== -->
+    <record id="action_crm_salespersons" model="ir.actions.act_window">
+        <field name="name">Salespersons</field>
+        <field name="res_model">hr.employee</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('is_crm_salesperson', '=', True)]</field>
+        <field name="context">{'default_is_crm_salesperson': True}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Create a Salesperson
+            </p>
+            <p>
+                Only employees marked as Salesperson are shown here.
+            </p>
+        </field>
+    </record>
+
+    <!-- Reason asked when rejecting an RFQ / refusing a deadline extension -->
+    <record id="paseo_rfq_decision_wizard_form" model="ir.ui.view">
+        <field name="name">paseo.rfq.decision.wizard.form</field>
+        <field name="model">paseo.rfq.decision.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="lead_ids" invisible="1"/>
+                <field name="mode" invisible="1"/>
+                <div class="text-muted mb-2">The employee sees this reason in the mobile app.</div>
+                <field name="reason" nolabel="1" placeholder="e.g. Drawing and cylinder size missing. Add them and send it again."/>
+                <footer>
+                    <button name="action_confirm" type="object" string="Reject RFQ" class="btn-primary"
+                            invisible="mode != 'reject'"/>
+                    <button name="action_confirm" type="object" string="Refuse Extension" class="btn-primary"
+                            invisible="mode != 'refuse_extension'"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- Salespersons menu: see views/sale_employee_target_menus.xml (Targets > Salespersons) -->
+
+    <menuitem
+        id="crm.menu_crm_opportunities"
+        name="RFQ's"
+        parent="crm.crm_menu_sales"
+        action="crm.crm_lead_action_pipeline"
+        sequence="1"/>
+</odoo>
