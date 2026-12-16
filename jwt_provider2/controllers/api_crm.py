@@ -1085,11 +1085,6 @@ class MechCrmAPI(http.Controller):
             **_opportunity_data(lead, employee),
         })
 
-    # ------------------------------------------------------------------
-    # 17c. Lost / details > Extend deadline - 20.0.1.8.0
-    #      {"new_deadline": "2026-12-15", "reason": "Customer asked for two more weeks"}
-    #      Applied at once; a lost RFQ goes back to stage New and approval Submitted.
-    # ------------------------------------------------------------------
     @http.route('/api/mech/crm/opportunity/<int:opportunity_id>/deadline-extension', type='http',
                 auth='public', methods=['POST'], csrf=False, cors='*', save_session=False)
     @_json_api
