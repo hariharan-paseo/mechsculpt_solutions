@@ -109,7 +109,7 @@ APP_STAGES = {
 }
 # stages the employee can't edit from the app, with the text the details screen shows
 LOCKED_REASONS = {
-    'lost': "This RFQ is lost. You can request a deadline extension to reopen it",
+    'lost': "This RFQ is lost. Extend the RFQ deadline to reopen it",
     'quoted': "A quotation has been sent to the customer. Please contact Sales to change this RFQ",
     'sale_order': "The sale order is confirmed. This RFQ can't be changed",
 }
@@ -511,7 +511,7 @@ def _opportunity_summary(lead, attachment_count=0, viewer=None):
         'app_stage': app_stage,
         'app_stage_label': app_stage_label,
         'app_stage_color': app_stage_color,
-        'extension_status': lead.rfq_extension_state or None,
+        'extension_status': None,
         'rfq_sequence': lead[RFQ_FIELD] or None,
         'description': lead.name,
         'company_id': lead.company_id.id or None,
@@ -574,17 +574,16 @@ def _lost_data(lead, employee):
 
 
 def _extension_data(lead, employee):
-    state = lead.rfq_extension_state or None
-    stage = lead.rfq_app_stage
+    '''Deadline extensions need no approval any more; the keys stay for app builds that read them.'''
     return {
-        'status': state,                    # null, requested, approved, refused
-        'requested_deadline': lead.rfq_extension_deadline.isoformat() if lead.rfq_extension_deadline else None,
+        'status': None,
+        'requested_deadline': None,
         'current_deadline': lead.date_deadline.isoformat() if lead.date_deadline else None,
-        'reason': lead.rfq_extension_reason or None,
-        'requested_on': _local_date(employee, lead.rfq_extension_requested_on),
-        'decided_on': _local_date(employee, lead.rfq_extension_decided_on),
-        'refuse_reason': lead.rfq_extension_refuse_reason or None,
-        'can_request': state != 'requested' and stage != 'sale_order',
+        'reason': None,
+        'requested_on': None,
+        'decided_on': None,
+        'refuse_reason': None,
+        'can_request': lead.rfq_app_stage != 'sale_order',
     }
 
 
@@ -800,13 +799,8 @@ def _apply_update(lead, employee, body, kw, require_change=True):
         for label, old, new in changes)
     lead.message_post(body=note, attachment_ids=attachments.ids, subtype_xmlid='mail.mt_note')
 
-    # ---- a new deadline revives a lost opportunity ---------------------------
-    revived = False
-    if was_lost and deadline_changed:
-        revived = bool(lead._paseo_revive_opportunity(
-            message=Markup("RFQ deadline changed to <b>%s</b> from the mobile app by <b>%s</b>. "
-                           "Moved back to the Qualified stage.") % (format_date(lead.env, deadline),
-                                                                     employee.name)))
+    # a later deadline on a lost opportunity renewed it during write() (paseo_ms_target)
+    revived = was_lost and lead.active
 
     fields_changed = sorted(changed) + (['partner'] if partner_changed else []) \
         + (['rfq_deadline'] if deadline_changed else [])
@@ -1043,7 +1037,7 @@ class MechCrmAPI(http.Controller):
         label = _rfq_label(lead)
         message = "%s updated successfully" % label
         if result['revived']:
-            message = "%s updated and moved back to Qualified" % label
+            message = "%s renewed and sent for approval" % label
         if reapproval:
             message = "%s updated and sent for approval again" % label
         if resubmit:
@@ -1094,7 +1088,7 @@ class MechCrmAPI(http.Controller):
     # ------------------------------------------------------------------
     # 17c. Lost / details > Extend deadline - 20.0.1.8.0
     #      {"new_deadline": "2026-12-15", "reason": "Customer asked for two more weeks"}
-    #      The RFQ approver approves it in Odoo (a lost RFQ is then reopened) or refuses it.
+    #      Applied at once; a lost RFQ goes back to stage New and approval Submitted.
     # ------------------------------------------------------------------
     @http.route('/api/mech/crm/opportunity/<int:opportunity_id>/deadline-extension', type='http',
                 auth='public', methods=['POST'], csrf=False, cors='*', save_session=False)
@@ -1111,12 +1105,6 @@ class MechCrmAPI(http.Controller):
             return error
         if lead.rfq_app_stage == 'sale_order' or _lead_status(lead) == 'won':
             return _response(False, 409, {'message': LOCKED_REASONS['sale_order']})
-        if lead.rfq_extension_state == 'requested':
-            return _response(False, 409, {
-                'message': "A deadline extension is already waiting for approval",
-                'extension': _extension_data(lead, employee),
-            })
-
         body = _request_body()
         sent, value = _present(body, kw, NEW_DEADLINE_NAMES)
         if not sent or not value:
@@ -1138,11 +1126,21 @@ class MechCrmAPI(http.Controller):
             return _response(False, 400, {'message': "Reason can be at most %d characters"
                                                      % EXTENSION_REASON_MAX_LENGTH})
 
-        lead._paseo_rfq_request_extension(new_deadline, reason, employee)
-        _logger.info("Deadline extension requested from app: %s (id %s) to %s by %s (employee id %s)",
+        old_deadline = lead.date_deadline
+        was_lost = not lead.active
+        # applied at once; a lost RFQ is renewed (stage New, approval Submitted) by paseo_ms_target
+        lead.with_context(mail_notrack=True).write({'date_deadline': new_deadline})
+        lead.message_post(
+            body=Markup("<p>RFQ deadline extended from the mobile app by <b>%s</b>: %s &#8594; %s</p><p>%s</p>") % (
+                employee.name, format_date(lead.env, old_deadline) if old_deadline else '-',
+                format_date(lead.env, new_deadline), reason),
+            subtype_xmlid='mail.mt_note')
+        _logger.info("Deadline extended from app: %s (id %s) to %s by %s (employee id %s)",
                      lead[RFQ_FIELD], lead.id, new_deadline, employee.name, employee.id)
         return _response(True, 200, {
-            'message': "Your deadline extension request has been sent for approval",
+            'message': ("%s renewed and sent for approval" % _rfq_label(lead)) if was_lost and lead.active
+                       else "RFQ deadline extended",
+            'revived': was_lost and lead.active,
             **_opportunity_data(lead, employee),
         })
 

@@ -4,6 +4,8 @@ from datetime import datetime
 from odoo import http, fields
 from odoo.http import request
 
+from .api_employee import _current_employee
+
 
 def _response(success, status_code, data):
     return {
@@ -49,9 +51,8 @@ class MechAttendanceAPI(http.Controller):
     )
     def create_attendance(self, **kw):
 
-        emp_pin = (kw.get('emp_pin') or '').strip()
         att_type = (kw.get('type') or 'check_in').strip().lower()
-        job_ref = (kw.get('job_id') or '').strip()
+        job_ref = str(kw.get('job_id') or '').strip()
         check_in_type = (kw.get('check_in_type') or 'office').strip().lower()
 
         check_in_time = (
@@ -59,11 +60,6 @@ class MechAttendanceAPI(http.Controller):
             or kw.get('time')
             or kw.get('datetime')
         )
-
-        if not emp_pin:
-            return _response(False, 400, {
-                'message': 'emp_pin is required'
-            })
 
         if att_type not in ('check_in', 'check_out'):
             return _response(False, 400, {
@@ -82,19 +78,10 @@ class MechAttendanceAPI(http.Controller):
                 'message': 'Invalid check_in_type. Allowed values: customer_site, office, home'
             })
 
-        # Find employee
-        Employee = request.env['hr.employee'].sudo()
-
-        employee = Employee.search([
-            '|',
-            ('pin', '=', emp_pin),
-            ('barcode', '=', emp_pin),
-        ], limit=1)
-
-        if not employee:
-            return _response(False, 404, {
-                'message': 'Employee not found for this PIN'
-            })
+        # the employee comes from the access token only (email or PIN login)
+        _record, employee, error = _current_employee(kw)
+        if error:
+            return _response(False, error.status_code, error.get_json()['data'])
 
         # Find job order
         job = False

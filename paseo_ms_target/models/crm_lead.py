@@ -6,8 +6,8 @@ from markupsafe import Markup
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
-from odoo.tools import SQL, format_date, html2plaintext
-from odoo.tools.mail import is_html_empty
+from odoo.tools import SQL, format_date, formataddr, html2plaintext
+from odoo.tools.mail import email_normalize_all, is_html_empty
 
 _logger = logging.getLogger(__name__)
 
@@ -34,13 +34,6 @@ RFQ_APP_STAGES = [
     ('quoted', 'Quoted'),
     ('sale_order', 'Sale order'),
 ]
-RFQ_EXTENSION_STATES = [
-    ('requested', 'Requested'),
-    ('approved', 'Approved'),
-    ('refused', 'Refused'),
-]
-
-
 class CrmStage(models.Model):
     _inherit = 'crm.stage'
 
@@ -54,8 +47,8 @@ class ResCompany(models.Model):
 
     rfq_prefix = fields.Char(
         string="RFQ Prefix",
-        size=2,
-        help="Company-specific prefix used in RFQ numbers, e.g. HM.",
+        size=4,
+        help="Company-specific prefix (up to 4 characters) used in RFQ numbers, e.g. HMIN.",
     )
     rfq_deadline_days = fields.Integer(
         string="RFQ Deadline (Days)",
@@ -65,8 +58,8 @@ class ResCompany(models.Model):
     rfq_approver_id = fields.Many2one(
         'res.users', string="RFQ Approver",
         domain="[('share', '=', False)]",
-        help="Approves or rejects RFQs submitted from the mobile app and decides deadline "
-             "extension requests. Sales Administrators can always do it too.",
+        help="Approves or rejects RFQs submitted from the mobile app or renewed after being lost, "
+             "and is copied (Cc) on RFQ e-mails. Sales Administrators can always approve too.",
     )
 
     @api.constrains('rfq_deadline_days')
@@ -167,32 +160,42 @@ class CrmLead(models.Model):
         help="Lost, Sale order (confirmed sales order), Quoted (a quotation was sent), else the "
              "RFQ approval: Rejected, Approved or Submitted.")
 
-    # ---- deadline extension requested from the app ----------------------------------------
-    rfq_extension_state = fields.Selection(
-        RFQ_EXTENSION_STATES, string="Deadline Extension", copy=False, tracking=True, index=True)
-    rfq_extension_deadline = fields.Date(string="Requested Deadline", copy=False)
-    rfq_extension_reason = fields.Text(string="Extension Reason", copy=False)
-    rfq_extension_requested_on = fields.Datetime(string="Extension Requested On", readonly=True, copy=False)
-    rfq_extension_requested_by_id = fields.Many2one('hr.employee', string="Extension Requested By",
-                                                    readonly=True, copy=False)
-    rfq_extension_decided_by_id = fields.Many2one('res.users', string="Extension Decided By",
-                                                  readonly=True, copy=False)
-    rfq_extension_decided_on = fields.Datetime(string="Extension Decided On", readonly=True, copy=False)
-    rfq_extension_refuse_reason = fields.Text(string="Extension Refusal Reason", readonly=True, copy=False)
+    rfq_renewed_on = fields.Datetime(string="Renewed On", readonly=True, copy=False,
+                                     help="Last time a lost RFQ was renewed.")
+
+    # ---- attachments page ------------------------------------------------------------
+    paseo_attachment_ids = fields.One2many(
+        'ir.attachment', 'res_id', string="Attachments", copy=False,
+        domain=[('res_model', '=', 'crm.lead'), ('res_field', '=', False)])
+    paseo_new_attachment_ids = fields.Many2many(
+        'ir.attachment', string="Add Files",
+        compute='_compute_paseo_new_attachment_ids', inverse='_inverse_paseo_new_attachment_ids')
+
+    def _compute_paseo_new_attachment_ids(self):
+        # upload box only: saved files are listed in paseo_attachment_ids
+        self.paseo_new_attachment_ids = False
+
+    def _inverse_paseo_new_attachment_ids(self):
+        for lead in self:
+            lead.paseo_new_attachment_ids.write({'res_model': lead._name, 'res_id': lead.id})
+            lead.invalidate_recordset(['paseo_attachment_ids', 'paseo_new_attachment_ids'])
 
     @api.depends('order_ids', 'order_ids.state')
     def _compute_is_sale_confirmed(self):
         for lead in self:
             lead.is_sale_confirmed = any(order.state == 'sale' for order in lead.order_ids)
 
-    @api.depends('active', 'is_sale_confirmed', 'stage_id.is_won', 'order_ids.state', 'rfq_approval_state')
+    @api.depends('active', 'is_sale_confirmed', 'stage_id.is_won', 'order_ids.state', 'rfq_approval_state',
+                 'rfq_renewed_on')
     def _compute_rfq_app_stage(self):
         for lead in self:
             if not lead.active:
                 lead.rfq_app_stage = 'lost'
             elif lead.is_sale_confirmed or lead.stage_id.is_won:
                 lead.rfq_app_stage = 'sale_order'
-            elif any(order.state == 'sent' for order in lead.order_ids):
+            elif any(order.state == 'sent' for order in lead.order_ids) and not (
+                    # a renewed RFQ waits for approval again, whatever was quoted before
+                    lead.rfq_renewed_on and lead.rfq_approval_state != 'approved'):
                 lead.rfq_app_stage = 'quoted'
             else:
                 lead.rfq_app_stage = lead.rfq_approval_state or 'approved'
@@ -313,7 +316,7 @@ class CrmLead(models.Model):
     def _paseo_rfq_notify(self, event, **values):
         """Hook called after an RFQ event, for every lead in ``self``.
 
-        Events: rfq_approved, rfq_rejected, rfq_lost, rfq_extension_approved, rfq_extension_refused.
+        Events: rfq_approved, rfq_rejected, rfq_lost.
         Does nothing here; the mobile app module (jwt_provider2) overrides it to send the push
         notification to the employee who submitted the RFQ.
         """
@@ -464,102 +467,7 @@ class CrmLead(models.Model):
         return leads
 
     # ------------------------------------------------------------------
-    # deadline extension (requested from the app, decided by the RFQ approver)
-    # ------------------------------------------------------------------
-    def _paseo_rfq_request_extension(self, new_deadline, reason, employee=None):
-        self.ensure_one()
-        self.write({
-            'rfq_extension_state': 'requested',
-            'rfq_extension_deadline': new_deadline,
-            'rfq_extension_reason': reason,
-            'rfq_extension_requested_on': fields.Datetime.now(),
-            'rfq_extension_requested_by_id': employee.id if employee else False,
-            'rfq_extension_decided_by_id': False,
-            'rfq_extension_decided_on': False,
-            'rfq_extension_refuse_reason': False,
-        })
-        self.message_post(
-            body=Markup("<p><strong>%s</strong></p><p>%s</p><p>%s</p>") % (
-                _("Deadline extension requested by %s", employee.name) if employee
-                else _("Deadline extension requested"),
-                _("Requested deadline: %s", format_date(self.env, new_deadline)),
-                reason),
-            subtype_xmlid='mail.mt_note')
-        approver = (self.company_id or self.env.company).sudo().rfq_approver_id
-        if approver:
-            self.sudo().activity_schedule(
-                'mail.mail_activity_data_todo', user_id=approver.id,
-                summary=_("Deadline extension for %s", self.rfq_sequence or self.name),
-                note=reason)
-        return True
-
-    def _paseo_rfq_close_extension_activities(self):
-        activity_type = self.env.ref('mail.mail_activity_data_todo', raise_if_not_found=False)
-        if activity_type:
-            self.sudo().activity_ids.filtered(
-                lambda act: act.activity_type_id == activity_type
-                and (act.summary or '').startswith(_("Deadline extension"))).unlink()
-
-    def action_rfq_extension_approve(self):
-        """Apply the requested deadline; a lost opportunity is revived (Qualified stage)."""
-        self._paseo_rfq_check_decider()
-        for lead in self:
-            if lead.rfq_extension_state != 'requested' or not lead.rfq_extension_deadline:
-                raise UserError(_("%s has no pending deadline extension request.", lead.display_name))
-            new_deadline = lead.rfq_extension_deadline
-            if not lead.active:
-                lead._paseo_revive_opportunity(message=_(
-                    "Deadline extension to %(deadline)s approved by %(user)s.",
-                    deadline=format_date(lead.env, new_deadline), user=self.env.user.name))
-            lead.write({
-                'date_deadline': new_deadline,
-                'rfq_extension_state': 'approved',
-                'rfq_extension_decided_by_id': self.env.user.id,
-                'rfq_extension_decided_on': fields.Datetime.now(),
-            })
-            lead.message_post(
-                body=Markup("<p><strong>%s</strong></p><p>%s</p>") % (
-                    _("Deadline extension approved"),
-                    _("New RFQ deadline: %s", format_date(lead.env, new_deadline))),
-                subtype_xmlid='mail.mt_note')
-            lead._paseo_rfq_notify('rfq_extension_approved', deadline=new_deadline)
-        self._paseo_rfq_close_extension_activities()
-        return True
-
-    def action_rfq_extension_refuse(self):
-        self._paseo_rfq_check_decider()
-        return {
-            'name': _("Refuse Deadline Extension"),
-            'type': 'ir.actions.act_window',
-            'res_model': 'paseo.rfq.decision.wizard',
-            'view_mode': 'form',
-            'target': 'new',
-            'context': {'default_lead_ids': self.ids, 'default_mode': 'refuse_extension'},
-        }
-
-    def _paseo_rfq_refuse_extension(self, reason):
-        self._paseo_rfq_check_decider()
-        reason = (reason or '').strip()
-        if not reason:
-            raise UserError(_("Please enter the reason."))
-        for lead in self:
-            if lead.rfq_extension_state != 'requested':
-                raise UserError(_("%s has no pending deadline extension request.", lead.display_name))
-            lead.write({
-                'rfq_extension_state': 'refused',
-                'rfq_extension_decided_by_id': self.env.user.id,
-                'rfq_extension_decided_on': fields.Datetime.now(),
-                'rfq_extension_refuse_reason': reason,
-            })
-            lead.message_post(
-                body=Markup("<p><strong>%s</strong></p><p>%s</p>") % (_("Deadline extension refused"), reason),
-                subtype_xmlid='mail.mt_note')
-            lead._paseo_rfq_notify('rfq_extension_refused', reason=reason)
-        self._paseo_rfq_close_extension_activities()
-        return True
-
-    # ------------------------------------------------------------------
-    # automatic lost (cron) / revive
+    # automatic lost (cron) / renew
     # ------------------------------------------------------------------
     def _paseo_mark_lost(self, lost_reason, message):
         """Mark as lost with ``lost_reason`` and log ``message`` (plain text) in the chatter."""
@@ -573,11 +481,32 @@ class CrmLead(models.Model):
         self._paseo_rfq_notify('rfq_lost')
 
     def write(self, vals):
+        # a later RFQ deadline (today or after) on a lost opportunity renews it
+        renew = self.browse()
+        if vals.get('date_deadline') and not self.env.context.get('paseo_skip_renew'):
+            deadline = fields.Date.to_date(vals['date_deadline'])
+            renew = self.filtered(
+                lambda lead: lead._paseo_is_lost() and deadline >= lead._paseo_today()
+                and (not lead.date_deadline or deadline > lead.date_deadline))
         res = super().write(vals)
+        renew._paseo_rfq_renew()
         # a deadline moved into the past is checked at once, not only by the daily job
         if 'date_deadline' in vals and not self.env.context.get('paseo_skip_auto_lost'):
             self._paseo_check_auto_lost()
         return res
+
+    def action_unarchive(self):
+        """Restoring a lost opportunity (Restore button) renews it too."""
+        lost = self.browse()
+        if not self.env.context.get('paseo_skip_renew'):
+            lost = self.filtered(lambda lead: lead._paseo_is_lost())
+        res = super().action_unarchive()
+        lost._paseo_rfq_renew()
+        return res
+
+    def action_set_won(self):
+        # winning a lost opportunity is not a renewal
+        return super(CrmLead, self.with_context(paseo_skip_renew=True)).action_set_won()
 
     def _paseo_today(self):
         """Today in the salesperson's time zone (the cron user has none)."""
@@ -656,23 +585,89 @@ class CrmLead(models.Model):
         if lost_count:
             _logger.info("RFQ deadline: %d opportunity(ies) marked as lost", lost_count)
 
-    def _paseo_revive_opportunity(self, message=None):
-        """Restore lost opportunities and put them in the Qualified stage.
-        Returns the opportunities that were revived."""
-        lost = self.filtered(lambda lead: not lead.active)
-        if not lost:
-            return lost
-        lost.action_restore()       # reactivates, clears the lost reason, resets the probability
-        lost.write({'lost_reason_text': False, 'lost_reason_banner': False})
-        lost._move_to_qualified_stage(force=True)
-        if message:
-            for lead in lost:
-                lead.message_post(
-                    body=Markup('<p><strong>%s</strong></p><p>%s</p>') % (_("Opportunity revived"), message),
-                    subtype_xmlid='mail.mt_note',
-                )
-        return lost
+    def _paseo_is_lost(self):
+        self.ensure_one()
+        return self.type == 'opportunity' and not self.active and self.won_status == 'lost'
 
+    def _paseo_new_stage(self):
+        """The "New" stage, else the first open stage of the opportunity's team."""
+        self.ensure_one()
+        stage = self.env.ref('crm.stage_lead1', raise_if_not_found=False)
+        if stage and not stage.is_won and (not stage.team_ids or self.team_id in stage.team_ids):
+            return stage
+        return self._stage_find(team_id=self.team_id.id, domain=[('fold', '=', False), ('is_won', '=', False)])
+
+    def _paseo_rfq_renew(self):
+        """Lost -> renewed: active again, CRM stage "New", RFQ approval "Submitted"."""
+        if not self:
+            return
+        for lead in self.with_context(paseo_skip_renew=True, paseo_skip_auto_lost=True):
+            if not lead.active:
+                lead.action_restore()       # reactivates, clears the lost reason, resets the probability
+            vals = {
+                'lost_reason_text': False,
+                'lost_reason_banner': False,
+                'rfq_renewed_on': fields.Datetime.now(),
+                'rfq_approved_by_id': False,
+                'rfq_approved_on': False,
+                'rfq_rejected_by_id': False,
+                'rfq_rejected_by_team': False,
+                'rfq_rejected_on': False,
+                'rfq_rejection_reason': False,
+            }
+            stage = lead._paseo_new_stage()
+            if stage:
+                vals['stage_id'] = stage.id
+            # restored with a passed deadline: move it, else the daily job marks it lost again
+            today = lead._paseo_today()
+            if not lead.date_deadline or lead.date_deadline < today:
+                days = (lead.company_id or lead.env.company).sudo().rfq_deadline_days or DEFAULT_RFQ_DEADLINE_DAYS
+                vals['date_deadline'] = today + timedelta(days=days)
+            lead.write(vals)
+            lead.message_post(
+                body=Markup('<p><strong>%s</strong></p><p>%s</p>') % (
+                    _("RFQ renewed and sent for approval"),
+                    _("New RFQ deadline: %s", format_date(lead.env, lead.date_deadline))),
+                subtype_xmlid='mail.mt_note')
+        self.with_context(paseo_skip_renew=True)._paseo_rfq_request_approval()
+
+    # ------------------------------------------------------------------
+    # e-mails: the RFQ approver is in Cc of every e-mail sent from an opportunity
+    # ------------------------------------------------------------------
+    def _paseo_cc_partner(self):
+        self.ensure_one()
+        approver = (self.company_id or self.env.company).sudo().rfq_approver_id
+        partner = approver.partner_id
+        return partner if approver.active and partner.email_normalized else partner.browse()
+
+    def _notify_get_recipients(self, message, **kwargs):
+        recipients = super()._notify_get_recipients(message, **kwargs)
+        if len(self) != 1:
+            return recipients
+        partner = self._paseo_cc_partner()
+        # only when an e-mail goes to somebody else; alone, the approver stays in "To"
+        if not partner or not any(r['notif'] == 'email' and r['id'] != partner.id for r in recipients):
+            return recipients
+        approver_data = next((r for r in recipients if r['id'] == partner.id), None)
+        if not approver_data:
+            approver_data = self.env['mail.followers']._get_recipient_data(
+                self, 'user_notification', False, [partner.id])[self.id].get(partner.id)
+            if not approver_data:
+                return recipients
+            recipients.append(approver_data)
+        approver_data.update(notif='email', is_cc=True)
+        return recipients
+
+    def _notify_by_email_get_headers(self, headers=None):
+        """Show the approver in the Cc header of the other recipients' copies."""
+        headers = super()._notify_by_email_get_headers(headers=headers)
+        if len(self) == 1:
+            partner = self._paseo_cc_partner()
+            current = headers.get('X-Msg-Cc-Add') or ''
+            if partner and partner.email_normalized not in email_normalize_all(current):
+                address = formataddr((partner.name or '', partner.email_normalized))
+                headers['X-Msg-Cc-Add'] = ', '.join(filter(None, [current, address]))
+        return headers
 
 
 class CrmLeadLost(models.TransientModel):

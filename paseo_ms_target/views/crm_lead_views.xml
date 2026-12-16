@@ -28,7 +28,7 @@
                 <field name="lost_reason_banner"
                        nolabel="1"
                        invisible="active or not lost_reason_banner"/>
-                <!-- RFQ approval (mobile app): rejection / waiting / extension banners -->
+                <!-- RFQ approval (mobile app): rejection / waiting banners -->
                 <div class="alert alert-danger py-1 px-3 mb-2" role="alert"
                      invisible="rfq_approval_state != 'rejected' or not active">
                     <strong>Rejected</strong> by <field name="rfq_rejected_by_id" readonly="1" class="oe_inline" options="{'no_open': True}"/>
@@ -41,26 +41,15 @@
                     <strong>Waiting for RFQ approval</strong>
                     <span invisible="not rfq_approver_id"> by <field name="rfq_approver_id" readonly="1" class="oe_inline" options="{'no_open': True}"/></span>
                 </div>
-                <div class="alert alert-info py-1 px-3 mb-2" role="alert"
-                     invisible="rfq_extension_state != 'requested'">
-                    <strong>Deadline extension requested</strong> to
-                    <field name="rfq_extension_deadline" readonly="1" class="oe_inline"/>
-                    <div invisible="not rfq_extension_reason"><strong>Reason:</strong> <field name="rfq_extension_reason" readonly="1" class="oe_inline"/></div>
-                </div>
             </xpath>
             <xpath expr="//header" position="inside">
                 <field name="rfq_can_decide" invisible="1"/>
                 <field name="rfq_approval_state" invisible="1"/>
                 <field name="rfq_app_stage" invisible="1"/>
-                <field name="rfq_extension_state" invisible="1"/>
                 <button name="action_rfq_approve" type="object" string="Approve RFQ" class="btn-primary"
                         invisible="type == 'lead' or not active or rfq_approval_state == 'approved' or not rfq_can_decide or rfq_app_stage in ('quoted', 'sale_order')"/>
                 <button name="action_rfq_reject" type="object" string="Reject RFQ"
                         invisible="type == 'lead' or not active or rfq_approval_state == 'rejected' or not rfq_can_decide or rfq_app_stage in ('quoted', 'sale_order')"/>
-                <button name="action_rfq_extension_approve" type="object" string="Approve Extension" class="btn-primary"
-                        invisible="rfq_extension_state != 'requested' or not rfq_can_decide"/>
-                <button name="action_rfq_extension_refuse" type="object" string="Refuse Extension"
-                        invisible="rfq_extension_state != 'requested' or not rfq_can_decide"/>
             </xpath>
             <xpath expr="//notebook" position="inside">
                 <page string="RFQ Approval" name="paseo_rfq_approval" invisible="type == 'lead'">
@@ -73,6 +62,7 @@
                             <field name="rfq_approved_by_id" readonly="1" invisible="not rfq_approved_by_id"/>
                             <field name="rfq_approved_on" readonly="1" invisible="not rfq_approved_on"/>
                             <field name="rfq_resubmit_count" readonly="1"/>
+                            <field name="rfq_renewed_on" readonly="1" invisible="not rfq_renewed_on"/>
                         </group>
                         <group string="Rejection" invisible="rfq_approval_state != 'rejected'">
                             <field name="rfq_rejected_by_id" readonly="1"/>
@@ -80,17 +70,38 @@
                             <field name="rfq_rejected_on" readonly="1"/>
                             <field name="rfq_rejection_reason" readonly="1"/>
                         </group>
-                        <group string="Deadline Extension" invisible="not rfq_extension_state">
-                            <field name="rfq_extension_deadline" readonly="1"/>
-                            <field name="rfq_extension_reason" readonly="1"/>
-                            <field name="rfq_extension_requested_by_id" readonly="1"/>
-                            <field name="rfq_extension_requested_on" readonly="1"/>
-                            <field name="rfq_extension_decided_by_id" readonly="1"/>
-                            <field name="rfq_extension_decided_on" readonly="1"/>
-                            <field name="rfq_extension_refuse_reason" readonly="1"
-                                   invisible="rfq_extension_state != 'refused'"/>
-                        </group>
                     </group>
+                </page>
+                <page string="Attachments" name="paseo_attachments">
+                    <field name="paseo_new_attachment_ids" widget="many2many_binary" string="Add files" nolabel="1"/>
+                    <field name="paseo_attachment_ids" mode="kanban" nolabel="1" class="mt-2">
+                        <kanban create="0">
+                            <field name="name"/>
+                            <field name="mimetype"/>
+                            <field name="create_uid"/>
+                            <field name="create_date"/>
+                            <templates>
+                                <t t-name="menu">
+                                    <a role="menuitem" type="delete" class="dropdown-item">Delete</a>
+                                </t>
+                                <t t-name="card">
+                                    <div class="d-flex align-items-center justify-content-center bg-100 mb-2"
+                                         style="height: 110px;">
+                                        <img t-if="record.mimetype.raw_value and record.mimetype.raw_value.startsWith('image/')"
+                                             t-attf-src="/web/image/#{record.id.raw_value}/300x110" alt="Preview"
+                                             class="mw-100 mh-100"/>
+                                        <div t-else="" class="o_image" t-att-data-mimetype="record.mimetype.raw_value"/>
+                                    </div>
+                                    <field name="name" class="fw-bold text-truncate"/>
+                                    <div class="text-muted small">
+                                        <field name="create_uid"/> · <field name="create_date" widget="date"/>
+                                    </div>
+                                    <a t-attf-href="/web/content/#{record.id.raw_value}?download=true"
+                                       role="button" class="btn btn-link p-0 align-self-start">Download</a>
+                                </t>
+                            </templates>
+                        </kanban>
+                    </field>
                 </page>
             </xpath>
              <xpath expr="//label[@for='date_deadline']" position="replace">
@@ -135,7 +146,6 @@
                    decoration-danger="rfq_app_stage == 'rejected'"
                    decoration-muted="rfq_app_stage == 'lost'"
                    decoration-warning="rfq_app_stage == 'sale_order'"/>
-            <field name="rfq_extension_state" optional="hide"/>
             <field name="lost_reason_text"
                    invisible="won_status != 'lost'"/>
         </xpath>
@@ -176,8 +186,6 @@
                         domain="[('rfq_approval_state', '=', 'submitted'), ('rfq_app_stage', '=', 'submitted')]"/>
                 <filter string="RFQ: Rejected" name="rfq_rejected"
                         domain="[('rfq_approval_state', '=', 'rejected')]"/>
-                <filter string="RFQ: Extension Requested" name="rfq_extension_requested"
-                        domain="[('rfq_extension_state', '=', 'requested')]"/>
                 <filter string="App Stage" name="groupby_rfq_app_stage"
                         context="{'group_by': 'rfq_app_stage'}"/>
                 <filter string="Sales Person (Employee)" name="groupby_sales_employee"
@@ -216,21 +224,17 @@
         </field>
     </record>
 
-    <!-- Reason asked when rejecting an RFQ / refusing a deadline extension -->
+    <!-- Reason asked when rejecting an RFQ -->
     <record id="paseo_rfq_decision_wizard_form" model="ir.ui.view">
         <field name="name">paseo.rfq.decision.wizard.form</field>
         <field name="model">paseo.rfq.decision.wizard</field>
         <field name="arch" type="xml">
             <form>
                 <field name="lead_ids" invisible="1"/>
-                <field name="mode" invisible="1"/>
                 <div class="text-muted mb-2">The employee sees this reason in the mobile app.</div>
                 <field name="reason" nolabel="1" placeholder="e.g. Drawing and cylinder size missing. Add them and send it again."/>
                 <footer>
-                    <button name="action_confirm" type="object" string="Reject RFQ" class="btn-primary"
-                            invisible="mode != 'reject'"/>
-                    <button name="action_confirm" type="object" string="Refuse Extension" class="btn-primary"
-                            invisible="mode != 'refuse_extension'"/>
+                    <button name="action_confirm" type="object" string="Reject RFQ" class="btn-primary"/>
                     <button special="cancel" string="Cancel"/>
                 </footer>
             </form>

@@ -14,7 +14,7 @@
               <group string="Email Login">
                 <field name="work_email" readonly="1" string="Login Email"/>
                 <field name="mobile_password_set" readonly="1"/>
-                <field name="mobile_password_new" password="True"/>
+                <field name="mobile_password_new" widget="password"/>
               </group>
               <group string="PIN Login">
                 <div class="text-muted" colspan="2">
@@ -30,21 +30,6 @@
               </group>
             </group>
           </page>
-        </xpath>
-      </field>
-    </record>
-
-    <!-- Company > HR Settings: default project for permission / break timesheets -->
-    <record id="view_company_form_mobile_request" model="ir.ui.view">
-      <field name="name">res.company.form.mobile.request</field>
-      <field name="model">res.company</field>
-      <field name="inherit_id" ref="paseo_ms_hrms.view_company_form_hrms"/>
-      <field name="arch" type="xml">
-        <xpath expr="//page[@name='hr_settings']" position="inside">
-          <separator string="Mobile App: Permission &amp; Break"/>
-          <group>
-            <field name="mobile_request_project_id"/>
-          </group>
         </xpath>
       </field>
     </record>

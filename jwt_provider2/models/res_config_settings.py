@@ -5,6 +5,16 @@ from odoo import fields, models
 class ResConfigSettings(models.TransientModel):
     _inherit = 'res.config.settings'
 
+    mobile_api_user_id = fields.Many2one(
+        'res.users', string='App API User', config_parameter='jwt_provider2.api_user_id',
+        domain=[('share', '=', False)])
+    mobile_crm_visibility = fields.Selection(
+        [('own', "The employee's own RFQs"), ('company', "All RFQs of the employee's company")],
+        string='RFQs Visible in the App', default='own',
+        config_parameter='jwt_provider2.crm_visibility')
+    mobile_request_project_id = fields.Many2one(
+        related='company_id.mobile_request_project_id', readonly=False)
+
     mobile_privacy_policy = fields.Html(related='company_id.mobile_privacy_policy', readonly=False)
     mobile_ot_rules = fields.Html(related='company_id.mobile_ot_rules', readonly=False)
     mobile_privacy_policy_updated_on = fields.Datetime(related='company_id.mobile_privacy_policy_updated_on')

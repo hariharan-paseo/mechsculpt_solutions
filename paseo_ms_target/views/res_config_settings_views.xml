@@ -38,7 +38,7 @@
                         </div>
                     </setting>
                     <setting id="paseo_rfq_approver" string="RFQ Approver" company_dependent="1"
-                        help="Approves or rejects RFQs submitted from the mobile app and decides deadline extension requests. Sales Administrators can always do it too.">
+                        help="Approves or rejects RFQs and is copied (Cc) on every RFQ e-mail. Sales Administrators can always approve too.">
                         <field name="rfq_approver_id" options="{'no_create': True}"/>
                     </setting>
                 </block>

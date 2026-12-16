@@ -2,14 +2,37 @@
 <odoo>
   <data>
 
-    <!-- Settings > General Settings > Mobile App -->
+    <!-- Settings > Mobile App (own section) -->
     <record id="res_config_settings_view_form_mobile_app" model="ir.ui.view">
       <field name="name">res.config.settings.view.form.inherit.jwt_provider2</field>
       <field name="model">res.config.settings</field>
-      <field name="inherit_id" ref="base_setup.res_config_settings_view_form"/>
+      <field name="inherit_id" ref="base.res_config_settings_view_form"/>
       <field name="arch" type="xml">
-        <xpath expr="//app[@name='general_settings']" position="inside">
-          <block title="Mobile App" name="mobile_app_setting_container">
+        <xpath expr="//form" position="inside">
+          <app data-string="Mobile App" string="Mobile App" name="jwt_provider2" groups="base.group_system">
+          <block title="Access" name="mobile_app_access_container">
+            <setting id="mobile_api_user_setting" string="App API User"
+                     help="Odoo user every employee login runs as. Empty = Administrator.">
+              <field name="mobile_api_user_id" class="w-100" options="{'no_create': True}"/>
+            </setting>
+            <setting id="mobile_crm_visibility_setting" string="RFQs Visible in the App"
+                     help="Which opportunities an employee sees in the app.">
+              <field name="mobile_crm_visibility" class="w-100"/>
+            </setting>
+          </block>
+          <block title="Attendance, Permission &amp; Break" name="mobile_app_time_container">
+            <setting id="mobile_attendance_grace_setting" string="Attendance Grace Time" company_dependent="1"
+                     help="Minutes allowed after the shift start (and before the shift end) before the app shows Late, Early Leave or Short Hours. The shift times come from the employee's working schedule.">
+              <div class="mt-2">
+                <field name="mobile_attendance_grace_minutes" class="oe_inline"/> minutes
+              </div>
+            </setting>
+            <setting id="mobile_request_project_setting" string="Permission / Break Project" company_dependent="1"
+                     help="Timesheets of approved permission and break requests are logged on this project, unless the employee picked a job in the app.">
+              <field name="mobile_request_project_id" class="w-100"/>
+            </setting>
+          </block>
+          <block title="App Pages" name="mobile_app_setting_container">
 
             <setting id="mobile_privacy_policy_setting" string="Privacy Policy" company_dependent="1"
                      help="Shown in the app and at /mobile/privacy-policy. {company_name} is replaced by the company name.">
@@ -54,13 +77,8 @@
                       confirm="This replaces the terms of use with the default text. Continue?"/>
             </setting>
 
-            <setting id="mobile_attendance_grace_setting" string="Attendance Grace Time" company_dependent="1"
-                     help="Minutes allowed after the shift start (and before the shift end) before the app shows Late, Early Leave or Short Hours. The shift times come from the employee's working schedule.">
-              <div class="mt-2">
-                <field name="mobile_attendance_grace_minutes" class="oe_inline"/> minutes
-              </div>
-            </setting>
-
+          </block>
+          <block title="Releases &amp; Notifications" name="mobile_app_release_container">
             <setting id="mobile_app_version_setting" string="App Versions"
                      help="Store releases and mandatory updates for the Android and iOS app.">
               <button name="action_open_mobile_app_versions" type="object" string="Manage Versions"
@@ -68,6 +86,7 @@
             </setting>
 
           </block>
+          </app>
         </xpath>
       </field>
     </record>

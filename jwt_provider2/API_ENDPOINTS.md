@@ -1062,16 +1062,16 @@ Every list row (and the details) now also has: `id`, `number`, `title`, `created
 ```
 
 - `editable` / `canEdit` is false for `lost`, `quoted` and `sale_order`; `locked_reason` then says why.
-  Updating a quoted or sale-order RFQ returns 409. (A lost RFQ can still be revived with a new `rfq_deadline`, section 17, for older app builds.)
+  Updating a quoted or sale-order RFQ returns 409. (A lost RFQ is renewed with a later `rfq_deadline`, section 17 or 53.)
 - `rejection` is set only while the RFQ is rejected. `lost` (`reason`, `on`) only when it is lost.
 
-## 53. Edit, Edit & resubmit, deadline extension
+## 53. Edit, Edit & resubmit, deadline extension, attendance
 
 - **Update** (section 17): when the RFQ was **approved**, any change sends it back to **submitted** for a new approval (`"reapproval": true`). `PUT` is accepted too. Sending `"resubmit": true` on a rejected RFQ is the same as the resubmit route.
 - **Resubmit**: `POST /api/mech/crm/opportunity/{id}/resubmit` with the edited fields (optional, same rules as update). Only for rejected RFQs (409 otherwise). The RFQ moves to **submitted**, the rejection is cleared (kept in the chatter) and the approver gets a to-do. A deadline already passed is moved to today + the RFQ deadline days, so the daily job does not mark it lost right away.
-- **Deadline extension**: `POST /api/mech/crm/opportunity/{id}/deadline-extension` with `{ "new_deadline": "2026-12-15", "reason": "Customer asked for two more weeks" }`.
-  `new_deadline` must be after the current deadline and not in the past; `reason` is required (max 500). The response is the details with `extension.status = "requested"`.
-  409 when one is already waiting, or the sale order is confirmed. The RFQ approver approves (the deadline is applied and a lost RFQ is reopened) or refuses it with a reason in Odoo.
+- **Deadline extension** (no approval since 20.0.1.9.0): `POST /api/mech/crm/opportunity/{id}/deadline-extension` with `{ "new_deadline": "2026-12-15", "reason": "Customer asked for two more weeks" }`.
+  `new_deadline` must be after the current deadline and not in the past; `reason` is required (max 500). The deadline is applied at once. A **lost** RFQ is renewed: CRM stage **New**, approval **submitted** (`"revived": true`). The same happens when `rfq_deadline` is changed with the update route. `extension_status` / `extension.status` are now always `null`. 409 when the sale order is confirmed.
+- **Attendance** `POST /api/mech/attendance` (JSON-RPC): send `Authorization: Bearer <accessToken>`; the employee comes from the token only (email or PIN login). `emp_pin` is not accepted; without a valid token the result is `statusCode` 401.
 
 ## 54. Attachment preview
 
