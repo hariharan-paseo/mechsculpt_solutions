@@ -21,15 +21,16 @@
     'license': 'LGPL-3',
 
     'category': 'Uncategorized',
-    'version': '20.0.1.9.0',
+    'version': '20.0.1.10.0',
 
     'depends': ['web', 'base_setup', 'auth_signup', 'mail', 'hr', 'hr_attendance', 'hr_holidays', 'hr_payroll', 'crm', 'paseo_ms_hrms', 'paseo_ms_target'],
 
     'external_dependencies': {
-        'python': ['jwt'],
+        'python': ['jwt', 'cryptography', 'requests'],
     },
     'data': [
         'security/ir.access.csv',
+        'data/fcm_parameters.xml',
         'views/user_view.xml',
         'views/mobile_request_views.xml',
         'views/mobile_app_version_views.xml',

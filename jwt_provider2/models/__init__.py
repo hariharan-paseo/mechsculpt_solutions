@@ -11,3 +11,4 @@ from . import res_config_settings
 from . import mobile_app_version
 from . import hr_leave
 from . import mobile_notification
+from . import fcm

@@ -7,9 +7,8 @@ mech.mobile.device         one row per phone: the FCM push token the app registe
 mech.mobile.notification   the in-app notification list (GET /api/mech/notifications);
                            each one is also sent as a push to the employee's phones.
 
-Push messages go through Firebase Cloud Messaging (HTTP v1 API) when a service account is
-set in Settings > General Settings > Mobile App > Push Notifications (system parameter
-jwt_provider2.fcm_service_account = the service-account JSON from the Firebase console).
+Push messages go through Firebase Cloud Messaging (HTTP v1 API) once the service-account
+key file is uploaded in Settings > Mobile App > Push Notifications (see fcm.py).
 Without it the notification is still listed in the app; only the push is skipped.
 
 The push is sent after the database transaction is committed, so a push is never sent for
@@ -17,21 +16,15 @@ a change that was rolled back.
 """
 import json
 import logging
-import time
 
-import jwt
 import requests
 
-from odoo import SUPERUSER_ID, api, fields, models
+from odoo import SUPERUSER_ID, _, api, fields, models
+from odoo.exceptions import UserError
+
+from .fcm import error_hint
 
 _logger = logging.getLogger(__name__)
-
-FCM_SERVICE_ACCOUNT_PARAM = 'jwt_provider2.fcm_service_account'
-FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging'
-FCM_SEND_URL = 'https://fcm.googleapis.com/v1/projects/%s/messages:send'
-DEFAULT_TOKEN_URI = 'https://oauth2.googleapis.com/token'
-HTTP_TIMEOUT = 10
-_fcm_tokens = {}            # client_email -> (access_token, expires_at)
 
 PLATFORMS = [('android', 'Android'), ('ios', 'iOS')]
 APP_LANGUAGES = ('en_US', 'ta_IN', 'hi_IN')
@@ -75,6 +68,18 @@ NOTIFICATION_TYPES = [
     ('rfq_extension_refused', 'Deadline extension refused'),
     ('other', 'Other'),
 ]
+
+
+def _push_message(token, title, body, data=None):
+    message = {
+        'token': token,
+        'notification': {'title': title, 'body': body or ''},
+        'android': {'priority': 'high', 'notification': {'sound': 'default'}},
+        'apns': {'payload': {'aps': {'sound': 'default'}}},
+    }
+    if data:
+        message['data'] = data
+    return message
 
 
 class _SafeDict(dict):
@@ -127,6 +132,18 @@ class MechMobileDevice(models.Model):
         else:
             device = self.sudo().create(dict(vals, push_token=token))
         return device
+
+
+    def action_send_test_push(self):
+        """Send a real push to this phone, to check the whole chain."""
+        self.ensure_one()
+        Fcm = self.env['mech.fcm.credential']
+        if not Fcm.sudo()._mech_is_enabled():
+            raise UserError(_("Push notifications are switched off in Settings > Mobile App."))
+        Fcm._mech_send_one(_push_message(self.push_token, "Test notification",
+                                         "Push notifications from Odoo are working.", {'type': 'other'}))
+        return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                'params': {'type': 'success', 'message': _("Firebase accepted the test message.")}}
 
 
 class MechMobileNotification(models.Model):
@@ -197,47 +214,12 @@ class MechMobileNotification(models.Model):
                 _logger.exception("Push notification(s) %s could not be sent (db %s)", ids, dbname)
 
     # ---------------------------------------------------------------------------------
-    # Firebase Cloud Messaging (HTTP v1)
+    # Firebase Cloud Messaging (see fcm.py for the key and the calls to Google)
     # ---------------------------------------------------------------------------------
-    def _fcm_credentials(self):
-        raw = self.env['ir.config_parameter'].sudo().get_str(FCM_SERVICE_ACCOUNT_PARAM) or ''
-        if not raw.strip():
-            return None
-        try:
-            info = json.loads(raw)
-            if not all(info.get(k) for k in ('client_email', 'private_key', 'project_id')):
-                raise ValueError("client_email, private_key or project_id missing")
-            return info
-        except ValueError as exc:
-            _logger.error("Push notifications: %s is not a valid service-account JSON (%s)",
-                          FCM_SERVICE_ACCOUNT_PARAM, exc)
-            return None
-
-    @staticmethod
-    def _fcm_access_token(info):
-        cached = _fcm_tokens.get(info['client_email'])
-        now = int(time.time())
-        if cached and cached[1] > now + 60:
-            return cached[0]
-        token_uri = info.get('token_uri') or DEFAULT_TOKEN_URI
-        assertion = jwt.encode({
-            'iss': info['client_email'],
-            'scope': FCM_SCOPE,
-            'aud': token_uri,
-            'iat': now,
-            'exp': now + 3600,
-        }, info['private_key'], algorithm='RS256')
-        response = requests.post(token_uri, data={
-            'grant_type': 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-            'assertion': assertion,
-        }, timeout=HTTP_TIMEOUT)
-        response.raise_for_status()
-        data = response.json()
-        _fcm_tokens[info['client_email']] = (data['access_token'], now + int(data.get('expires_in', 3600)))
-        return data['access_token']
-
     def _push_send(self):
-        info = self._fcm_credentials()
+        Fcm = self.env['mech.fcm.credential'].sudo()
+        enabled = Fcm._mech_is_enabled()
+        info = Fcm._mech_info() if enabled else None
         Device = self.env['mech.mobile.device'].sudo()
         for notification in self.filtered(lambda n: n.push_state == 'pending'):
             employee = notification.employee_id
@@ -248,11 +230,14 @@ class MechMobileNotification(models.Model):
             if not devices:
                 notification.write({'push_state': 'skipped', 'push_info': "No device registered"})
                 continue
+            if not enabled:
+                notification.write({'push_state': 'skipped', 'push_info': "Push is switched off in Settings"})
+                continue
             if not info:
                 notification.write({'push_state': 'skipped', 'push_info': "Push (FCM) is not configured"})
                 continue
             try:
-                access_token = self._fcm_access_token(info)
+                access_token = Fcm._mech_access_token(info)
             except Exception as exc:
                 _logger.exception("Push notifications: could not get an FCM access token")
                 notification.write({'push_state': 'failed', 'push_info': str(exc)[:250]})
@@ -262,31 +247,21 @@ class MechMobileNotification(models.Model):
             data['notification_id'] = str(notification.id)
             sent, errors = 0, []
             for device in devices:
-                message = {
-                    'token': device.push_token,
-                    'notification': {'title': notification.title, 'body': notification.body or ''},
-                    'data': data,
-                    'android': {'priority': 'high', 'notification': {'sound': 'default'}},
-                    'apns': {'payload': {'aps': {'sound': 'default'}}},
-                }
+                message = _push_message(device.push_token, notification.title, notification.body, data)
                 try:
-                    response = requests.post(
-                        FCM_SEND_URL % info['project_id'],
-                        headers={'Authorization': 'Bearer %s' % access_token,
-                                 'Content-Type': 'application/json; charset=utf-8'},
-                        data=json.dumps({'message': message}), timeout=HTTP_TIMEOUT)
+                    response = Fcm._mech_post(info, access_token, message)
                 except requests.RequestException as exc:
                     errors.append(str(exc))
                     continue
                 if response.ok:
                     sent += 1
                     continue
-                text = response.text[:250]
-                errors.append(text)
+                text = response.text[:600]
+                errors.append(' '.join(filter(None, [error_hint(text), text])))
                 # the app was uninstalled or the token was refreshed: stop using it
-                if response.status_code == 404 or 'UNREGISTERED' in text or \
+                if 'UNREGISTERED' in text or \
                         (response.status_code == 400 and 'registration token' in text.lower()):
-                    device.write({'active': False, 'last_error': text})
+                    device.write({'active': False, 'last_error': text[:250]})
             notification.write({
                 'push_state': 'sent' if sent else 'failed',
                 'push_info': ("Sent to %d device(s)" % sent) if sent else '; '.join(errors)[:250],

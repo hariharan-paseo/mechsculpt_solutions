@@ -9,3 +9,4 @@ access_mech_mobile_device_hr_user,HR officer: mobile app devices,mech.mobile.dev
 access_mech_mobile_device_hr_manager,HR manager: mobile app devices,mech.mobile.device,hr.group_hr_manager,crud,
 access_mech_mobile_notification_hr_user,HR officer: mobile app notifications,mech.mobile.notification,hr.group_hr_user,r,
 access_mech_mobile_notification_hr_manager,HR manager: mobile app notifications,mech.mobile.notification,hr.group_hr_manager,crud,
+access_mech_fcm_key_wizard_system,Admin: upload the Firebase key,mech.fcm.key.wizard,base.group_system,crud,

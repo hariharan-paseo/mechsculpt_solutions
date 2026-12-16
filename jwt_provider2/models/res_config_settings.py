@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-from odoo import fields, models
+from odoo import _, fields, models
+from odoo.exceptions import AccessError
 
 
 class ResConfigSettings(models.TransientModel):
@@ -27,13 +28,37 @@ class ResConfigSettings(models.TransientModel):
     mobile_attendance_grace_minutes = fields.Integer(related='company_id.mobile_attendance_grace_minutes',
                                                      readonly=False)
 
-    # Push notifications (Firebase Cloud Messaging, HTTP v1) - new in 20.0.1.8.0
-    mobile_fcm_service_account = fields.Char(
-        string='Firebase Service Account (JSON)',
-        config_parameter='jwt_provider2.fcm_service_account',
-        groups='base.group_system',
-        help="Paste the service-account JSON from Firebase console > Project settings > "
-             "Service accounts > Generate new private key.")
+    # Push notifications (Firebase Cloud Messaging) - the key itself is never shown, see fcm.py
+    mobile_fcm_enabled = fields.Boolean(string='Send Push Notifications', config_parameter='mech.fcm_enabled')
+    mobile_fcm_key_set = fields.Boolean(compute='_compute_mobile_fcm_key')
+    mobile_fcm_project = fields.Char(string='Firebase Project', compute='_compute_mobile_fcm_key')
+    mobile_fcm_account = fields.Char(string='Service Account', compute='_compute_mobile_fcm_key')
+
+    def _compute_mobile_fcm_key(self):
+        key = self.env['mech.fcm.credential']._mech_current()
+        for settings in self:
+            settings.mobile_fcm_key_set = bool(key)
+            settings.mobile_fcm_project = key.project_id
+            settings.mobile_fcm_account = key.client_email
+
+    def action_mobile_fcm_upload(self):
+        return {'type': 'ir.actions.act_window', 'name': _("Upload Firebase Key File"),
+                'res_model': 'mech.fcm.key.wizard', 'view_mode': 'form', 'target': 'new'}
+
+    def action_mobile_fcm_remove(self):
+        if not self.env.user.has_group('base.group_system'):
+            raise AccessError(_("Only administrators can remove the Firebase key."))
+        self.env['mech.fcm.credential'].sudo().search([]).unlink()
+        return {'type': 'ir.actions.client', 'tag': 'reload'}
+
+    def action_mobile_fcm_test(self):
+        """Sign in to Google and let FCM validate a message without delivering it."""
+        account = self.env['mech.fcm.credential']._mech_send_one(
+            {'topic': 'odoo-setup-test',
+             'notification': {'title': "Setup test", 'body': "Odoo can reach FCM"}}, validate_only=True)
+        return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                'params': {'type': 'success', 'title': _("Connection OK"),
+                           'message': _("Signed in as %s. FCM accepted the test message.", account)}}
 
     def action_mobile_reset_privacy_policy(self):
         self.company_id.action_mobile_reset_privacy_policy()
