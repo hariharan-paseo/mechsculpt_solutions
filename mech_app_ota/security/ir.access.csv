@@ -1,0 +1,5 @@
+id,name,model_id,group_id/id,operation,domain
+access_mech_app_bundle_user,Employees: read OTA bundles,mech.app.bundle,base.group_user,r,
+access_mech_app_bundle_manager,OTA manager: bundles,mech.app.bundle,mech_app_ota.group_ota_manager,crud,
+access_mech_app_bundle_event_user,Employees: read OTA reports,mech.app.bundle.event,base.group_user,r,
+access_mech_app_bundle_event_manager,OTA manager: remove reports,mech.app.bundle.event,mech_app_ota.group_ota_manager,rd,

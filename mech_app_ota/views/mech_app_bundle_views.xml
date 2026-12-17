@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_mech_app_bundle_list" model="ir.ui.view">
+        <field name="name">mech.app.bundle.list</field>
+        <field name="model">mech.app.bundle</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state == 'rolled_back'">
+                <field name="platform" widget="badge"/>
+                <field name="runtime_build"/>
+                <field name="bundle_version"/>
+                <field name="name"/>
+                <field name="rollout_percent"/>
+                <field name="mandatory"/>
+                <field name="applied_count"/>
+                <field name="failed_count"/>
+                <field name="rolled_back_count"/>
+                <field name="published_at" optional="show"/>
+                <field name="state" widget="badge" decoration-success="state == 'published'"
+                       decoration-warning="state == 'draft'" decoration-danger="state == 'rolled_back'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_mech_app_bundle_form" model="ir.ui.view">
+        <field name="name">mech.app.bundle.form</field>
+        <field name="model">mech.app.bundle</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_publish" type="object" string="Publish" class="btn-primary"
+                            invisible="state != 'draft'" groups="mech_app_ota.group_ota_manager"
+                            confirm="Devices on this native build will start receiving this bundle. Publish?"/>
+                    <button name="action_rollback" type="object" string="Roll Back"
+                            invisible="state != 'published'" groups="mech_app_ota.group_ota_manager"
+                            confirm="Devices running this bundle go back to the previous one. This can't be undone. Roll back?"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,published"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_events" type="object" class="oe_stat_button" icon="fa-download"
+                                context="{'event_status': 'downloaded'}">
+                            <field name="downloaded_count" widget="statinfo" string="Downloaded"/>
+                        </button>
+                        <button name="action_view_events" type="object" class="oe_stat_button" icon="fa-check"
+                                context="{'event_status': 'applied'}">
+                            <field name="applied_count" widget="statinfo" string="Applied"/>
+                        </button>
+                        <button name="action_view_events" type="object" class="oe_stat_button" icon="fa-times"
+                                context="{'event_status': 'failed'}">
+                            <field name="failed_count" widget="statinfo" string="Failed"/>
+                        </button>
+                        <button name="action_view_events" type="object" class="oe_stat_button" icon="fa-undo"
+                                context="{'event_status': 'rolled_back'}">
+                            <field name="rolled_back_count" widget="statinfo" string="Crashed"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="Fix payslip total"/></h1>
+                    </div>
+                    <group>
+                        <group string="Bundle">
+                            <field name="platform" readonly="state != 'draft'"/>
+                            <field name="runtime_build" readonly="state != 'draft'" options="{'format': false}"/>
+                            <field name="app_version" placeholder="1.5.1"/>
+                            <field name="bundle_version" readonly="state != 'draft'" options="{'format': false}"/>
+                            <field name="bundle_filename" invisible="1"/>
+                            <field name="bundle_file" filename="bundle_filename" readonly="state != 'draft'"
+                                   options="{'accepted_file_extensions': '.zip'}"/>
+                        </group>
+                        <group string="Release">
+                            <field name="rollout_percent"/>
+                            <field name="mandatory"/>
+                            <field name="company_ids" widget="many2many_tags" placeholder="All companies"/>
+                            <field name="published_at" invisible="not published_at"/>
+                            <field name="size_bytes" invisible="not sha256"/>
+                            <field name="sha256" invisible="not sha256" widget="CopyClipboardChar"/>
+                        </group>
+                    </group>
+                    <group string="Release Notes">
+                        <field name="release_notes" nolabel="1" colspan="2" placeholder="One change per line"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_mech_app_bundle_search" model="ir.ui.view">
+        <field name="name">mech.app.bundle.search</field>
+        <field name="model">mech.app.bundle</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="runtime_build"/>
+                <filter name="android" string="Android" domain="[('platform', '=', 'android')]"/>
+                <filter name="ios" string="iOS" domain="[('platform', '=', 'ios')]"/>
+                <separator/>
+                <filter name="published" string="Published" domain="[('state', '=', 'published')]"/>
+                <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]"/>
+                <filter name="rolled_back" string="Rolled Back" domain="[('state', '=', 'rolled_back')]"/>
+                <group>
+                    <filter name="group_platform" string="Platform" context="{'group_by': 'platform'}"/>
+                    <filter name="group_build" string="Native Build" context="{'group_by': 'runtime_build'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_mech_app_bundle_event_list" model="ir.ui.view">
+        <field name="name">mech.app.bundle.event.list</field>
+        <field name="model">mech.app.bundle.event</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0">
+                <field name="write_date" string="Last Report"/>
+                <field name="bundle_id"/>
+                <field name="device_id"/>
+                <field name="employee_id"/>
+                <field name="status" widget="badge" decoration-success="status == 'applied'"
+                       decoration-danger="status in ('failed', 'rolled_back')"/>
+                <field name="report_count"/>
+                <field name="error"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_mech_app_bundle" model="ir.actions.act_window">
+        <field name="name">OTA Bundles</field>
+        <field name="res_model">mech.app.bundle</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_mech_app_bundle_search"/>
+        <field name="context">{'search_default_group_platform': 1, 'search_default_group_build': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Upload the first OTA bundle</p>
+            <p>A bundle delivers JavaScript-only fixes to one native build, without a store release.</p>
+        </field>
+    </record>
+
+    <record id="action_mech_app_bundle_event" model="ir.actions.act_window">
+        <field name="name">Device Reports</field>
+        <field name="res_model">mech.app.bundle.event</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <!-- Settings app > App Releases -->
+    <menuitem id="menu_mech_releases" name="App Releases" parent="base.menu_administration"
+              groups="mech_app_ota.group_ota_manager" sequence="50"/>
+    <menuitem id="menu_mech_app_bundle" name="OTA Bundles" parent="menu_mech_releases"
+              action="action_mech_app_bundle" sequence="10"/>
+    <menuitem id="menu_mech_app_bundle_event" name="Device Reports" parent="menu_mech_releases"
+              action="action_mech_app_bundle_event" sequence="20"/>
+    <menuitem id="menu_mech_store_versions" name="Store Versions" parent="menu_mech_releases"
+              action="jwt_provider2.action_mech_app_version" groups="hr.group_hr_manager" sequence="30"/>
+
+    <record id="res_config_settings_view_form_ota" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.mech.app.ota</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="jwt_provider2.res_config_settings_view_form_mobile_app"/>
+        <field name="arch" type="xml">
+            <setting id="mobile_app_version_setting" position="after">
+                <setting id="mobile_ota_setting" string="OTA Updates" groups="mech_app_ota.group_ota_manager"
+                         help="JavaScript-only fixes sent to the app without a store release.">
+                    <button name="action_open_mobile_ota_bundles" type="object" string="OTA Bundles"
+                            icon="oi-arrow-right" class="btn-link"/>
+                </setting>
+            </setting>
+        </field>
+    </record>
+</odoo>
