@@ -14,7 +14,8 @@
               <group string="Email Login">
                 <field name="work_email" readonly="1" string="Login Email"/>
                 <field name="mobile_password_set" readonly="1"/>
-                <field name="mobile_password_new" widget="password"/>
+                <button name="action_mobile_change_password" type="object" string="Change Password"
+                        class="btn btn-secondary" colspan="2"/>
               </group>
               <group string="PIN Login">
                 <div class="text-muted" colspan="2">
@@ -99,7 +100,7 @@
             </div>
             <div class="alert alert-info" role="alert"
                  invisible="state != 'pending' or request_type != 'forgot_password'">
-              Open the employee, set a new password in the Mobile App tab, share it with the employee, then mark this request as done.
+              Open the employee, use Change Password in the Mobile App tab, share it with the employee, then mark this request as done.
             </div>
             <group>
               <group>

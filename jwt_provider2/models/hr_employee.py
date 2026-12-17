@@ -4,7 +4,7 @@ import hashlib
 import hmac
 import secrets
 
-from odoo import api, models, _,fields
+from odoo import _,fields, api, Command, models
 from odoo.exceptions import ValidationError
 
 MOBILE_PASSWORD_MIN_LENGTH = 8
@@ -28,15 +28,9 @@ class HrEmployee(models.Model):
 
     # ---- Mobile app email login --------------------------------------------
     # Employees have no Odoo user, so the app password lives on the employee.
-    # Only a salted PBKDF2 hash is stored. HR sets it from the "Mobile App" tab.
+    # Only a salted PBKDF2 hash is stored. HR sets it with "Change Password" on the "Mobile App" tab.
     mobile_password_hash = fields.Char(
         string='Mobile App Password Hash', copy=False, groups='hr.group_hr_user')
-    mobile_password_new = fields.Char(
-        string='Set Mobile App Password', copy=False, store=False,
-        compute='_compute_mobile_password_new', inverse='_inverse_mobile_password_new',
-        groups='hr.group_hr_user',
-        help="Type a new password (min. %d characters) and save. The employee logs in to the "
-             "mobile app with Work Email + this password." % MOBILE_PASSWORD_MIN_LENGTH)
     mobile_password_set = fields.Boolean(
         string='Mobile App Password Set', compute='_compute_mobile_password_set',
         groups='hr.group_hr_user')
@@ -58,18 +52,25 @@ class HrEmployee(models.Model):
     mobile_device_ids = fields.One2many('mech.mobile.device', 'employee_id', string='App Devices',
                                         groups='hr.group_hr_user')
 
-    def _compute_mobile_password_new(self):
-        for employee in self:
-            employee.mobile_password_new = False
-
-    def _inverse_mobile_password_new(self):
-        for employee in self.filtered('mobile_password_new'):
-            employee.sudo()._mobile_set_password(employee.mobile_password_new)
-
     @api.depends('mobile_password_hash')
     def _compute_mobile_password_set(self):
         for employee in self:
             employee.mobile_password_set = bool(employee.sudo().mobile_password_hash)
+
+    def action_mobile_change_password(self):
+        """Button on the employee and entry in the list's Actions menu."""
+        self.check_access('write')
+        wizard = self.env['mech.mobile.password.wizard'].create({
+            'line_ids': [Command.create({'employee_id': employee.id}) for employee in self],
+        })
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _("Change Mobile App Password"),
+            'res_model': wizard._name,
+            'res_id': wizard.id,
+            'view_mode': 'form',
+            'target': 'new',
+        }
 
     def _mobile_set_password(self, password):
         if not password or len(password) < MOBILE_PASSWORD_MIN_LENGTH:

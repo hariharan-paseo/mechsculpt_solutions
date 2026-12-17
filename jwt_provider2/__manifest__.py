@@ -21,7 +21,7 @@
     'license': 'LGPL-3',
 
     'category': 'Uncategorized',
-    'version': '20.0.1.10.0',
+    'version': '20.0.1.11.0',
 
     'depends': ['web', 'base_setup', 'auth_signup', 'mail', 'hr', 'hr_attendance', 'hr_holidays', 'hr_payroll', 'crm', 'paseo_ms_hrms', 'paseo_ms_target'],
 
@@ -33,6 +33,7 @@
         'data/fcm_parameters.xml',
         'views/user_view.xml',
         'views/mobile_request_views.xml',
+        'views/mobile_password_wizard_views.xml',
         'views/mobile_app_version_views.xml',
         'views/res_config_settings_views.xml',
         'views/mobile_notification_views.xml',
