@@ -24,3 +24,4 @@ from . import api_profile
 from . import api_attachments
 from . import api_home
 from . import api_notifications
+from . import api_report

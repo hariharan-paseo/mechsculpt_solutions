@@ -110,7 +110,7 @@ APP_STAGES = {
 # stages the employee can't edit from the app, with the text the details screen shows
 LOCKED_REASONS = {
     'lost': "This RFQ is lost. Extend the RFQ deadline to reopen it",
-    'quoted': "A quotation has been sent to the customer. Please contact Sales to change this RFQ",
+    'quoted': "A quotation has been created for this RFQ. Please contact Sales to change it",
     'sale_order': "The sale order is confirmed. This RFQ can't be changed",
 }
 EXTENSION_REASON_MAX_LENGTH = 500

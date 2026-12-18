@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paperformat_time_report" model="report.paperformat">
+        <field name="name">Attendance / Overtime Report (A4 landscape)</field>
+        <field name="format">A4</field>
+        <field name="orientation">Landscape</field>
+        <field name="margin_top">30</field>
+        <field name="margin_bottom">20</field>
+        <field name="margin_left">7</field>
+        <field name="margin_right">7</field>
+        <field name="header_spacing">25</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <record id="action_report_time" model="ir.actions.report">
+        <field name="name">Attendance / Overtime Report</field>
+        <field name="model">res.company</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">jwt_provider2.report_time</field>
+        <field name="paperformat_id" ref="paperformat_time_report"/>
+    </record>
+
+    <template id="report_time_table">
+        <table class="table table-sm table-bordered">
+            <thead>
+                <tr><th t-foreach="columns" t-as="column" t-out="column[1]"/></tr>
+            </thead>
+            <tbody>
+                <tr t-foreach="rows" t-as="row">
+                    <td t-foreach="row" t-as="cell" t-att-class="'' if columns[cell_index][2] == 'text' else 'text-end'"
+                        t-out="cell"/>
+                </tr>
+            </tbody>
+        </table>
+    </template>
+
+    <template id="report_time">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="company" t-value="o"/>
+                <t t-call="web.external_layout">
+                    <div class="page" style="font-size: 11px;">
+                        <h3 t-out="report['title']"/>
+                        <div class="text-muted" t-out="report['period']"/>
+                        <t t-foreach="report['months']" t-as="month">
+                            <h4 style="margin-top: 16px;" t-out="month['label']"/>
+                            <p t-if="not month['summary']" class="text-muted">No records</p>
+                            <t t-else="">
+                                <h6>Summary</h6>
+                                <t t-call="jwt_provider2.report_time_table" columns="report['columns']['summary']" rows="month['summary']"/>
+                                <t t-foreach="month['details']" t-as="block">
+                                    <h6 style="margin-top: 10px;" t-out="block['employee']"/>
+                                    <t t-call="jwt_provider2.report_time_table" columns="report['columns']['detail']" rows="block['rows']"/>
+                                </t>
+                            </t>
+                        </t>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

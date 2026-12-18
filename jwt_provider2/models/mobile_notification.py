@@ -58,6 +58,27 @@ MESSAGES = {
         'ta_IN': ("காலக்கெடு நீட்டிப்பு நிராகரிக்கப்பட்டது", "{number}: {reason}"),
         'hi_IN': ("समय-सीमा विस्तार अस्वीकृत", "{number}: {reason}"),
     },
+    # Tamil / Hindi: please have a native speaker check these too.
+    'overtime_approved': {
+        'en_US': ("Overtime approved", "{number} of {date} was approved: {hours} hours."),
+        'ta_IN': ("கூடுதல் நேரம் அங்கீகரிக்கப்பட்டது", "{date} அன்றைய {number} அங்கீகரிக்கப்பட்டது: {hours} மணி."),
+        'hi_IN': ("ओवरटाइम स्वीकृत", "{date} का {number} स्वीकृत किया गया: {hours} घंटे।"),
+    },
+    'overtime_rejected': {
+        'en_US': ("Overtime rejected", "{number} of {date} was rejected. {reason}"),
+        'ta_IN': ("கூடுதல் நேரம் நிராகரிக்கப்பட்டது", "{date} அன்றைய {number} நிராகரிக்கப்பட்டது. {reason}"),
+        'hi_IN': ("ओवरटाइम अस्वीकृत", "{date} का {number} अस्वीकृत किया गया। {reason}"),
+    },
+    'leave_approved': {
+        'en_US': ("Leave approved", "Your {leave_type} ({period}) was approved."),
+        'ta_IN': ("விடுப்பு அங்கீகரிக்கப்பட்டது", "உங்கள் {leave_type} ({period}) அங்கீகரிக்கப்பட்டது."),
+        'hi_IN': ("छुट्टी स्वीकृत", "आपकी {leave_type} ({period}) स्वीकृत की गई।"),
+    },
+    'leave_rejected': {
+        'en_US': ("Leave rejected", "Your {leave_type} ({period}) was rejected."),
+        'ta_IN': ("விடுப்பு நிராகரிக்கப்பட்டது", "உங்கள் {leave_type} ({period}) நிராகரிக்கப்பட்டது."),
+        'hi_IN': ("छुट्टी अस्वीकृत", "आपकी {leave_type} ({period}) अस्वीकृत की गई।"),
+    },
 }
 
 NOTIFICATION_TYPES = [
@@ -66,6 +87,10 @@ NOTIFICATION_TYPES = [
     ('rfq_lost', 'RFQ lost'),
     ('rfq_extension_approved', 'Deadline extension approved'),
     ('rfq_extension_refused', 'Deadline extension refused'),
+    ('overtime_approved', 'Overtime approved'),
+    ('overtime_rejected', 'Overtime rejected'),
+    ('leave_approved', 'Leave approved'),
+    ('leave_rejected', 'Leave rejected'),
     ('other', 'Other'),
 ]
 

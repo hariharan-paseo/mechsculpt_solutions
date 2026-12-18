@@ -46,10 +46,22 @@
                 <field name="rfq_can_decide" invisible="1"/>
                 <field name="rfq_approval_state" invisible="1"/>
                 <field name="rfq_app_stage" invisible="1"/>
+                <field name="rfq_approved_on" invisible="1"/>
                 <button name="action_rfq_approve" type="object" string="Approve RFQ" class="btn-primary"
                         invisible="type == 'lead' or not active or rfq_approval_state == 'approved' or not rfq_can_decide or rfq_app_stage in ('quoted', 'sale_order')"/>
                 <button name="action_rfq_reject" type="object" string="Reject RFQ"
-                        invisible="type == 'lead' or not active or rfq_approval_state == 'rejected' or not rfq_can_decide or rfq_app_stage in ('quoted', 'sale_order')"/>
+                        invisible="type == 'lead' or not active or rfq_approval_state == 'rejected' or not rfq_can_decide or rfq_app_stage in ('quoted', 'sale_order') or rfq_approved_on"/>
+            </xpath>
+            <!-- New Quotation only for an approved RFQ -->
+            <xpath expr="//header/button[@name='action_sale_quotations_new']" position="attributes">
+                <attribute name="invisible" add="rfq_approval_state != 'approved'" separator="or"/>
+            </xpath>
+            <!-- just approved, not yet quoted: New Quotation is the only button -->
+            <xpath expr="//header/button[@name='action_set_won_rainbowman']" position="attributes">
+                <attribute name="invisible" add="(rfq_app_stage == 'approved' and rfq_approved_on)" separator="or"/>
+            </xpath>
+            <xpath expr="//header/button[@data-hotkey='l']" position="attributes">
+                <attribute name="invisible" add="(rfq_app_stage == 'approved' and rfq_approved_on)" separator="or"/>
             </xpath>
             <xpath expr="//notebook" position="inside">
                 <page string="RFQ Approval" name="paseo_rfq_approval" invisible="type == 'lead'">

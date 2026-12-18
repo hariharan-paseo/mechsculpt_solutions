@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import fields, models
+from odoo.tools import formataddr
 
 
 class CrmLead(models.Model):
@@ -20,6 +21,15 @@ class CrmLead(models.Model):
         if not employee and 'sales_employee_id' in self._fields:
             employee = self.sales_employee_id
         return employee.sudo()
+
+    def _paseo_rfq_creator_email(self):
+        '''Submitted from the app: create_uid is the shared API user, the creator is the employee.'''
+        self.ensure_one()
+        employee = self.sudo().mech_submitted_by_id
+        if not employee:
+            return super()._paseo_rfq_creator_email()
+        email = employee.work_email or employee.user_id.email
+        return formataddr((employee.name, email)) if email else False
 
     def _paseo_rfq_notify(self, event, **values):
         '''paseo_ms_target hook: list the event in the app and push it to the employee's phones.

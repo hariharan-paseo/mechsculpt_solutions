@@ -98,6 +98,7 @@ class _EmployeeCalendar:
 
     def __init__(self, employee, date_from, date_to):
         self.employee = employee
+        self.env = employee.env
         self.company = employee.company_id.sudo()
         self.tz = pytz.timezone(employee._get_tz() or 'UTC')
         self.now_utc = fields.Datetime.now()
@@ -201,7 +202,7 @@ class _EmployeeCalendar:
 
     # ---- data ------------------------------------------------------------------
     def _load_attendances(self):
-        records = request.env['hr.attendance'].sudo().search([
+        records = self.env['hr.attendance'].sudo().search([
             ('employee_id', '=', self.employee.id),
             ('date', '>=', self.date_from),
             ('date', '<=', self.date_to),
@@ -213,7 +214,7 @@ class _EmployeeCalendar:
 
     def _load_public_holidays(self):
         calendars = self.employee.version_ids.resource_calendar_id | self.employee.resource_calendar_id
-        Leaves = request.env['resource.calendar.leaves'].sudo()
+        Leaves = self.env['resource.calendar.leaves'].sudo()
         holidays = Leaves.search([
             ('resource_id', '=', False),                 # not one employee's time off
             ('count_as', '=', 'absence'),                # a training day is not a holiday
@@ -232,7 +233,7 @@ class _EmployeeCalendar:
         return by_day
 
     def _load_leaves(self):
-        leaves = request.env['hr.leave'].sudo().search([
+        leaves = self.env['hr.leave'].sudo().search([
             ('employee_id', '=', self.employee.id),
             ('state', '=', 'validate'),                  # approved only
             ('request_date_from', '<=', self.date_to),
@@ -258,7 +259,7 @@ class _EmployeeCalendar:
 
     def _load_overtime(self):
         '''Overtime entries (paseo_ms_hrms) of the period, refused ones left out.'''
-        records = request.env['hr.overtime.request'].sudo().search([
+        records = self.env['hr.overtime.request'].sudo().search([
             ('employee_id', '=', self.employee.id),
             ('date', '>=', self.date_from),
             ('date', '<=', self.date_to),
@@ -295,11 +296,12 @@ class _EmployeeCalendar:
         else:                               # still checked in today: count until now
             end = self.now_utc
             hours = max((end - att.check_in).total_seconds() / 3600.0, 0.0)
-        # scheduled break inside the session is not work, unless HR already entered a break
+        # "workedHours" is what Odoo shows: check out - check in - break entered on the attendance.
+        # The scheduled break is NOT deducted from it; it is only reported, and used to compare
+        # the day with the expected (schedule) hours, which don't include the break.
         break_hours = 0.0
         if end and not att.break_duration:
             break_hours = sum(_overlap_hours(att.check_in, end, b_from, b_to) for b_from, b_to in breaks_utc)
-        hours = max(hours - break_hours, 0.0)
         return {
             'attendanceId': att.id,
             'checkIn': _iso(att.check_in),
@@ -308,6 +310,7 @@ class _EmployeeCalendar:
             'checkOutTime': check_out.strftime('%H:%M') if check_out else None,
             'workedHours': round(hours, 2),
             'workedHoursDisplay': _hours_display(hours),
+            '_hours': hours,                              # unrounded, removed by day_data()
             'scheduledBreakHours': round(break_hours, 2),
             'isOpen': not att.check_out and not missing_check_out,
             'missingCheckOut': missing_check_out,
@@ -358,7 +361,10 @@ class _EmployeeCalendar:
         is_open = any(s['isOpen'] for s in sessions)
         missing_out = any(s['missingCheckOut'] for s in sessions)
         closed_day = sessions and not is_open and not missing_out
-        worked = sum(s['workedHours'] for s in sessions)
+        # add up first, round once: adding rounded sessions can be a minute off Odoo's total
+        worked = sum(s.pop('_hours') for s in sessions)
+        # hours to compare with the schedule (scheduled break taken out)
+        net_worked = max(worked - sum(s['scheduledBreakHours'] for s in sessions), 0.0)
 
         # ---- compare with the schedule
         late = early = 0
@@ -370,9 +376,9 @@ class _EmployeeCalendar:
                 early = int((shift_end - max(a.check_out for a in attendances)).total_seconds() // 60)
         is_late = late > self.grace
         is_early = early > self.grace
-        short = (expected - worked) if (closed_day and expected) else 0.0
+        short = (expected - net_worked) if (closed_day and expected) else 0.0
         is_short = short * 60 > self.grace
-        extra = max(worked - (expected or 0.0), 0.0) if (closed_day and expected is not None) else 0.0
+        extra = max(net_worked - (expected or 0.0), 0.0) if (closed_day and expected is not None) else 0.0
 
         # ---- status, most important first
         if leaves and not full_leave and not holidays:

@@ -21,7 +21,7 @@
     'license': 'LGPL-3',
 
     'category': 'Uncategorized',
-    'version': '20.0.1.11.0',
+    'version': '20.0.1.14.0',
 
     'depends': ['web', 'base_setup', 'auth_signup', 'mail', 'hr', 'hr_attendance', 'hr_holidays', 'hr_payroll', 'crm', 'paseo_ms_hrms', 'paseo_ms_target'],
 
@@ -38,6 +38,8 @@
         'views/res_config_settings_views.xml',
         'views/mobile_notification_views.xml',
         'report/mobile_statement_reports.xml',
+        'report/time_report_templates.xml',
+        'views/time_report_views.xml',
     ],
     'assets': {
         'web.assets_backend': [

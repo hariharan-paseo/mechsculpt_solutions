@@ -24,7 +24,7 @@ RFQ_APPROVAL_STATES = [
 # What the mobile app shows as the RFQ stage (one tab each), most advanced first:
 #   lost       -> Odoo lost (archived + lost reason)
 #   sale_order -> a confirmed sales order (or a won stage)
-#   quoted     -> a quotation was sent to the customer
+#   quoted     -> a quotation exists (draft or sent; cancelled ones don't count)
 #   rejected / approved / submitted -> the internal approval above
 RFQ_APP_STAGES = [
     ('submitted', 'Submitted'),
@@ -157,7 +157,7 @@ class CrmLead(models.Model):
     # ---- stage shown in the mobile app (one tab per value) ------------------------------
     rfq_app_stage = fields.Selection(
         RFQ_APP_STAGES, string="App Stage", compute='_compute_rfq_app_stage', store=True, index=True,
-        help="Lost, Sale order (confirmed sales order), Quoted (a quotation was sent), else the "
+        help="Lost, Sale order (confirmed sales order), Quoted (a quotation exists), else the "
              "RFQ approval: Rejected, Approved or Submitted.")
 
     rfq_renewed_on = fields.Datetime(string="Renewed On", readonly=True, copy=False,
@@ -193,7 +193,7 @@ class CrmLead(models.Model):
                 lead.rfq_app_stage = 'lost'
             elif lead.is_sale_confirmed or lead.stage_id.is_won:
                 lead.rfq_app_stage = 'sale_order'
-            elif any(order.state == 'sent' for order in lead.order_ids) and not (
+            elif any(order.state in ('draft', 'sent') for order in lead.order_ids) and not (
                     # a renewed RFQ waits for approval again, whatever was quoted before
                     lead.rfq_renewed_on and lead.rfq_approval_state != 'approved'):
                 lead.rfq_app_stage = 'quoted'
@@ -265,7 +265,16 @@ class CrmLead(models.Model):
             if user and user != lead.user_id:
                 lead.user_id = user
 
+    def _paseo_check_can_quote(self):
+        if self.type == 'opportunity' and self.rfq_approval_state != 'approved':
+            raise UserError(_("A quotation can be created only after the RFQ is approved."))
+
+    def action_new_quotation(self):
+        self._paseo_check_can_quote()
+        return super().action_new_quotation()
+
     def action_sale_quotations_new(self):
+        self._paseo_check_can_quote()
         # Move to Qualified stage first
         self._move_to_qualified_stage()
         if not self.partner_id:
@@ -309,6 +318,84 @@ class CrmLead(models.Model):
             if not force and lead.stage_id and lead.stage_id.sequence > qualified_stage.sequence:
                 continue
             lead.stage_id = qualified_stage
+
+    # ------------------------------------------------------------------
+    # RFQ status e-mails
+    # ------------------------------------------------------------------
+    def _paseo_rfq_creator_email(self):
+        """E-mail address of the person who created the opportunity.
+        jwt_provider2 overrides it for opportunities submitted from the mobile app."""
+        self.ensure_one()
+        user = self.sudo().create_uid
+        return user.email_formatted if user.email else False
+
+    def _paseo_rfq_status_mail(self, email_to, old_status, new_status, intro, details=None, email_cc=False):
+        """Queue an e-mail that highlights the status change ``old_status`` -> ``new_status``."""
+        self.ensure_one()
+        lead = self.sudo()
+        number = lead.rfq_sequence or lead.name
+        badge = Markup('<span style="display:inline-block;padding:4px 12px;border-radius:12px;'
+                       'color:#ffffff;font-weight:bold;background-color:%s;">%s</span>')
+        colors = {'Submitted': '#16A34A', 'Approved': '#2563EB', 'Rejected': '#DC2626', 'Lost': '#6B7280'}
+        labels = dict(RFQ_APP_STAGES)
+        rows = [(_("RFQ Number"), number), (_("Opportunity"), lead.name),
+                (_("Customer"), lead.partner_id.display_name)] + (details or [])
+        table = Markup('').join(
+            Markup('<tr><td style="padding:2px 12px 2px 0;color:#666666;">%s</td><td>%s</td></tr>') % (key, value)
+            for key, value in rows if value)
+        url = '%s/mail/view?model=crm.lead&res_id=%s' % (lead.get_base_url(), lead.id)
+        body = Markup(
+            '<div style="font-family:Arial,sans-serif;font-size:14px;">'
+            '<p>%s</p><p>%s: %s &#160;&#8594;&#160; %s</p><table>%s</table>'
+            '<p><a href="%s">%s</a></p></div>'
+        ) % (intro, _("Status changed"),
+             badge % (colors[old_status.title()], labels[old_status]),
+             badge % (colors[new_status.title()], labels[new_status]),
+             table, url, _("Open the RFQ"))
+        company = lead.company_id or self.env.company
+        self.env['mail.mail'].sudo().create({
+            'subject': _("%(number)s: %(old)s → %(new)s", number=number,
+                         old=labels[old_status], new=labels[new_status]),
+            'body_html': body,
+            'body': body,
+            'email_from': company.sudo().email_formatted or self.env.user.email_formatted,
+            'email_to': email_to,
+            'email_cc': email_cc,
+            'model': lead._name,
+            'res_id': lead.id,
+            'auto_delete': False,
+        })
+        cron = self.env.ref('mail.ir_cron_mail_scheduler_action', raise_if_not_found=False)
+        if cron:
+            cron.sudo()._trigger()     # send now instead of at the next scheduled run
+
+    def _paseo_rfq_mail_approved(self):
+        """Approved: tell the person who created the opportunity (approver in Cc)."""
+        for lead in self:
+            email_to = lead._paseo_rfq_creator_email()
+            if not email_to:
+                _logger.warning("RFQ %s approved: its creator has no e-mail address", lead.rfq_sequence)
+                continue
+            approver = lead._paseo_cc_partner()
+            email_cc = approver.email_formatted if approver and approver.email_normalized \
+                not in email_normalize_all(email_to) else False
+            lead._paseo_rfq_status_mail(
+                email_to, 'submitted', 'approved', _("Your RFQ has been approved."),
+                details=[(_("Approved By"), lead.rfq_approved_by_id.name)], email_cc=email_cc)
+
+    def _paseo_rfq_mail_approver(self, old_status, details=None):
+        """Rejected / Lost -> Submitted: tell the RFQ approver."""
+        intro = {
+            'rejected': _("A rejected RFQ has been submitted again and is waiting for your approval."),
+            'lost': _("A lost RFQ has been submitted again and is waiting for your approval."),
+        }[old_status]
+        for lead in self:
+            approver = (lead.company_id or self.env.company).sudo().rfq_approver_id
+            if not approver.email:
+                _logger.warning("RFQ %s resubmitted: no RFQ approver with an e-mail address", lead.rfq_sequence)
+                continue
+            lead._paseo_rfq_status_mail(
+                approver.email_formatted, old_status, 'submitted', intro, details=details)
 
     # ------------------------------------------------------------------
     # RFQ approval (mobile app: Submitted / Approved / Rejected)
@@ -373,6 +460,7 @@ class CrmLead(models.Model):
             lead.message_post(body=Markup("<p><strong>%s</strong></p>") % _("RFQ approved"),
                               subtype_xmlid='mail.mt_note')
         leads._paseo_rfq_notify('rfq_approved', by_name=self.env.user.name)
+        leads._paseo_rfq_mail_approved()
         return True
 
     def action_rfq_reject(self):
@@ -427,6 +515,8 @@ class CrmLead(models.Model):
         for lead in self:
             if lead.rfq_approval_state != 'rejected':
                 raise UserError(_("Only a rejected RFQ can be resubmitted."))
+            details = [(_("Rejection Reason"), lead.rfq_rejection_reason),
+                       (_("Resubmitted By"), by_name or self.env.user.name)]
             vals = {
                 'rfq_rejected_by_id': False,
                 'rfq_rejected_by_team': False,
@@ -448,7 +538,9 @@ class CrmLead(models.Model):
                 body += Markup("<p>%s</p>") % _("The RFQ deadline had passed and was moved to %s.",
                                                 format_date(lead.env, new_deadline))
             lead.message_post(body=body, subtype_xmlid='mail.mt_note')
-        self._paseo_rfq_request_approval()
+            # one e-mail only: not also the standard "activity assigned" one
+            lead.with_context(mail_activity_quick_update=True)._paseo_rfq_request_approval()
+            lead._paseo_rfq_mail_approver('rejected', details)
         return True
 
     def _paseo_rfq_back_to_submitted(self, by_name=None):
@@ -601,7 +693,10 @@ class CrmLead(models.Model):
         """Lost -> renewed: active again, CRM stage "New", RFQ approval "Submitted"."""
         if not self:
             return
+        previous = {}
         for lead in self.with_context(paseo_skip_renew=True, paseo_skip_auto_lost=True):
+            lost_reason = lead.lost_reason_id.name or lead.lost_reason_text
+            previous[lead.id] = [(_("Previous Lost Reason"), lost_reason)]
             if not lead.active:
                 lead.action_restore()       # reactivates, clears the lost reason, resets the probability
             vals = {
@@ -629,7 +724,9 @@ class CrmLead(models.Model):
                     _("RFQ renewed and sent for approval"),
                     _("New RFQ deadline: %s", format_date(lead.env, lead.date_deadline))),
                 subtype_xmlid='mail.mt_note')
-        self.with_context(paseo_skip_renew=True)._paseo_rfq_request_approval()
+        self.with_context(paseo_skip_renew=True, mail_activity_quick_update=True)._paseo_rfq_request_approval()
+        for lead in self:
+            lead._paseo_rfq_mail_approver('lost', previous[lead.id])
 
     # ------------------------------------------------------------------
     # e-mails: the RFQ approver is in Cc of every e-mail sent from an opportunity

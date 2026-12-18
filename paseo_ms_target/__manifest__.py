@@ -1,6 +1,6 @@
 {
     'name': 'Paseo Target',
-    'version': '20.0.1.16.0',
+    'version': '20.0.1.17.0',
     'category': 'Sales/CRM',
     'summary': 'Employee basedTarget: leads, won/lost, sales, invoices and expenses (multi-company)',
     'description': """
@@ -31,7 +31,7 @@ Paseo Target
 * RFQ approval for the mobile app (20.0.1.15.0): RFQs submitted from the app wait for the
   company's RFQ Approver, who approves or rejects them with a reason (Rejected is not Lost:
   the employee fixes the RFQ and resubmits it). App stage Submitted / Approved / Rejected /
-  Lost / Quoted (quotation sent) / Sale order (confirmed). A lost RFQ whose deadline is
+  Lost / Quoted (quotation created) / Sale order (confirmed). A lost RFQ whose deadline is
   extended (or that is restored) is renewed: CRM stage New, RFQ approval Submitted (20.0.1.16.0).
 * The RFQ approver is in Cc of the opportunity e-mails; Attachments page on opportunities.
 * Multi-company: figures follow the companies selected in the top-right

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_mech_time_report_wizard" model="ir.ui.view">
+        <field name="name">mech.time.report.wizard.form</field>
+        <field name="model">mech.time.report.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <group>
+                        <field name="report_kind" widget="radio"/>
+                        <field name="layout" widget="radio"/>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                    </group>
+                    <group>
+                        <field name="date_from"/>
+                        <field name="date_to"/>
+                    </group>
+                </group>
+                <group>
+                    <field name="employee_ids" widget="many2many_tags" placeholder="All employees"/>
+                </group>
+                <footer>
+                    <button name="action_download_pdf" type="object" string="Download PDF" class="btn-primary"/>
+                    <button name="action_download_xlsx" type="object" string="Download Excel" class="btn-primary"/>
+                    <button special="cancel" string="Close"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_mech_time_report_wizard" model="ir.actions.act_window">
+        <field name="name">Attendance / Overtime Reports</field>
+        <field name="res_model">mech.time.report.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_mech_time_report" name="Download Reports"
+              parent="hr_attendance.menu_hr_attendance_reporting"
+              action="action_mech_time_report_wizard"
+              groups="hr_attendance.group_hr_attendance_user,hr.group_hr_user" sequence="50"/>
+</odoo>

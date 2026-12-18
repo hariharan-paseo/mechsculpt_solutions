@@ -6,8 +6,8 @@ GET /api/mech/contacts?page=1&limit=20[&q=vignesh][&type=person|company][&compan
 GET /api/mech/contacts/<id>
     header  Authorization: Bearer <accessToken>   (employee login token)
 
-Only customer-side contacts are listed: internal users and the companies' own
-records are left out. Contacts shared by all companies (no company set) and
+Only active, customer-side contacts are listed: employees, internal users, the
+companies' own records and archived contacts are left out. Contacts shared by all companies (no company set) and
 contacts of the selected company (default: the employee's company) are returned.
 """
 from odoo import http
@@ -28,7 +28,14 @@ def _partner_phone(partner):
 
 def _contact_domain(company):
     Company = request.env['res.company'].sudo().with_context(active_test=False)
+    # contacts of employees (archived employees and every company included)
+    employees = request.env['hr.employee'].sudo().with_context(active_test=False).search([])
+    employee_partners = employees.work_contact_id | employees.user_id.partner_id
     return [
+        ('active', '=', True),                                 # no archived contacts
+        '|', ('parent_id', '=', False), ('parent_id.active', '=', True),   # nor of an archived company
+        ('id', 'not in', employee_partners.ids),               # not an employee
+        ('employee', '=', False),
         ('company_id', 'in', [company.id, False]),
         ('partner_share', '=', True),                          # not an internal user
         ('id', 'not in', Company.search([]).partner_id.ids),   # not one of our companies
