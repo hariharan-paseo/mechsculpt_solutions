@@ -316,21 +316,25 @@ def _mask_email(email):
 
 def _send_document_email(employee, email_to, subject, intro, files, res_model, res_id):
     '''
-    Queue an e-mail with PDF attachments to the employee.
+    Queue an e-mail with attachments to the employee.
 
-    files = [(filename, pdf_bytes)]. The mail queue sends it within a minute.
+    files = [(filename, content)] for PDFs, or [(filename, content, mimetype)] for other files
+    (e.g. an Excel report). The mail queue sends it within a minute.
     '''
     company = employee.company_id.sudo()
     Attachment = request.env['ir.attachment'].sudo()
     attachments = Attachment
-    for filename, pdf in files:
+    for item in files:
+        filename, content = item[0], item[1]
+        mimetype = item[2] if len(item) > 2 else 'application/pdf'
         name = _safe_filename(filename)
-        if not name.lower().endswith('.pdf'):
-            name += '.pdf'
+        extension = '.xlsx' if mimetype.endswith('spreadsheetml.sheet') else '.pdf'
+        if not name.lower().endswith(extension):
+            name += extension
         attachments |= Attachment.create({
             'name': name,
-            'raw': pdf,
-            'mimetype': 'application/pdf',
+            'raw': content,
+            'mimetype': mimetype,
             'res_model': res_model,
             'res_id': res_id,
         })

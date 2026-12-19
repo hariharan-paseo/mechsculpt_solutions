@@ -130,7 +130,7 @@ This searches the job name, reference code, customer name and customer city. The
 ```
 
 - `date` is `YYYY-MM-DD`. `start_time` and `end_time` are `HH:MM` in 24-hour format, in the employee's own time zone. The end time must be later than the start time on the same day.
-- `reason` and `job_id` are optional. `job_id` comes from the job list API (section 8). Without it, the company's default Permission / Break project is used.
+- `reason` and `job_id` are optional. `job_id` comes from the job list API (section 8). **From 20.0.1.15.0 the request is linked to the project of that job automatically** (the project whose Analytic Account is the job; timesheets must be allowed on it). The response and the requests list return `project_id` and `project_name`. Without `job_id`, or when the job has no such project, the company's default Permission / Break project is used. HR can still change the project before approving.
 
 ```json
 { "success": true, "statusCode": 200, "data": {
@@ -139,6 +139,7 @@ This searches the job name, reference code, customer name and customer city. The
     "requestedAt": "2026-11-27T08:40:00Z", "date": "2026-11-27",
     "startTime": "14:00", "endTime": "15:30", "hours": 1.5,
     "reason": "Bank work", "job_id": 12, "job_name": "JO-0012",
+    "project_id": 8, "project_name": "JO-0012 Site Service",
     "hrNote": null, "processedAt": null } }
 ```
 
@@ -1138,3 +1139,54 @@ Content-Type: application/json
 - Receipt optional: `.pdf`, `.jpg`, `.jpeg` or `.png`, max 5 MB. It can then be opened with `GET /api/mech/attachments/{id}/content`.
 - `submit` (default true) sends the claim for approval; `false` only saves it.
 - Errors: 401 no / invalid token, 400 missing or invalid fields, 404 category or job order not found.
+
+
+---
+
+# New in 20.0.1.15.0
+
+## 58. Attendance / overtime report by e-mail (Bearer token)
+
+`POST /api/mech/reports/attendance/email` and `POST /api/mech/reports/overtime/email`
+
+Same parameters as the download routes (`GET /api/mech/reports/attendance|overtime`), in the JSON body (or the query string). All optional:
+
+```json
+{ "date_from": "2026-11-01", "date_to": "2026-12-18", "format": "xlsx", "layout": "day", "scope": "self", "send_to": "work" }
+```
+
+- `date_from`, `date_to`: `YYYY-MM-DD`, at most one year. Both left out = this month up to today.
+- `format`: `pdf` (default) or `xlsx`. `layout`: `day` (default) or `month`. `scope`: `self` (default) or `team` (app admins only).
+- `send_to`: `work` (default) or `private`. The mail goes only to the address saved on the employee's profile, never to one typed in the app.
+
+```json
+{ "success": true, "statusCode": 200, "data": {
+    "message": "Your attendance report has been sent to a***@mechsculpt.com",
+    "sentTo": "a***@mechsculpt.com", "kind": "attendance", "format": "xlsx",
+    "dateFrom": "2026-11-01", "dateTo": "2026-12-18", "layout": "day", "scope": "self" } }
+```
+
+| Status | When |
+|---|---|
+| 400 | No e-mail address on the profile, bad `format` / `layout` / `scope`, dates missing, wrong or more than a year apart |
+| 403 | `scope=team` and the employee is not an app admin |
+| 429 | More than 10 e-mails in an hour (shared with the payslip and statement e-mails) |
+
+The report is attached as PDF or Excel and sent within a minute by the mail queue.
+
+## 59. Shift reminders (push, no API call)
+
+A scheduled action ("Mobile App: check-in / check-out reminders") runs every minute and pushes, to every phone registered with `POST /api/mech/devices`:
+
+- **5 minutes before the shift starts** – `type: "checkin_reminder"`, title "Check-in reminder", body "Your shift starts at 9:00 AM. Don't forget to check in."
+- **5 minutes before the shift ends** – `type: "checkout_reminder"`, title "Check-out reminder", body "Your shift ends at 6:00 PM. Don't forget to check out."
+
+Push data: `{ "type": "checkin_reminder", "time": "9:00 AM", "date": "2026-12-19", "deep_link": "app://attendance", "notification_id": "81" }`. Each reminder is also listed in `GET /api/mech/notifications`.
+
+Rules:
+- The time comes from the employee's working schedule of the day (first period start, last period end), in the employee's time zone. Texts follow the app language (English, Tamil, Hindi).
+- Once per employee, day and kind.
+- No check-in reminder if the employee already checked in today; no check-out reminder unless the employee is checked in.
+- Nothing on a week off, public holiday or day with leave, or for a flexible schedule.
+- Nothing for employees who switched notifications off in the app or have no registered phone.
+- System parameters: `mech.reminders_enabled` (True / False) and `mech.reminder_lead_minutes` (default 5).

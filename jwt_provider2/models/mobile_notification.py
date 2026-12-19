@@ -79,6 +79,17 @@ MESSAGES = {
         'ta_IN': ("விடுப்பு நிராகரிக்கப்பட்டது", "உங்கள் {leave_type} ({period}) நிராகரிக்கப்பட்டது."),
         'hi_IN': ("छुट्टी अस्वीकृत", "आपकी {leave_type} ({period}) अस्वीकृत की गई।"),
     },
+    # Shift reminders (cron, see schedule_reminder.py). Tamil / Hindi: native speaker check please.
+    'checkin_reminder': {
+        'en_US': ("Check-in reminder", "Your shift starts at {time}. Don't forget to check in."),
+        'ta_IN': ("செக்-இன் நினைவூட்டல்", "உங்கள் பணி {time} மணிக்குத் தொடங்குகிறது. செக்-இன் செய்ய மறக்காதீர்கள்."),
+        'hi_IN': ("चेक-इन रिमाइंडर", "आपकी शिफ्ट {time} बजे शुरू होती है। चेक-इन करना न भूलें।"),
+    },
+    'checkout_reminder': {
+        'en_US': ("Check-out reminder", "Your shift ends at {time}. Don't forget to check out."),
+        'ta_IN': ("செக்-அவுட் நினைவூட்டல்", "உங்கள் பணி {time} மணிக்கு முடிகிறது. செக்-அவுட் செய்ய மறக்காதீர்கள்."),
+        'hi_IN': ("चेक-आउट रिमाइंडर", "आपकी शिफ्ट {time} बजे समाप्त होती है। चेक-आउट करना न भूलें।"),
+    },
 }
 
 NOTIFICATION_TYPES = [
@@ -91,6 +102,8 @@ NOTIFICATION_TYPES = [
     ('overtime_rejected', 'Overtime rejected'),
     ('leave_approved', 'Leave approved'),
     ('leave_rejected', 'Leave rejected'),
+    ('checkin_reminder', 'Check-in reminder'),
+    ('checkout_reminder', 'Check-out reminder'),
     ('other', 'Other'),
 ]
 
@@ -187,6 +200,8 @@ class MechMobileNotification(models.Model):
     payload = fields.Text(help="JSON data sent with the push")
     res_model = fields.Char(index=True)
     res_id = fields.Integer(index=True)
+    dedupe_key = fields.Char(index=True, copy=False,
+                             help="Makes sure a recurring notification (e.g. a shift reminder) is sent once.")
     is_read = fields.Boolean(string='Read', index=True)
     read_date = fields.Datetime()
     push_state = fields.Selection([
@@ -199,13 +214,17 @@ class MechMobileNotification(models.Model):
 
     # ---------------------------------------------------------------------------------
     @api.model
-    def _notify(self, employee, event, values, deep_link=None, res_model=None, res_id=None):
+    def _notify(self, employee, event, values, deep_link=None, res_model=None, res_id=None, dedupe_key=None):
         '''
         Add a notification to the employee's list and push it to the employee's phones
         (after commit). Texts are in the language picked in the app.
+        With dedupe_key, nothing is sent when the employee already got a notification with that key.
         '''
         employee = employee.sudo()
         if not employee:
+            return self.browse()
+        if dedupe_key and self.sudo().search_count(
+                [('employee_id', '=', employee.id), ('dedupe_key', '=', dedupe_key)]):
             return self.browse()
         lang = employee.mobile_lang if employee.mobile_lang in APP_LANGUAGES else 'en_US'
         title, body = render_message(event, lang, values)
@@ -220,6 +239,7 @@ class MechMobileNotification(models.Model):
             'payload': json.dumps(data, ensure_ascii=False),
             'res_model': res_model or False,
             'res_id': res_id or 0,
+            'dedupe_key': dedupe_key or False,
         })
         notification._schedule_push()
         return notification

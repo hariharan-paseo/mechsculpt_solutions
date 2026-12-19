@@ -347,6 +347,8 @@ def _request_data(req):
             'reason': req.reason or None,
             'job_id': req.job_id.id or None,
             'job_name': req.job_id.name or None,
+            'project_id': req.project_id.id or None,
+            'project_name': req.project_id.name or None,
             'hrNote': req.hr_note or None if req.state != 'pending' else None,
             'processedAt': _iso(req.processed_date) if req.processed_date else None,
         })

@@ -103,18 +103,42 @@ class MechMobileRequest(models.Model):
             else:
                 req.hours = 0.0
 
+    @api.model
+    def _project_for_job(self, job, company=None):
+        """Project of a job (analytic account) that timesheets can be logged on, or an empty recordset.
+
+        A job order is an analytic account; its project is the one whose Analytic Account is that job.
+        Projects of the request's company (or of no company) come first, then the lowest id.
+        """
+        Project = self.env['project.project'].sudo()
+        if not job:
+            return Project
+        domain = [('account_id', '=', job.id), ('allow_timesheets', '=', True), ('is_template', '=', False)]
+        if company:
+            domain.append(('company_id', 'in', [company.id, False]))
+        return Project.search(domain, order='id', limit=1)
+
     @api.depends('job_id', 'company_id', 'request_type')
     def _compute_project_id(self):
-        Project = self.env['project.project'].sudo()
         for req in self:
             if req.request_type not in TIME_TYPES:
                 req.project_id = False
                 continue
-            project = Project.browse()
-            if req.job_id:
-                project = Project.search([('account_id', '=', req.job_id.id), ('allow_timesheets', '=', True),
-                                          ('is_template', '=', False)], order='id', limit=1)
+            project = self._project_for_job(req.job_id, req.company_id)
             req.project_id = project or req.company_id.sudo().mobile_request_project_id
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        # Permission / break from the app: the project always follows the job that was sent,
+        # even when the caller also sent a project_id of its own (HR can still change it later).
+        for vals in vals_list:
+            if vals.get('request_type') in TIME_TYPES and vals.get('job_id'):
+                job = self.env['account.analytic.account'].sudo().browse(vals['job_id'])
+                company = self.env['res.company'].browse(vals['company_id']) if vals.get('company_id') else None
+                project = self._project_for_job(job, company)
+                if project and not vals.get('project_id'):
+                    vals['project_id'] = project.id
+        return super().create(vals_list)
 
     @api.onchange('project_id')
     def _onchange_project_id(self):
