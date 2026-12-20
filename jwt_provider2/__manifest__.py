@@ -19,6 +19,7 @@
            shift start (check-in) and shift end (check-out)
          - 20.0.1.16.0: every push names the app's own sound (channel general_v2, mech_chime / mech_chime.caf),
            one channel + sound per notification type (general_v2, alert_v2, success_v2, pop_v2)
+         - 20.0.1.21.0: login e-mail shows App Store / Google Play badge images, each linking to its store.
          - 20.0.1.20.0: depends on paseo_ms_job_number; job APIs list only job-number-plan accounts in draft state.
          - 20.0.1.19.0: job list / search / job_orders APIs return draft jobs only (state = 'draft').
          - 20.0.1.18.0: Send App Login Details reads the password from the employee (hidden readable copy), no typing.
@@ -31,7 +32,7 @@
     'license': 'LGPL-3',
 
     'category': 'Uncategorized',
-    'version': '20.0.1.20.0',
+    'version': '20.0.1.21.0',
 
     'depends': ['web', 'base_setup', 'auth_signup', 'mail', 'hr', 'hr_attendance', 'hr_holidays', 'hr_payroll', 'crm', 'paseo_ms_hrms', 'paseo_ms_target', 'paseo_ms_job_number'],
 
