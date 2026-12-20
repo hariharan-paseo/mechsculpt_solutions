@@ -54,12 +54,12 @@ class WebController(http.Controller):
             image_base64 = base64.b64decode('R0lGODlhAQABAIABAP///wAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==')
             mimetype = 'image/gif'
             _logger.error(str(ex))
-        finally:
-            headers.append(('Content-Length', len(image_base64)))
-            headers.append(('Content-Type', mimetype))
-            response = request.make_response(image_base64, headers)
-            response.status_code = 200
-            return response
+
+        headers.append(('Content-Length', len(image_base64)))
+        headers.append(('Content-Type', mimetype))
+        response = request.make_response(image_base64, headers)
+        response.status_code = 200
+        return response
 
     def placeholder(self, image='no_image.gif'):
         return open(get_path('jwt_provider2', 'static', 'img', image), 'rb').read()
