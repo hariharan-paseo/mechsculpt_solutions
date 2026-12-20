@@ -28,9 +28,13 @@ class HrEmployee(models.Model):
 
     # ---- Mobile app email login --------------------------------------------
     # Employees have no Odoo user, so the app password lives on the employee.
-    # Only a salted PBKDF2 hash is stored. HR sets it with "Change Password" on the "Mobile App" tab.
+    # A salted PBKDF2 hash is what the login checks (plus a readable copy for the login email). HR sets it with "Change Password" on the "Mobile App" tab.
     mobile_password_hash = fields.Char(
         string='Mobile App Password Hash', copy=False, groups='hr.group_hr_user')
+    # Readable copy, kept ONLY so HR can email the login details. Filled by _mobile_set_password.
+    # It is not shown on any view; the hash above is what the app login checks.
+    mobile_password_plain = fields.Char(
+        string='Mobile App Password (readable copy)', copy=False, groups='hr.group_hr_user')
     mobile_password_set = fields.Boolean(
         string='Mobile App Password Set', compute='_compute_mobile_password_set',
         groups='hr.group_hr_user')
@@ -76,7 +80,8 @@ class HrEmployee(models.Model):
         if not password or len(password) < MOBILE_PASSWORD_MIN_LENGTH:
             raise ValidationError(_("The mobile app password must have at least %s characters.",
                                     MOBILE_PASSWORD_MIN_LENGTH))
-        self.sudo().write({'mobile_password_hash': _hash_password(password)})
+        self.sudo().write({'mobile_password_hash': _hash_password(password),
+                           'mobile_password_plain': password})
 
     def _mobile_check_password(self, password):
         self.ensure_one()

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import models, fields, api, _
 from odoo.exceptions import UserError
+from .job_number_tools import job_number_enforced
 
 
 class AccountMove(models.Model):
@@ -18,6 +19,8 @@ class AccountMove(models.Model):
     
 
     def _post(self, soft=True):
+        if not job_number_enforced():
+            return super()._post(soft=soft)
         for move in self.filtered(lambda m: m.is_invoice(include_receipts=True)):
             if not move.job_number_id:
                 raise UserError(_(

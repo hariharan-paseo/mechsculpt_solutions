@@ -16,7 +16,7 @@ class Stockpicking(models.Model):
 
     attender= fields.Char(string='Contact Person')
     product_id = fields.Many2one('product.product',string='Product Name')
-    job_number = fields.Char(string='Job Number', copy=False, readonly=True, index=True)
+    job_number = fields.Char(string='Job Number (Legacy)', copy=False, readonly=True, index=True)
     po_number = fields.Char(string='PO Number', copy=False, index=True)
 
 

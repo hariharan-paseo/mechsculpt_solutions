@@ -306,10 +306,7 @@ class AnnouncementMaster(models.Model):
         )
         return self.env.cr.fetchall()
 
-    _sql_constraints = [
-        (
-            'name_model_unique',
-            'unique(name, model_id)',
-            'Announcement master already exists for this model.'
-        )
-    ]
+    _name_model_unique = models.Constraint(
+        'unique(name, model_id)',
+        'Announcement master already exists for this model.',
+    )

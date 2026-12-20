@@ -18,7 +18,7 @@ import re
 from odoo.exceptions import ValidationError
 _logger = logging.getLogger(__name__)
 
-_logger.warning("---------------------------------------MECH API CONTROLLER LOADED")
+_logger.debug("MECH API controller loaded")
 
 SENSITIVE_FIELDS = ['password', 'password_crypt', 'new_password', 'create_uid', 'write_uid']
 SECRET_KEY = "6+8RpZ7ccvF1mPnCV4MDL7/ROLEIBp4f3hqRhvOeTx4="

@@ -1,5 +1,6 @@
 {
     'name': 'Paseo MS Expense Report',
+    'author': 'Paseo',
     'version': '20.0.1.0.0',
     'category': 'Human Resources/Expenses',
     'summary': 'Excel expense & withholding tax (PPh) ledger from Expenses > Reporting',

@@ -7,7 +7,7 @@ class HrLeave(models.Model):
     _inherit = 'hr.leave'
 
     supporting_document_ids = fields.Many2many('ir.attachment', 'hrms_leave_attachment_rel', 'leave_id', 'attachment_id',
-                                               string='Supporting Documents', attachment=True,
+                                               string='Supporting Documents',
                                                help="Attach supporting documents (e.g. medical receipt) here. "
                                                     "If the leave type requires a supporting document, "
                                                     "the leave request cannot be submitted/approved without it.")

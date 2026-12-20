@@ -17,7 +17,7 @@ class HrExpense(models.Model):
     
     job_no = fields.Char(string="Job No")
     related_field_2ce_1jsgf29mb = fields.Boolean(
-        string="GST Status",
+        string="GSTIN Verified",
         readonly=True,
         related="vendor_id.l10n_in_gstin_verified_status"
     )

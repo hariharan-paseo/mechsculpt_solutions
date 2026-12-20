@@ -30,7 +30,7 @@ class AccountMove(models.Model):
     petty_cash_holder_balance = fields.Monetary(
         string="Holders Cash In Hand", compute='_compute_petty_cash_holders',
         currency_field='petty_cash_holder_currency_id')
-    petty_cash_holder_currency_id = fields.Many2one(related='company_id.currency_id')
+    petty_cash_holder_currency_id = fields.Many2one(related='company_id.currency_id', string='Petty Cash Currency')
     is_purchase_bill = fields.Boolean(
         string="From Purchase Order", compute='_compute_is_purchase_bill', search='_search_is_purchase_bill',
         help="Vendor bill created from (or matched with) a purchase order.")

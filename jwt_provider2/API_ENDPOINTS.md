@@ -108,7 +108,7 @@ When HR approves it, the employee is archived, the PIN and app password are remo
 ## 8. Job list (Bearer token)
 `GET /api/mech/jobs?page=1&limit=20&partner_id=7`
 
-`partner_id` is optional. Only job orders in the logged-in employee's company are returned, newest first.
+`partner_id` is optional. Only job orders in the logged-in employee's company are returned, newest first. **From 20.0.1.20.0 only job numbers (accounts of a job number plan) whose status is Draft / In use are returned**; done jobs and accounts of other analytic plans are left out. The same filter applies to the search below and to `POST /api/mech/job_orders`.
 
 ```json
 { "job_orders": [ { "id": 12, "name": "JO-0012", "code": "JO12", "log_company_id": 1,
@@ -1228,7 +1228,7 @@ Settings > Mobile App > Test connection now also lets FCM validate these fields.
 
 ## 61. Send app login details (Odoo button, no API call)
 
-Employee form, button **Send App Login Details** in the header (HR users only, saved active employee). Nothing is generated or changed: the e-mail carries the employee's existing PIN and existing mobile app password. Odoo keeps only a hash of the app password, so the button opens a window where HR types the current password; it is checked against the saved hash (a wrong one is refused) and is not stored. The employee stays signed in. Needs a PIN, a saved app password, a work e-mail on the employee and an e-mail address on the company.
+Employee form, button **Send App Login Details** in the header (HR users only, saved active employee). Nothing is generated or changed: the e-mail carries the employee's existing PIN and existing mobile app password. The button opens a confirm window (employee, work e-mail, PIN) and the password is read from the employee record, nobody types it. Since 20.0.1.18.0 a readable copy of the app password is kept in the hidden field `mobile_password_plain` (HR users only), filled whenever Change Password is used and cleared on account deletion. Employees whose password was set before this version have only a hash: HR sets it once with Change Password, then sends. The employee stays signed in. Needs a PIN, a saved app password, a work e-mail on the employee and an e-mail address on the company.
 
 E-mail template "Mobile App: login details" (Settings > Technical > Email Templates, kept on upgrades):
 - From: the company e-mail. To: the employee's work e-mail. Cc: system parameter `mech.hr_contact_email` (also shown as "Contact HR" in the footer).

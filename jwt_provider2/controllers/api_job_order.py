@@ -42,6 +42,7 @@ class MechAPI(http.Controller):
         offset = int(kw.get('offset') or 0)
 
         JobOrder = request.env['account.analytic.account'].sudo()
+        _draft_only(JobOrder, domain)
 
         orders = JobOrder.search(
             domain,
@@ -88,6 +89,14 @@ class MechAPI(http.Controller):
 # Only job orders of the logged-in employee's company are returned.
 # Search looks in job name, reference code, customer name and customer city.
 # ---------------------------------------------------------------------------
+def _draft_only(JobOrder, domain):
+    """Job numbers of the paseo_ms_job_number module: accounts of a job number plan whose
+    status is Draft ("In use"). Done jobs and accounts of other analytic plans are left out."""
+    domain.append(('plan_id', 'in', JobOrder._job_number_plan_ids()))
+    domain.append(('state', '=', 'draft'))
+    return domain
+
+
 def _job_location(partner):
     if not partner:
         return None
@@ -125,7 +134,7 @@ class MechJobListAPI(http.Controller):
             return _json_response(False, 400, {'message': "partner_id must be a number"})
 
         JobOrder = request.env['account.analytic.account'].sudo()
-        domain = [('company_id', '=', employee.company_id.id)]
+        domain = _draft_only(JobOrder, [('company_id', '=', employee.company_id.id)])
         if partner_id:
             domain.append(('partner_id', '=', int(partner_id)))
         if term:

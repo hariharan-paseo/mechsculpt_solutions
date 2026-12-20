@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import models, fields, api, _
 from odoo.exceptions import UserError, ValidationError
+from .job_number_tools import job_number_enforced
 import logging
 _logger = logging.getLogger(__name__)
 
@@ -52,7 +53,7 @@ class PurchaseOrder(models.Model):
     def button_confirm(self):
         # Mandatory check at confirmation, so RFQs created by automation
         # (e.g. reordering rules) can still be saved and completed by a user.
-        for order in self:
+        for order in self.filtered(lambda o: job_number_enforced()):
             if not order.job_number_id:
                 raise UserError(_(
                     "Please select a Job number on %s before confirming.",
@@ -74,7 +75,8 @@ class PurchaseOrder(models.Model):
                 order.picking_ids.filtered(
                     lambda p: not p.job_number_id
                 ).write({'job_number_id': order.job_number_id.id})
-            order._auto_validate_receipts()
+            if job_number_enforced():
+                order._auto_validate_receipts()
         return res
 
 

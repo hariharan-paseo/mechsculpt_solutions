@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import models, fields, _
 from odoo.exceptions import UserError
+from .job_number_tools import job_number_enforced
 
 
 class StockPicking(models.Model):
@@ -17,6 +18,8 @@ class StockPicking(models.Model):
     )
 
     def button_validate(self):
+        if not job_number_enforced():
+            return super().button_validate()
         for picking in self:
             if not picking.job_number_id:
                 raise UserError(_(

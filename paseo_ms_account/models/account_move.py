@@ -16,7 +16,7 @@ class Accountmove(models.Model):
 
     attender= fields.Char(string='Contact Person')
     product_id = fields.Many2one('product.product',string='Product Name')
-    job_number = fields.Char(string='Job Number', copy=False, readonly=True, index=True)
+    job_number = fields.Char(string='Job Number (Legacy)', copy=False, readonly=True, index=True)
     po_number = fields.Char(string='PO Number', copy=False, readonly=False, index=True)
 
 
@@ -35,7 +35,7 @@ class Accountmove(models.Model):
 class AccountmoveLine(models.Model):
     _inherit = 'account.move.line'
 
-    product_description = fields.Html(string="Description")
+    product_description = fields.Html(string="Product Description")
 
     @api.onchange('product_id', 'product_template_id')
     def onchange_product_description(self):

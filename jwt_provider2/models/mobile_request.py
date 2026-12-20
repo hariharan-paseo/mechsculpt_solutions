@@ -217,7 +217,8 @@ class MechMobileRequest(models.Model):
         for req in self.filtered(lambda r: r.request_type == 'account_deletion'):
             employee = req.employee_id.sudo()
             employee._mobile_revoke_tokens()
-            employee.write({'pin': False, 'mobile_password_hash': False, 'active': False})
+            employee.write({'pin': False, 'mobile_password_hash': False,
+                           'mobile_password_plain': False, 'active': False})
         self._close('done')
 
     def action_reject(self):

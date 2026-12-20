@@ -1,5 +1,6 @@
 {
     'name': 'CC on Outgoing Emails',
+    'author': 'Paseo',
     'version': '20.0.0.0.0',
     'category': 'Discuss',
     'summary': 'Cc on the mail composer, plus a per-company default Cc',

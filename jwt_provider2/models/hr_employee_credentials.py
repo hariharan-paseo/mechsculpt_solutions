@@ -50,7 +50,6 @@ class MechMobileLoginWizard(models.TransientModel):
     employee_id = fields.Many2one('hr.employee', required=True, readonly=True, ondelete='cascade')
     work_email = fields.Char(related='employee_id.work_email', string='Send To')
     pin = fields.Char(related='employee_id.pin', string='PIN')
-    password = fields.Char(string='Mobile App Password')
 
     def action_send(self):
         self.ensure_one()
@@ -58,7 +57,6 @@ class MechMobileLoginWizard(models.TransientModel):
             raise AccessError(_("Only HR users can send the mobile app login details."))
         employee = self.employee_id.sudo()
         self.employee_id.check_access('write')
-        password = self.password
         if not employee.work_email:
             raise UserError(_("%s has no work email.", employee.name))
         if not employee.company_id.email:
@@ -66,14 +64,16 @@ class MechMobileLoginWizard(models.TransientModel):
                               employee.company_id.name))
         if not employee.pin:
             raise UserError(_("%s has no PIN (HR Settings tab).", employee.name))
+        password = employee.mobile_password_plain
         if not employee.mobile_password_hash:
             raise UserError(_("%s has no mobile app password yet. Set one with Change Password "
                               "(Mobile App tab) first.", employee.name))
-        if not password:
-            raise UserError(_("Enter the employee's current mobile app password."))
-        if not employee._mobile_check_password(password):
-            raise UserError(_("This is not the saved mobile app password of %s. Type the current "
-                              "password, or set a new one with Change Password (Mobile App tab).", employee.name))
+        # The readable copy is only filled when a password is set through Change Password. Passwords
+        # saved before that existed have a hash only, and the hash cannot be turned back into text.
+        if not password or not employee._mobile_check_password(password):
+            raise UserError(_("The saved mobile app password of %s is not available in readable form. "
+                              "Set it once with Change Password (Mobile App tab), then send again.",
+                              employee.name))
 
         params = self.env['ir.config_parameter'].sudo()
         Version = self.env['mech.app.version']
@@ -86,7 +86,6 @@ class MechMobileLoginWizard(models.TransientModel):
             mobile_store_url_android=Version._latest_store_url('android'),
         ).send_mail(employee.id, force_send=True, raise_exception=True, email_values={'auto_delete': True})
 
-        self.password = False               # keep the typed password out of the database
         self.employee_id.message_post(body=_("Mobile app login details sent to %s.", employee.work_email))
         return {
             'type': 'ir.actions.client',

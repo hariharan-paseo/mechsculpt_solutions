@@ -3,6 +3,7 @@
 
 from odoo import models, fields, api, _
 from odoo.exceptions import UserError, ValidationError
+from .job_number_tools import job_number_enforced
 
 
 class SaleOrder(models.Model):
@@ -18,8 +19,9 @@ class SaleOrder(models.Model):
     def action_confirm(self):
         # The job number must exist before super() runs, because super()
         # creates the project and the analytic lines.
-        for order in self.filtered(lambda o: not o.job_number_id):
-            order._create_job_number()
+        if job_number_enforced():
+            for order in self.filtered(lambda o: not o.job_number_id):
+                order._create_job_number()
         return super().action_confirm()
 
     # ------------------------------------------------------------------

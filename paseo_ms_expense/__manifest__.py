@@ -1,5 +1,6 @@
 {
     "name": "Expense Custom Fields",
+    "author": "Paseo",
     "version": "20.0.0.0.1",
     "category": "Human Resources/Expenses",
     "summary": "Move custom expense fields from Studio into a custom module",

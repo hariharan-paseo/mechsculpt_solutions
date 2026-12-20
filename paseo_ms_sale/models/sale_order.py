@@ -16,7 +16,7 @@ class SaleOrder(models.Model):
 
     attender= fields.Char(string='Contact Person')
     product_id = fields.Many2one('product.product',string='Product Name')
-    job_number = fields.Char(string='Job Number', copy=False, readonly=True, index=True)
+    job_number = fields.Char(string='Job Number (Legacy)', copy=False, readonly=True, index=True)
     customer_po_number = fields.Char(string='Customer PO Number', copy=False, readonly=True, tracking=True)
 
     def action_open_customer_po_wizard(self):
@@ -67,7 +67,7 @@ class SaleOrder(models.Model):
 class SaleOrderLine(models.Model):
     _inherit = 'sale.order.line'
 
-    product_description = fields.Html(string="Description")
+    product_description = fields.Html(string="Product Description")
 
     @api.onchange('product_id', 'product_template_id')
     def onchange_product_description(self):

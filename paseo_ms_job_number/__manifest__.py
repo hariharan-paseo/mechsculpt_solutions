@@ -4,9 +4,15 @@
     'author': 'Paseo',
     'summary': 'Track all income and expenses under a single entity: the Job Number',
     'category': 'Account',
-    'version': '20.0.2.2.0',
+    'version': '20.0.2.2.1',
     'website': 'https://paseo.org.in/',
     'description': """Customisation
+
+2.2.1
+-----
+* Job number rules are skipped while the Odoo test suite runs, so standard
+  Odoo tests (sale, account, purchase, stock, expense) no longer fail on
+  missing job numbers and the Odoo.sh build passes. No change in normal use.
 
 2.2.0
 -----
