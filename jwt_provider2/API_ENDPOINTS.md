@@ -1190,3 +1190,24 @@ Rules:
 - Nothing on a week off, public holiday or day with leave, or for a flexible schedule.
 - Nothing for employees who switched notifications off in the app or have no registered phone.
 - System parameters: `mech.reminders_enabled` (True / False) and `mech.reminder_lead_minutes` (default 5).
+
+
+---
+
+# New in 20.0.1.16.0
+
+## 60. Notification sound (push, no API call)
+
+Every push Odoo sends has a notification part (title and body), so every push now carries the three fields the app needs to play its own sound instead of the phone's default:
+
+| FCM field | Value |
+|---|---|
+| `android.notification.channel_id` | `general_v2` (the old channel `general` is retired and never sent) |
+| `android.notification.sound` | `mech_chime` |
+| `apns.payload.aps.sound` | `mech_chime.caf` |
+
+`android.priority` is `HIGH`. All `data` values are strings. Data-only pushes are not sent by Odoo, so none needs a sound. Older app builds ignore the new fields and play the default sound.
+
+**Sound per notification type (off by default).** For now every push plays the chime, because on Android 8+ the channel decides the sound and the app has one channel. When product decides, switch on `mech.push_sound_per_type` (System Parameters). The proposed split, in `models/push_sound.py` (`TYPE_SOUND`): `alert` for `rfq_rejected`, `checkin_reminder`, `checkout_reminder`; `success` for `rfq_approved`, `rfq_extension_approved`, `overtime_approved`, `leave_approved`; `pop` for `rfq_lost`, `rfq_extension_refused`, `overtime_rejected`, `leave_rejected`; chime for everything else. iPhones then play the per-type sound at once. Android needs a channel per sound from the app team: save its name in `mech.push_channel_alert`, `mech.push_channel_success` or `mech.push_channel_pop`; until set, those pushes stay on `general_v2` (chime).
+
+Settings > Mobile App > Test connection now also lets FCM validate these fields.

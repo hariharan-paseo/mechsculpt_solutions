@@ -2,6 +2,8 @@
 from odoo import _, fields, models
 from odoo.exceptions import AccessError
 
+from .push_sound import platform_blocks, sound_settings
+
 
 class ResConfigSettings(models.TransientModel):
     _inherit = 'res.config.settings'
@@ -55,7 +57,10 @@ class ResConfigSettings(models.TransientModel):
         """Sign in to Google and let FCM validate a message without delivering it."""
         account = self.env['mech.fcm.credential']._mech_send_one(
             {'topic': 'odoo-setup-test',
-             'notification': {'title': "Setup test", 'body': "Odoo can reach FCM"}}, validate_only=True)
+             'notification': {'title': "Setup test", 'body': "Odoo can reach FCM"},
+             # FCM also checks the sound fields (a wrong field name fails here, not on the phone)
+             **platform_blocks('other', sound_settings(self.env['ir.config_parameter'].sudo()))},
+            validate_only=True)
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
                 'params': {'type': 'success', 'title': _("Connection OK"),
                            'message': _("Signed in as %s. FCM accepted the test message.", account)}}

@@ -23,6 +23,7 @@ from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import UserError
 
 from .fcm import error_hint
+from .push_sound import platform_blocks, sound_settings
 
 _logger = logging.getLogger(__name__)
 
@@ -108,15 +109,16 @@ NOTIFICATION_TYPES = [
 ]
 
 
-def _push_message(token, title, body, data=None):
+def _push_message(token, title, body, data=None, event=None, sound_cfg=None):
+    """FCM HTTP v1 message. Every push has a notification part, so it always names the app's own sound
+    (channel_id, android sound and aps sound, see push_sound.py). Every data value must be a string."""
     message = {
         'token': token,
         'notification': {'title': title, 'body': body or ''},
-        'android': {'priority': 'high', 'notification': {'sound': 'default'}},
-        'apns': {'payload': {'aps': {'sound': 'default'}}},
+        **platform_blocks(event or (data or {}).get('type'), sound_cfg),
     }
     if data:
-        message['data'] = data
+        message['data'] = {k: '' if v is None else str(v) for k, v in data.items()}
     return message
 
 
@@ -178,8 +180,10 @@ class MechMobileDevice(models.Model):
         Fcm = self.env['mech.fcm.credential']
         if not Fcm.sudo()._mech_is_enabled():
             raise UserError(_("Push notifications are switched off in Settings > Mobile App."))
+        sound_cfg = sound_settings(self.env['ir.config_parameter'].sudo())
         Fcm._mech_send_one(_push_message(self.push_token, "Test notification",
-                                         "Push notifications from Odoo are working.", {'type': 'other'}))
+                                         "Push notifications from Odoo are working.", {'type': 'other'},
+                                         'other', sound_cfg))
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
                 'params': {'type': 'success', 'message': _("Firebase accepted the test message.")}}
 
@@ -265,6 +269,7 @@ class MechMobileNotification(models.Model):
         Fcm = self.env['mech.fcm.credential'].sudo()
         enabled = Fcm._mech_is_enabled()
         info = Fcm._mech_info() if enabled else None
+        sound_cfg = sound_settings(self.env['ir.config_parameter'].sudo())
         Device = self.env['mech.mobile.device'].sudo()
         for notification in self.filtered(lambda n: n.push_state == 'pending'):
             employee = notification.employee_id
@@ -292,7 +297,8 @@ class MechMobileNotification(models.Model):
             data['notification_id'] = str(notification.id)
             sent, errors = 0, []
             for device in devices:
-                message = _push_message(device.push_token, notification.title, notification.body, data)
+                message = _push_message(device.push_token, notification.title, notification.body, data,
+                                        notification.notification_type, sound_cfg)
                 try:
                     response = Fcm._mech_post(info, access_token, message)
                 except requests.RequestException as exc:

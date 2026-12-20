@@ -8,4 +8,13 @@
         <field name="key">mech.fcm_project_id</field>
         <field name="value">mechsculpt-d7340</field>
     </record>
+    <!-- Notification sound (20.0.1.16.0, see models/push_sound.py) -->
+    <record id="param_push_channel_id" model="ir.config_parameter">
+        <field name="key">mech.push_channel_id</field>
+        <field name="value">general_v2</field>
+    </record>
+    <record id="param_push_sound_per_type" model="ir.config_parameter">
+        <field name="key">mech.push_sound_per_type</field>
+        <field name="value">False</field>
+    </record>
 </odoo>

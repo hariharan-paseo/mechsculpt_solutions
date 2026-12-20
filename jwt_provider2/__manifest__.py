@@ -17,6 +17,8 @@
          - 20.0.1.15.0: break / permission requests take the project of the job sent by the app,
            attendance / overtime report by e-mail (PDF or Excel), push reminders 5 minutes before
            shift start (check-in) and shift end (check-out)
+         - 20.0.1.16.0: every push names the app's own sound (channel general_v2, mech_chime / mech_chime.caf),
+           optional sound per notification type
     """,
 
     'author': "qnts",
@@ -24,7 +26,7 @@
     'license': 'LGPL-3',
 
     'category': 'Uncategorized',
-    'version': '20.0.1.15.0',
+    'version': '20.0.1.16.0',
 
     'depends': ['web', 'base_setup', 'auth_signup', 'mail', 'hr', 'hr_attendance', 'hr_holidays', 'hr_payroll', 'crm', 'paseo_ms_hrms', 'paseo_ms_target'],
 
