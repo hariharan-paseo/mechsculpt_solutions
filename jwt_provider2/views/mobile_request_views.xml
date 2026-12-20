@@ -16,6 +16,9 @@
                 <field name="mobile_password_set" readonly="1"/>
                 <button name="action_mobile_change_password" type="object" string="Change Password"
                         class="btn btn-secondary" colspan="2"/>
+                <button name="action_send_mobile_app_password" type="object" string="Send App Login Details"
+                        class="btn btn-secondary" colspan="2"
+                        confirm="This makes a NEW mobile app password and e-mails it, with the PIN, to the work email (HR in Cc). The employee is signed out of the app. Continue?"/>
               </group>
               <group string="PIN Login">
                 <div class="text-muted" colspan="2">

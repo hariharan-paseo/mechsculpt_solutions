@@ -3,6 +3,7 @@
 from . import res_users
 from . import access_token
 from . import hr_employee
+from . import hr_employee_credentials
 from . import mobile_password_wizard
 from . import mobile_request
 from . import account_analytic_line

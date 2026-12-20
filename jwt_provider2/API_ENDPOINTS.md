@@ -1220,3 +1220,18 @@ Every push Odoo sends has a notification part (title and body), so every push no
 The channel ids `alert_v2`, `success_v2` and `pop_v2` are my proposal following `general_v2`: they must match what the app team creates (change them in the system parameters if different). A phone whose app lacks a channel plays the app's default channel.
 
 Settings > Mobile App > Test connection now also lets FCM validate these fields.
+
+
+---
+
+# New in 20.0.1.17.0
+
+## 61. Send app login details (Odoo button, no API call)
+
+Employee form > Mobile App tab > **Send App Login Details** (also Actions in the employee list, HR users only). It makes a NEW random 10-character mobile app password, e-mails it with the PIN, saves its hash and signs the employee out of the app. Pressing it again makes another new password. The mail is sent first and at once: if the mail server refuses it, the old password still works.
+
+E-mail template "Mobile App: login details" (Settings > Technical > Email Templates, kept on upgrades):
+- From: the company e-mail. To: the employee's work e-mail. Cc: system parameter `mech.hr_contact_email` (also shown as "Contact HR" in the footer).
+- Option A: employee's company name and the attendance PIN. Option B: work e-mail and the new mobile app password.
+- App Store / Google Play buttons use the Store URL of the newest published release per platform in Mobile App Versions (highest version, then build number). A platform without a published release that has a Store URL shows no button.
+- Needs a work e-mail on the employee and an e-mail address on the company. The password is not stored anywhere except as a hash; the sent mail is deleted, but the Cc copy stays in the HR mailbox.

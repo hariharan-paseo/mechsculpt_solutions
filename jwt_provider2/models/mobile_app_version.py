@@ -86,6 +86,14 @@ class MechAppVersion(models.Model):
                                   order='build_number desc', limit=1)
 
     @api.model
+    def _latest_store_url(self, platform):
+        '''Store link of the newest published release (highest version, then build) that has one.'''
+        releases = self.sudo().search([('platform', '=', platform), ('published', '=', True),
+                                       ('store_url', '!=', False)])
+        best = max(releases, key=lambda r: (version_key(r.version_name), r.build_number), default=None)
+        return (best.store_url or '').strip() if best else ''
+
+    @api.model
     def _update_info(self, platform, build=None, version=None):
         '''
         What the app needs to decide on an update dialog.
