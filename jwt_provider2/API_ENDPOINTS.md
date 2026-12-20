@@ -1208,6 +1208,15 @@ Every push Odoo sends has a notification part (title and body), so every push no
 
 `android.priority` is `HIGH`. All `data` values are strings. Data-only pushes are not sent by Odoo, so none needs a sound. Older app builds ignore the new fields and play the default sound.
 
-**Sound per notification type (off by default).** For now every push plays the chime, because on Android 8+ the channel decides the sound and the app has one channel. When product decides, switch on `mech.push_sound_per_type` (System Parameters). The proposed split, in `models/push_sound.py` (`TYPE_SOUND`): `alert` for `rfq_rejected`, `checkin_reminder`, `checkout_reminder`; `success` for `rfq_approved`, `rfq_extension_approved`, `overtime_approved`, `leave_approved`; `pop` for `rfq_lost`, `rfq_extension_refused`, `overtime_rejected`, `leave_rejected`; chime for everything else. iPhones then play the per-type sound at once. Android needs a channel per sound from the app team: save its name in `mech.push_channel_alert`, `mech.push_channel_success` or `mech.push_channel_pop`; until set, those pushes stay on `general_v2` (chime).
+**Sound and channel per notification type.** On Android 8+ the channel decides the sound, so each sound has its own channel (the app must create them). Switch: `mech.push_sound_per_type` (default True; False = chime on `general_v2` for every push). The split is in `models/push_sound.py` (`TYPE_SOUND`):
+
+| Sound | Android channel (system parameter) | Android sound | iPhone sound | Types |
+|---|---|---|---|---|
+| chime | `general_v2` (`mech.push_channel_id`) | `mech_chime` | `mech_chime.caf` | everything else, test push |
+| alert | `alert_v2` (`mech.push_channel_alert`) | `mech_alert` | `mech_alert.caf` | `rfq_rejected`, `checkin_reminder`, `checkout_reminder` |
+| success | `success_v2` (`mech.push_channel_success`) | `mech_success` | `mech_success.caf` | `rfq_approved`, `rfq_extension_approved`, `overtime_approved`, `leave_approved` |
+| pop | `pop_v2` (`mech.push_channel_pop`) | `mech_pop` | `mech_pop.caf` | `rfq_lost`, `rfq_extension_refused`, `overtime_rejected`, `leave_rejected` |
+
+The channel ids `alert_v2`, `success_v2` and `pop_v2` are my proposal following `general_v2`: they must match what the app team creates (change them in the system parameters if different). A phone whose app lacks a channel plays the app's default channel.
 
 Settings > Mobile App > Test connection now also lets FCM validate these fields.

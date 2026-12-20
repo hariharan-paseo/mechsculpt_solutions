@@ -18,7 +18,7 @@
            attendance / overtime report by e-mail (PDF or Excel), push reminders 5 minutes before
            shift start (check-in) and shift end (check-out)
          - 20.0.1.16.0: every push names the app's own sound (channel general_v2, mech_chime / mech_chime.caf),
-           optional sound per notification type
+           one channel + sound per notification type (general_v2, alert_v2, success_v2, pop_v2)
     """,
 
     'author': "qnts",

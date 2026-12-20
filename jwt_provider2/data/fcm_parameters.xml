@@ -15,6 +15,18 @@
     </record>
     <record id="param_push_sound_per_type" model="ir.config_parameter">
         <field name="key">mech.push_sound_per_type</field>
-        <field name="value">False</field>
+        <field name="value">True</field>
+    </record>
+    <record id="param_push_channel_alert" model="ir.config_parameter">
+        <field name="key">mech.push_channel_alert</field>
+        <field name="value">alert_v2</field>
+    </record>
+    <record id="param_push_channel_success" model="ir.config_parameter">
+        <field name="key">mech.push_channel_success</field>
+        <field name="value">success_v2</field>
+    </record>
+    <record id="param_push_channel_pop" model="ir.config_parameter">
+        <field name="key">mech.push_channel_pop</field>
+        <field name="value">pop_v2</field>
     </record>
 </odoo>
