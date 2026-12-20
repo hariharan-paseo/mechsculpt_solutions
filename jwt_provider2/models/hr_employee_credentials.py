@@ -2,7 +2,7 @@
 """
 "Send App Login Details" (new in 20.0.1.17.0).
 
-Employee form > Mobile App tab (and Actions in the employee list). For each employee it
+Employee form header (and Actions in the employee list). For each employee it
     1. makes a new random mobile app password,
     2. e-mails the template "Mobile App: login details" (data/mobile_credentials_mail.xml):
        from the company e-mail, to the employee's work e-mail, Cc the HR address

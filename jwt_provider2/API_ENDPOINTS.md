@@ -1228,7 +1228,7 @@ Settings > Mobile App > Test connection now also lets FCM validate these fields.
 
 ## 61. Send app login details (Odoo button, no API call)
 
-Employee form > Mobile App tab > **Send App Login Details** (also Actions in the employee list, HR users only). It makes a NEW random 10-character mobile app password, e-mails it with the PIN, saves its hash and signs the employee out of the app. Pressing it again makes another new password. The mail is sent first and at once: if the mail server refuses it, the old password still works.
+Employee form, button **Send App Login Details** in the header (top of the record) (also Actions in the employee list, HR users only). It makes a NEW random 10-character mobile app password, e-mails it with the PIN, saves its hash and signs the employee out of the app. Pressing it again makes another new password. The mail is sent first and at once: if the mail server refuses it, the old password still works.
 
 E-mail template "Mobile App: login details" (Settings > Technical > Email Templates, kept on upgrades):
 - From: the company e-mail. To: the employee's work e-mail. Cc: system parameter `mech.hr_contact_email` (also shown as "Contact HR" in the footer).
