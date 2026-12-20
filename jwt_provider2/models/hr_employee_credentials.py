@@ -2,82 +2,95 @@
 """
 "Send App Login Details" (new in 20.0.1.17.0).
 
-Employee form header (and Actions in the employee list). For each employee it
-    1. makes a new random mobile app password,
-    2. e-mails the template "Mobile App: login details" (data/mobile_credentials_mail.xml):
-       from the company e-mail, to the employee's work e-mail, Cc the HR address
-       (system parameter mech.hr_contact_email),
-    3. saves the password (only its hash is stored) and signs the employee out of the app.
+Employee form header button. Nothing is generated or changed: the e-mail carries the employee's
+existing PIN and the existing mobile app password.
 
-The e-mail is sent first and right away, so if the mail server refuses it nothing changes: the old
-password keeps working. The password exists only in this e-mail (the mail record is deleted after
-sending), it can't be read back from Odoo. Pressing the button again makes a new one.
+Odoo keeps only a hash of the app password, so it can't be read back. The button therefore opens a
+small window where HR types the employee's current app password. It is checked against the saved
+hash: a wrong one is refused, so the e-mail can never carry a password that does not work. Then the
+template "Mobile App: login details" (data/mobile_credentials_mail.xml) is sent:
+    From the company e-mail, To the employee's work e-mail, Cc the HR address (mech.hr_contact_email).
+The typed password is not saved (the window is cleared) and the sent mail is deleted afterwards.
+The employee stays signed in, the PIN and the password stay as they are.
 
-The e-mail shows the store buttons of the newest published build of each platform in
-Employees > Configuration > Mobile App Versions (highest version, then build number, with a Store URL).
+The store buttons use the newest published release of each platform in Employees > Configuration >
+Mobile App Versions (highest version, then build number, with a Store URL).
 """
-import secrets
-
-from odoo import _, api, models
+from odoo import _, fields, models
 from odoo.exceptions import AccessError, UserError
 
 HR_EMAIL_PARAM = 'mech.hr_contact_email'
-PASSWORD_LENGTH = 10
-# no look-alikes (0 O 1 l I), easy to type on a phone
-PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
-
-
-def generate_mobile_password(length=PASSWORD_LENGTH):
-    while True:
-        password = ''.join(secrets.choice(PASSWORD_ALPHABET) for _i in range(length))
-        if (any(c.isupper() for c in password) and any(c.islower() for c in password)
-                and any(c.isdigit() for c in password)):
-            return password
 
 
 class HrEmployee(models.Model):
     _inherit = 'hr.employee'
 
     def action_send_mobile_app_password(self):
+        """Header button: opens the window that asks for the current app password."""
         if not self.env.user.has_group('hr.group_hr_user'):
             raise AccessError(_("Only HR users can send the mobile app login details."))
+        self.ensure_one()
         self.check_access('write')
-        employees = self.sudo()
+        wizard = self.env['mech.mobile.login.wizard'].create({'employee_id': self.id})
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _("Send App Login Details"),
+            'res_model': wizard._name,
+            'res_id': wizard.id,
+            'view_mode': 'form',
+            'target': 'new',
+        }
 
-        problems = []
-        for employee in employees:
-            if not employee.work_email:
-                problems.append(_("%s has no work email.", employee.name))
-            if not employee.company_id.email:
-                problems.append(_("The company %s has no email address (it is the sender).",
-                                  employee.company_id.name))
-        if problems:
-            raise UserError('\n'.join(dict.fromkeys(problems)))
 
-        template = self.env.ref('jwt_provider2.mail_template_mobile_app_login').sudo()
+class MechMobileLoginWizard(models.TransientModel):
+    _name = 'mech.mobile.login.wizard'
+    _description = 'Send App Login Details'
+    _transient_max_hours = 0.2
+
+    employee_id = fields.Many2one('hr.employee', required=True, readonly=True, ondelete='cascade')
+    work_email = fields.Char(related='employee_id.work_email', string='Send To')
+    pin = fields.Char(related='employee_id.pin', string='PIN')
+    password = fields.Char(string='Mobile App Password')
+
+    def action_send(self):
+        self.ensure_one()
+        if not self.env.user.has_group('hr.group_hr_user'):
+            raise AccessError(_("Only HR users can send the mobile app login details."))
+        employee = self.employee_id.sudo()
+        self.employee_id.check_access('write')
+        password = self.password
+        if not employee.work_email:
+            raise UserError(_("%s has no work email.", employee.name))
+        if not employee.company_id.email:
+            raise UserError(_("The company %s has no email address (it is the sender).",
+                              employee.company_id.name))
+        if not employee.pin:
+            raise UserError(_("%s has no PIN (HR Settings tab).", employee.name))
+        if not employee.mobile_password_hash:
+            raise UserError(_("%s has no mobile app password yet. Set one with Change Password "
+                              "(Mobile App tab) first.", employee.name))
+        if not password:
+            raise UserError(_("Enter the employee's current mobile app password."))
+        if not employee._mobile_check_password(password):
+            raise UserError(_("This is not the saved mobile app password of %s. Type the current "
+                              "password, or set a new one with Change Password (Mobile App tab).", employee.name))
+
         params = self.env['ir.config_parameter'].sudo()
         Version = self.env['mech.app.version']
-        context = {
-            'mobile_hr_email': (params.get_str(HR_EMAIL_PARAM) or '').strip(),
-            'mobile_base_url': (params.get_str('web.base.url') or '').rstrip('/'),
-            'mobile_store_url_ios': Version._latest_store_url('ios'),
-            'mobile_store_url_android': Version._latest_store_url('android'),
-        }
-        for employee in employees:
-            password = generate_mobile_password()
-            # sent now; an error here stops everything and nothing is changed
-            template.with_context(mobile_app_password=password, **context).send_mail(
-                employee.id, force_send=True, raise_exception=True, email_values={'auto_delete': True})
-            employee._mobile_set_password(password)
-            employee._mobile_revoke_tokens()
-            self.browse(employee.id).message_post(body=_(
-                "Mobile app login details sent to %(email)s (a new password was generated).",
-                email=employee.work_email))
+        template = self.env.ref('jwt_provider2.mail_template_mobile_app_login').sudo()
+        template.with_context(
+            mobile_app_password=password,
+            mobile_hr_email=(params.get_str(HR_EMAIL_PARAM) or '').strip(),
+            mobile_base_url=(params.get_str('web.base.url') or '').rstrip('/'),
+            mobile_store_url_ios=Version._latest_store_url('ios'),
+            mobile_store_url_android=Version._latest_store_url('android'),
+        ).send_mail(employee.id, force_send=True, raise_exception=True, email_values={'auto_delete': True})
+
+        self.password = False               # keep the typed password out of the database
+        self.employee_id.message_post(body=_("Mobile app login details sent to %s.", employee.work_email))
         return {
             'type': 'ir.actions.client',
             'tag': 'display_notification',
-            'params': {
-                'type': 'success',
-                'message': _("Login details sent to %s.", ', '.join(employees.mapped('name'))),
-            },
+            'params': {'type': 'success', 'message': _("Login details sent to %s.", employee.work_email),
+                       'next': {'type': 'ir.actions.act_window_close'}},
         }

@@ -1228,10 +1228,10 @@ Settings > Mobile App > Test connection now also lets FCM validate these fields.
 
 ## 61. Send app login details (Odoo button, no API call)
 
-Employee form, button **Send App Login Details** in the header (top of the record) (also Actions in the employee list, HR users only). It makes a NEW random 10-character mobile app password, e-mails it with the PIN, saves its hash and signs the employee out of the app. Pressing it again makes another new password. The mail is sent first and at once: if the mail server refuses it, the old password still works.
+Employee form, button **Send App Login Details** in the header (HR users only, saved active employee). Nothing is generated or changed: the e-mail carries the employee's existing PIN and existing mobile app password. Odoo keeps only a hash of the app password, so the button opens a window where HR types the current password; it is checked against the saved hash (a wrong one is refused) and is not stored. The employee stays signed in. Needs a PIN, a saved app password, a work e-mail on the employee and an e-mail address on the company.
 
 E-mail template "Mobile App: login details" (Settings > Technical > Email Templates, kept on upgrades):
 - From: the company e-mail. To: the employee's work e-mail. Cc: system parameter `mech.hr_contact_email` (also shown as "Contact HR" in the footer).
-- Option A: employee's company name and the attendance PIN. Option B: work e-mail and the new mobile app password.
+- Option A: employee's company name and the attendance PIN. Option B: work e-mail and the mobile app password.
 - App Store / Google Play buttons use the Store URL of the newest published release per platform in Mobile App Versions (highest version, then build number). A platform without a published release that has a Store URL shows no button.
-- Needs a work e-mail on the employee and an e-mail address on the company. The password is not stored anywhere except as a hash; the sent mail is deleted, but the Cc copy stays in the HR mailbox.
+- The sent mail is deleted, but the Cc copy stays in the HR mailbox and contains the password.

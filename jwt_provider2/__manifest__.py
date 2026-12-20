@@ -19,7 +19,7 @@
            shift start (check-in) and shift end (check-out)
          - 20.0.1.16.0: every push names the app's own sound (channel general_v2, mech_chime / mech_chime.caf),
            one channel + sound per notification type (general_v2, alert_v2, success_v2, pop_v2)
-         - 20.0.1.17.0: employee button "Send App Login Details" (new app password + PIN by e-mail,
+         - 20.0.1.17.0: employee header button "Send App Login Details" (existing PIN + app password by e-mail,
            template data/mobile_credentials_mail.xml)
     """,
 
