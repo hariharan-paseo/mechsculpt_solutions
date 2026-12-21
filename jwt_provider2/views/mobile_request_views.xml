@@ -31,7 +31,7 @@
             </group>
             <group string="Menu Privileges (menus shown in the app)">
               <group>
-                <field name="mobile_menu_crm"/>
+                <field name="mobile_menu_crm" string="CRM"/>
                 <field name="mobile_menu_leave"/>
                 <field name="mobile_menu_expense"/>
               </group>
