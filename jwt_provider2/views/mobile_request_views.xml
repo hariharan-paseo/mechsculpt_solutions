@@ -29,6 +29,19 @@
                 </div>
               </group>
             </group>
+            <group string="Menu Privileges (menus shown in the app)">
+              <group>
+                <field name="mobile_menu_crm"/>
+                <field name="mobile_menu_leave"/>
+                <field name="mobile_menu_expense"/>
+              </group>
+              <group>
+                <field name="mobile_menu_overtime"/>
+                <field name="mobile_menu_payslip"/>
+                <field name="mobile_menu_attendance"/>
+                <field name="mobile_menu_notices"/>
+              </group>
+            </group>
             <group string="App Preferences (set by the employee)">
               <group>
                 <field name="mobile_notifications_enabled"/>

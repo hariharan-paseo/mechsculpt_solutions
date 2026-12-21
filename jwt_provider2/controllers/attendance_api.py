@@ -1,4 +1,5 @@
 
+import math
 from datetime import datetime
 
 from odoo import http, fields
@@ -39,6 +40,52 @@ def _parse_datetime(value):
     return False
 
 
+def _to_coordinate(value, name, limit):
+    """float(value) within +-limit, else a ValueError carrying the API message."""
+    if isinstance(value, bool):
+        raise ValueError('%s must be a number' % name)
+    try:
+        number = float(str(value).strip())
+    except (TypeError, ValueError):
+        raise ValueError('%s must be a number' % name)
+    if not math.isfinite(number) or abs(number) > limit:
+        raise ValueError('%s must be between -%d and %d' % (name, limit, limit))
+    return number
+
+
+def _parse_coordinates(kw):
+    """
+    Latitude / longitude sent by the app (both optional, but together).
+
+    Accepted keys: latitude / longitude (also lat / lng / long).
+    Returns (latitude, longitude, error_message):
+      - nothing sent         -> (None, None, None)
+      - valid pair           -> (lat, lng, None)
+      - invalid / half pair  -> (None, None, 'message')
+    """
+    def pick(*names):
+        for name in names:
+            value = kw.get(name)
+            if value not in (None, ''):
+                return value
+        return None
+
+    raw_lat = pick('latitude', 'lat')
+    raw_lng = pick('longitude', 'lng', 'long')
+
+    if raw_lat is None and raw_lng is None:
+        return None, None, None
+    if raw_lat is None or raw_lng is None:
+        return None, None, 'latitude and longitude must be sent together'
+
+    try:
+        return (_to_coordinate(raw_lat, 'latitude', 90),
+                _to_coordinate(raw_lng, 'longitude', 180),
+                None)
+    except ValueError as exc:
+        return None, None, str(exc)
+
+
 class MechAttendanceAPI(http.Controller):
 
     @http.route(
@@ -77,6 +124,11 @@ class MechAttendanceAPI(http.Controller):
             return _response(False, 400, {
                 'message': 'Invalid check_in_type. Allowed values: customer_site, office, home'
             })
+
+        # Optional GPS position of the check-in / check-out
+        latitude, longitude, coord_error = _parse_coordinates(kw)
+        if coord_error:
+            return _response(False, 400, {'message': coord_error})
 
         # the employee comes from the access token only (email or PIN login)
         _record, employee, error = _current_employee(kw)
@@ -129,6 +181,9 @@ class MechAttendanceAPI(http.Controller):
                 'job_id': job.id if job else False,
                 'check_in_type': check_in_type,
             }
+            if latitude is not None:
+                # standard hr.attendance fields
+                vals.update({'in_latitude': latitude, 'in_longitude': longitude})
 
             att = Attendance.create(vals)
 
@@ -145,6 +200,8 @@ class MechAttendanceAPI(http.Controller):
                 'check_in_type': att.check_in_type,
                 'job_id': att.job_id.id if att.job_id else None,
                 'job_name': att.job_id.name if att.job_id else None,
+                'latitude': att.in_latitude if latitude is not None else None,
+                'longitude': att.in_longitude if latitude is not None else None,
             })
 
         # ================= CHECK OUT =================
@@ -165,6 +222,10 @@ class MechAttendanceAPI(http.Controller):
         if job:
             write_vals['job_id'] = job.id
 
+        if latitude is not None:
+            # standard hr.attendance fields
+            write_vals.update({'out_latitude': latitude, 'out_longitude': longitude})
+
         open_att.write(write_vals)
 
         return _response(True, 200, {
@@ -184,4 +245,6 @@ class MechAttendanceAPI(http.Controller):
             'check_in_type': open_att.check_in_type,
             'job_id': open_att.job_id.id if open_att.job_id else None,
             'job_name': open_att.job_id.name if open_att.job_id else None,
+            'latitude': open_att.out_latitude if latitude is not None else None,
+            'longitude': open_att.out_longitude if latitude is not None else None,
         })

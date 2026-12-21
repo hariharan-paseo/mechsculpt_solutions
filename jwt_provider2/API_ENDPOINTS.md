@@ -1235,3 +1235,32 @@ E-mail template "Mobile App: login details" (Settings > Technical > Email Templa
 - Option A: employee's company name and the attendance PIN. Option B: work e-mail and the mobile app password.
 - App Store / Google Play buttons use the Store URL of the newest published release per platform in Mobile App Versions (highest version, then build number). A platform without a published release that has a Store URL shows no button.
 - The sent mail is deleted, but the Cc copy stays in the HR mailbox and contains the password.
+
+---
+
+## 54. Check-in / check-out coordinates and menu privileges (20.0.1.22.0)
+
+### Latitude / longitude on `POST /api/mech/attendance`
+
+Send `latitude` and `longitude` (numbers or numeric strings; `lat` / `lng` / `long` also accepted) in the JSON body of a check-in **or** check-out.
+
+| Type | Stored in (standard Odoo fields) |
+|---|---|
+| `check_in` | `in_latitude`, `in_longitude` |
+| `check_out` | `out_latitude`, `out_longitude` |
+
+- Both are optional, but must be sent together. Only one of them, a non-number, a latitude outside -90..90 or a longitude outside -180..180 gives `400` and nothing is saved.
+- The success response now has `latitude` and `longitude` (the values saved, `null` when none were sent).
+
+### `GET /api/mech/menu-privileges`
+
+`Authorization: Bearer <employee accessToken>`. The employee comes from the token only.
+
+```json
+{ "success": true, "statusCode": 200,
+  "data": { "message": "Menu privileges fetched successfully",
+            "crm": true, "leave": false, "expense": false, "overtime": false,
+            "payslip": false, "my_attendances": true, "notices": true } }
+```
+
+Set per employee on Employee › Mobile App › Menu Privileges. `my_attendances` and `notices` are on by default; `crm` follows the employee's `is_salesperson` (and can be changed by hand); `leave`, `expense`, `overtime` and `payslip` are off until HR switches them on. Missing / invalid token: `401`.

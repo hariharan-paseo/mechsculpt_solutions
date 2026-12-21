@@ -25,3 +25,4 @@ from . import api_attachments
 from . import api_home
 from . import api_notifications
 from . import api_report
+from . import api_menu_privileges

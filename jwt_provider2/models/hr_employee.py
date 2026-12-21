@@ -56,6 +56,39 @@ class HrEmployee(models.Model):
     mobile_device_ids = fields.One2many('mech.mobile.device', 'employee_id', string='App Devices',
                                         groups='hr.group_hr_user')
 
+    # ---- Mobile app menu privileges (Employee > Mobile App tab) - new in 20.0.1.22.0 ----
+    # Which tiles / menus the app shows for this employee.
+    # Read by GET /api/mech/menu-privileges.
+    mobile_menu_crm = fields.Boolean(
+        string='CRM', compute='_compute_mobile_menu_crm', store=True, readonly=False,
+        precompute=True,
+        help="Follows 'Is Salesperson' on the employee; HR can still switch it by hand.")
+    mobile_menu_leave = fields.Boolean(string='Leave', default=False)
+    mobile_menu_expense = fields.Boolean(string='Expense', default=False)
+    mobile_menu_overtime = fields.Boolean(string='Overtime', default=False)
+    mobile_menu_payslip = fields.Boolean(string='Payslip', default=False)
+    mobile_menu_attendance = fields.Boolean(string='My Attendances', default=True)
+    mobile_menu_notices = fields.Boolean(string='Notices', default=True)
+
+    @api.depends('is_crm_salesperson')
+    def _compute_mobile_menu_crm(self):
+        for employee in self:
+            employee.mobile_menu_crm = bool(employee.is_crm_salesperson)
+
+    def _mobile_menu_privileges(self):
+        """Menu booleans sent to the app (same keys as GET /api/mech/menu-privileges)."""
+        self.ensure_one()
+        employee = self.sudo()
+        return {
+            'crm': employee.mobile_menu_crm,
+            'leave': employee.mobile_menu_leave,
+            'expense': employee.mobile_menu_expense,
+            'overtime': employee.mobile_menu_overtime,
+            'payslip': employee.mobile_menu_payslip,
+            'my_attendances': employee.mobile_menu_attendance,
+            'notices': employee.mobile_menu_notices,
+        }
+
     @api.depends('mobile_password_hash')
     def _compute_mobile_password_set(self):
         for employee in self:
