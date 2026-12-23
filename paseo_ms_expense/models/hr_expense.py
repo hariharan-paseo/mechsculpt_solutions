@@ -11,7 +11,7 @@ class HrExpense(models.Model):
         ('gst', 'GST'),
         ('non_gst', 'Non-GST'),
     ],
-    string='GST Status',
+    string='GST-Status',
     default='non_gst',
 )
     
