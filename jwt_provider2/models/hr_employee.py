@@ -63,7 +63,7 @@ class HrEmployee(models.Model):
         string='CRM', compute='_compute_mobile_menu_crm', store=True, readonly=False,
         precompute=True,
         help="Follows 'Is Salesperson' on the employee; HR can still switch it by hand.")
-    mobile_menu_leave = fields.Boolean(string='Leave', default=False)
+    mobile_menu_leave = fields.Boolean(string='Leave Menu', default=False)
     mobile_menu_expense = fields.Boolean(string='Expense', default=False)
     mobile_menu_overtime = fields.Boolean(string='Overtime', default=False)
     mobile_menu_payslip = fields.Boolean(string='Payslip', default=False)

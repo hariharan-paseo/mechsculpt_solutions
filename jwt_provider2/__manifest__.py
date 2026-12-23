@@ -34,12 +34,12 @@
     'license': 'LGPL-3',
 
     'category': 'Uncategorized',
-    'version': '20.0.1.22.0',
+    'version': '20.0.1.22.1',
 
     'depends': ['web', 'base_setup', 'auth_signup', 'mail', 'hr', 'hr_attendance', 'hr_holidays', 'hr_payroll', 'crm', 'paseo_ms_hrms', 'paseo_ms_target', 'paseo_ms_job_number'],
 
     'external_dependencies': {
-        'python': ['jwt', 'cryptography', 'requests'],
+        'python': ['PyJWT', 'cryptography', 'requests'],
     },
     'data': [
         'security/ir.access.csv',

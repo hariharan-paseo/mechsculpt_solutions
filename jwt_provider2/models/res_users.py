@@ -12,7 +12,7 @@ class Users(models.Model):
         inverse_name='user_id',
     )
 
-    avatar = fields.Char(compute='_compute_avatar')
+    avatar = fields.Char(string='Avatar URL', compute='_compute_avatar')
 
     def _login(self, credential, user_agent_env):
         try:
