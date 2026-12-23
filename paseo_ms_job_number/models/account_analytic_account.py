@@ -11,6 +11,7 @@ class AccountAnalyticAccount(models.Model):
         [
             ('draft', 'In use'),
             ('done', 'Done'),
+            ('cancel','Cancel'),
         ], default="draft", string="state", copy=False)
 
     user_id = fields.Many2one(
