@@ -29,6 +29,9 @@ class AccountAnalyticAccount(models.Model):
     def action_set_in_use(self):
         self.write({'state': 'draft'})
 
+    def action_set_in_cancel(self):
+            self.write({'state': 'cancel'})    
+
     @api.model
     def _job_number_plan_ids(self, companies=None):
         """Ids of the job number plans, of ``companies`` if given.
