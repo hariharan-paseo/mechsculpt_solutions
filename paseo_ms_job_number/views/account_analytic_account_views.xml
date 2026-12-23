@@ -13,7 +13,7 @@
                             class="btn-primary" invisible="state != 'draft'"/>
                     <button name="action_set_in_use" string="Set to In Use" type="object"
                             invisible="state != 'done'"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,done"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,done,cancel"/>
                 </header>
             </xpath>
             <xpath expr="//sheet" position="inside">
