@@ -9,12 +9,13 @@
         <field name="arch" type="xml">
             <xpath expr="//sheet" position="before">
                 <header>
-                    <button name="action_set_done" string="Mark as Done" type="object"
-                            class="btn-primary" invisible="state != 'draft'"/>
-                    <button name="action_set_in_use" string="Set to In Use" type="object"
-                            invisible="state != 'done'"/>
-                    <button name="action_set_in_cancel" string="Mark as Cancel" type="object"
-                            invisible="state != 'done'"/>
+                <button name="action_set_done" string="Mark as Done" type="object"
+                        class="btn-primary" invisible="state != 'draft'"/>
+                <button name="action_set_in_use" string="Set to In Use" type="object"
+                        class="btn-primary" invisible="state != 'done'"/>
+                <button name="action_set_in_cancel" string="Cancel" type="object"
+                        invisible="state not in ('draft', 'done')"
+                        confirm="Are you sure you want to cancel this record?"/>
                             
                     <field name="state" widget="statusbar" statusbar_visible="draft,done,cancel"/>
                 </header>
