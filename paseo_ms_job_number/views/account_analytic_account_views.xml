@@ -38,6 +38,7 @@
                 <separator/>
                 <filter string="In Use" name="state_draft" domain="[('state', '=', 'draft')]"/>
                 <filter string="Done" name="state_done" domain="[('state', '=', 'done')]"/>
+                <filter string="Cancel" name="state_cancel" domain="[('state', '=', 'cancel')]"/>
                 <separator/>
                 <filter string="My Job Numbers" name="my_job_numbers"
                         domain="[('user_id', '=', uid)]"/>
