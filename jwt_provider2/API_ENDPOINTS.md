@@ -1240,6 +1240,18 @@ E-mail template "Mobile App: login details" (Settings > Technical > Email Templa
 
 ## 54. Check-in / check-out coordinates and menu privileges (20.0.1.22.0)
 
+### `job_id` on `POST /api/mech/attendance` (changed in 20.0.1.23.0)
+
+`job_id` is now the **database id** of the job order, as a JSON integer (the `id` from the job list, section 8). The job name is no longer accepted.
+
+```json
+{ "jsonrpc": "2.0", "params": { "type": "check_in", "check_in_type": "customer_site", "job_id": 12 } }
+```
+
+- Optional. Leave it out (or send `null`, `false` or `0`) when there is no job.
+- On check-in it is saved on the new attendance. On check-out it replaces the job of the open attendance; without it, the check-in job is kept.
+- A string (`"12"`, `"JO-0012"`), decimal or negative value gives `400`. An unknown id, or a job of another company, gives `404`. Nothing is saved in either case.
+
 ### Latitude / longitude on `POST /api/mech/attendance`
 
 Send `latitude` and `longitude` (numbers or numeric strings; `lat` / `lng` / `long` also accepted) in the JSON body of a check-in **or** check-out.

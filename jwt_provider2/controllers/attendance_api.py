@@ -53,6 +53,23 @@ def _to_coordinate(value, name, limit):
     return number
 
 
+def _parse_job_id(value):
+    """
+    Database id of the job order (account.analytic.account), sent as a JSON integer.
+
+    Returns (job_id, error_message):
+      - nothing sent (missing, null, false, "" or 0) -> (None, None)
+      - positive integer                             -> (id, None)
+      - anything else, including "12"                -> (None, 'message')
+    """
+    if value is None or value == '' or (isinstance(value, int) and value == 0):
+        return None, None
+    # bool is a subclass of int, so True has to be rejected explicitly
+    if type(value) is not int or not 0 < value <= 2147483647:
+        return None, 'job_id must be a positive integer'
+    return value, None
+
+
 def _parse_coordinates(kw):
     """
     Latitude / longitude sent by the app (both optional, but together).
@@ -99,7 +116,6 @@ class MechAttendanceAPI(http.Controller):
     def create_attendance(self, **kw):
 
         att_type = (kw.get('type') or 'check_in').strip().lower()
-        job_ref = str(kw.get('job_id') or '').strip()
         check_in_type = (kw.get('check_in_type') or 'office').strip().lower()
 
         check_in_time = (
@@ -125,6 +141,11 @@ class MechAttendanceAPI(http.Controller):
                 'message': 'Invalid check_in_type. Allowed values: customer_site, office, home'
             })
 
+        # Optional job order (database id)
+        job_id, job_error = _parse_job_id(kw.get('job_id'))
+        if job_error:
+            return _response(False, 400, {'message': job_error})
+
         # Optional GPS position of the check-in / check-out
         latitude, longitude, coord_error = _parse_coordinates(kw)
         if coord_error:
@@ -135,16 +156,13 @@ class MechAttendanceAPI(http.Controller):
         if error:
             return _response(False, error.status_code, error.get_json()['data'])
 
-        # Find job order
+        # Find job order by id, within the employee's company
         job = False
 
-        if job_ref:
-            Job = request.env['account.analytic.account'].sudo()
-            job = Job.search([
-                ('name', '=', job_ref),
-            ], limit=1)
+        if job_id:
+            job = request.env['account.analytic.account'].sudo().browse(job_id).exists()
 
-            if not job:
+            if not job or (job.company_id and job.company_id != employee.company_id):
                 return _response(False, 404, {
                     'message': 'Job order not found'
                 })
