@@ -8,6 +8,9 @@ GET  /api/mech/overtime/requests                  "My requests", ?status=pending
 GET  /api/mech/overtime/requests/<id>             one request
 POST /api/mech/overtime/request                   "Request overtime" form
 POST /api/mech/overtime/requests/<id>/withdraw    withdraw a request that is not approved yet
+POST /api/mech/overtime/requests/<id>/update      change a draft / pending request, or send a rejected
+                                                  one again with "resubmit": true (20.0.1.24.0)
+App admins may send "employee_id" with a new request: it is that employee's and approved at once.
 GET  /api/mech/overtime/tasks?job_id=12           tasks of a job for the form (optional field)
 GET  /api/mech/overtime/statement/download        download icon on the card (PDF), same period filters
 POST /api/mech/overtime/statement/email           send icon on the card (PDF by e-mail)
@@ -28,6 +31,7 @@ from odoo.http import request
 
 from .api_mech import _response, _body, _json_api, _pagination, _page_info
 from .api_employee import _current_employee, _input, _iso, _to_bool
+from .api_home import _is_app_admin
 from .api_ess_common import (
     _employee_header, _local_today, _to_local, _to_utc, _parse_date, _parse_hhmm, _hm_display,
     _round, _time_range_display, _day_display, _short_date, _render_pdf, _pdf_response,
@@ -139,7 +143,20 @@ def _ot_data(rec, employee, today):
         'source': rec.source,
         'monthlyList': {'id': monthly.id, 'name': monthly.name, 'state': monthly.state} if monthly else None,
         'canWithdraw': _can_withdraw(rec),
+        'decision': _decision(rec),
         'createdAt': _iso(rec.create_date),
+    }
+
+
+def _decision(rec):
+    '''Who approved or refused the request, None while nobody has.'''
+    if rec.state not in ('approved', 'refused'):
+        return None
+    note = (_field(rec, 'refuse_reason') if rec.state == 'refused' else None) or None
+    return {
+        'byName': rec.mobile_decided_by or None,
+        'on': _iso(rec.mobile_decided_on) if rec.mobile_decided_on else None,
+        'note': note,
     }
 
 
@@ -218,6 +235,68 @@ def _find_job(employee, job_ref):
     if not job or (job.company_id and job.company_id != employee.company_id):
         return None, _response(False, 404, {'message': "Job not found"})
     return job, None
+
+
+def _overtime_values(employee, date_value, start_value, end_value):
+    '''
+    The checks of the request form.
+    Returns (day, start_local, end_local, None) or (None, None, None, error_response).
+    '''
+    fail = lambda status, message: (None, None, None, _response(False, status, {'message': message}))
+    today = _local_today(employee)
+    day = _parse_date(date_value)
+    if not day:
+        return fail(400, "date must be in YYYY-MM-DD format")
+    hour_from, hour_to = _parse_hhmm(start_value), _parse_hhmm(end_value)
+    if hour_from is None or hour_to is None:
+        return fail(400, "start_time and end_time must be in HH:MM (24-hour) format")
+    if hour_to == hour_from:
+        return fail(400, "End time must be different from start time")
+    if day < today - timedelta(days=DAYS_BACK):
+        return fail(400, "Overtime older than %d days cannot be requested. Please contact HR" % DAYS_BACK)
+    if day > today + timedelta(days=DAYS_AHEAD):
+        return fail(400, "Overtime can be requested up to %d days ahead" % DAYS_AHEAD)
+
+    start_local = datetime.combine(day, datetime.min.time()) + timedelta(hours=hour_from)
+    end_day = day + timedelta(days=1) if hour_to < hour_from else day     # e.g. 22:00 - 01:30
+    end_local = datetime.combine(end_day, datetime.min.time()) + timedelta(hours=hour_to)
+    if (end_local - start_local).total_seconds() / 3600.0 > MAX_HOURS:
+        return fail(400, "One overtime request can be at most %d hours" % MAX_HOURS)
+
+    if _closed_month(employee, day):
+        return fail(409, "The overtime list for %s is already closed. Please contact HR" % day.strftime('%B %Y'))
+    return day, start_local, end_local, None
+
+
+def _text_error(reason, site):
+    if len(reason) > REASON_MAX:
+        return _response(False, 400, {'message': "Reason can be at most %d characters" % REASON_MAX})
+    if len(site) > SITE_MAX:
+        return _response(False, 400, {'message': "Site can be at most %d characters" % SITE_MAX})
+    return None
+
+
+def _save_error(exc):
+    text = _error_text(exc)
+    conflict = isinstance(exc, ValidationError) and 'overlap' in text.lower()
+    return _response(False, 409 if conflict else 400, {'message': text})
+
+
+def _approve_at_once(rec, admin):
+    '''A request an app admin makes for an employee needs no further approval.'''
+    approver = rec.employee_id.sudo().company_id.hrms_ot_approver_id
+    record = rec.with_context(mech_decided_by=admin.name)
+    if approver:
+        record = record.with_user(approver).sudo()
+    if record.state == 'draft':
+        record.action_submit()
+    if record.state != 'approved':
+        if hasattr(record, 'action_approve'):
+            record.action_approve()
+        else:
+            record.write({'state': 'approved'})
+    if record.state != 'approved':
+        raise UserError("The overtime could not be approved. Please approve it in Odoo")
 
 
 # ---------------------------------------------------------------------------
@@ -352,43 +431,34 @@ class MechOvertimeController(http.Controller):
         record, employee, error = _current_employee(kw)
         if error:
             return error
-        today = _local_today(employee)
         body = _body()
 
-        day = _parse_date(_input(body, kw, 'date'))
-        if not day:
-            return _response(False, 400, {'message': "date must be in YYYY-MM-DD format"})
-        hour_from = _parse_hhmm(_input(body, kw, 'start_time', 'startTime'))
-        hour_to = _parse_hhmm(_input(body, kw, 'end_time', 'endTime'))
-        if hour_from is None or hour_to is None:
-            return _response(False, 400, {'message': "start_time and end_time must be in HH:MM (24-hour) format"})
-        if hour_to == hour_from:
-            return _response(False, 400, {'message': "End time must be different from start time"})
-        if day < today - timedelta(days=DAYS_BACK):
-            return _response(False, 400, {
-                'message': "Overtime older than %d days cannot be requested. Please contact HR" % DAYS_BACK})
-        if day > today + timedelta(days=DAYS_AHEAD):
-            return _response(False, 400, {'message': "Overtime can be requested up to %d days ahead" % DAYS_AHEAD})
+        # app admins may enter overtime for an employee of their company
+        admin = None
+        target_ref = _input(body, kw, 'employee_id', 'employeeId')
+        if target_ref is not None:
+            if not _is_app_admin(employee):
+                return _response(False, 403, {'message': "Only admins can request overtime for an employee"})
+            if not str(target_ref).strip().isdigit():
+                return _response(False, 400, {'message': "employee_id must be a number"})
+            target = request.env['hr.employee'].sudo().search(
+                [('id', '=', int(str(target_ref).strip())), ('company_id', '=', employee.company_id.id)], limit=1)
+            if not target:
+                return _response(False, 404, {'message': "Employee not found"})
+            if target != employee:          # own overtime still goes to the approver
+                admin, employee = employee, target
+        today = _local_today(employee)
 
-        start_local = datetime.combine(day, datetime.min.time()) + timedelta(hours=hour_from)
-        end_day = day + timedelta(days=1) if hour_to < hour_from else day     # e.g. 22:00 - 01:30
-        end_local = datetime.combine(end_day, datetime.min.time()) + timedelta(hours=hour_to)
-        hours = (end_local - start_local).total_seconds() / 3600.0
-        if hours > MAX_HOURS:
-            return _response(False, 400, {'message': "One overtime request can be at most %d hours" % MAX_HOURS})
-
-        closed = _closed_month(employee, day)
-        if closed:
-            return _response(False, 409, {
-                'message': "The overtime list for %s is already closed. Please contact HR"
-                           % day.strftime('%B %Y')})
-
+        day, start_local, end_local, error = _overtime_values(
+            employee, _input(body, kw, 'date'), _input(body, kw, 'start_time', 'startTime'),
+            _input(body, kw, 'end_time', 'endTime'))
+        if error:
+            return error
         reason = str(_input(body, kw, 'reason', 'work_done', 'description') or '').strip()
         site = str(_input(body, kw, 'site', 'location') or '').strip()
-        if len(reason) > REASON_MAX:
-            return _response(False, 400, {'message': "Reason can be at most %d characters" % REASON_MAX})
-        if len(site) > SITE_MAX:
-            return _response(False, 400, {'message': "Site can be at most %d characters" % SITE_MAX})
+        error = _text_error(reason, site)
+        if error:
+            return error
 
         job, error = _find_job(employee, _input(body, kw, 'job_id', 'jobId'))
         if error:
@@ -416,6 +486,8 @@ class MechOvertimeController(http.Controller):
             'source': 'app',
         }
         OT = request.env['hr.overtime.request'].sudo()
+        if admin:
+            OT = OT.with_context(mech_no_approver_mail=True)
         if 'site' in OT._fields:
             vals['site'] = site or False
         elif site:
@@ -423,22 +495,110 @@ class MechOvertimeController(http.Controller):
         try:
             with request.env.cr.savepoint():
                 rec = OT.create(vals)
-                if submit:
+                if admin:
+                    _approve_at_once(rec, admin)
+                elif submit:
                     rec.action_submit()
-                rec.message_post(body="Requested from the mobile app by %s" % employee.name,
+                rec.message_post(body="Requested from the mobile app by %s" % (admin or employee).name,
                                  subtype_xmlid='mail.mt_note')
-        except ValidationError as exc:
-            text = _error_text(exc)
-            return _response(False, 409 if 'overlap' in text.lower() else 400, {'message': text})
-        except (UserError, AccessError) as exc:
-            return _response(False, 400, {'message': _error_text(exc)})
+        except (ValidationError, UserError, AccessError) as exc:
+            return _save_error(exc)
 
         _logger.info("Overtime request from app: %s (id %s) %s %s-%s -> %s",
                      employee.name, employee.id, day, start_local.time(), end_local.time(), rec.name)
+        if admin:
+            message = "Overtime for %s has been added and approved" % employee.name
+        elif submit:
+            message = "Your overtime request has been sent for approval"
+        else:
+            message = "Your overtime has been saved as a draft"
         return _response(True, 200, {
-            'message': ("Your overtime request has been sent for approval" if submit
-                        else "Your overtime has been saved as a draft"),
+            'message': message,
             'request': _ot_data(rec, employee, today),
+            'approver': _approver(employee),
+        })
+
+    # ---------------- change / send again ---------------------------------------
+    @http.route('/api/mech/overtime/requests/<int:ot_id>/update', type='http', auth='public',
+                methods=['POST'], csrf=False, cors='*', save_session=False)
+    @_json_api
+    def overtime_update(self, ot_id, **kw):
+        record, employee, error = _current_employee(kw)
+        if error:
+            return error
+        rec, error = _find_ot(employee, ot_id)
+        if error:
+            return error
+        body = _body()
+        sent = {**kw, **body}
+        resubmit = _to_bool(sent.get('resubmit'))
+        fail = lambda message: _response(False, 409, {'message': message})
+        if rec.state == 'approved':
+            return fail("This overtime is already approved and cannot be changed")
+        if rec.state == 'refused' and not resubmit:
+            return fail("This overtime was rejected. Use Edit & resubmit")
+        if rec.state not in ('draft', 'submitted', 'refused'):
+            return fail("This overtime can no longer be changed")
+        if (rec.monthly_id and rec.monthly_id.state != 'draft') or (rec.date and _closed_month(employee, rec.date)):
+            return fail("The overtime list for this month is already closed. Please contact HR")
+
+        def value(current, *names):
+            for name in names:
+                if name in sent:
+                    return sent[name]
+            return current
+
+        start_now, end_now = _to_local(employee, rec.start_datetime), _to_local(employee, rec.end_datetime)
+        day, start_local, end_local, error = _overtime_values(
+            employee, value(rec.date.isoformat(), 'date'),
+            value(start_now.strftime('%H:%M'), 'start_time', 'startTime'),
+            value(end_now.strftime('%H:%M'), 'end_time', 'endTime'))
+        if error:
+            return error
+        has_site = 'site' in rec._fields
+        reason = str(value(rec.reason, 'reason', 'work_done', 'description') or '').strip()
+        site = str(value(rec.site if has_site else '', 'site', 'location') or '').strip()
+        error = _text_error(reason, site)
+        if error:
+            return error
+
+        vals = {}
+        if any(k in sent for k in ('date', 'start_time', 'startTime', 'end_time', 'endTime')):
+            vals.update(start_datetime=_to_utc(employee, start_local), end_datetime=_to_utc(employee, end_local))
+        if any(k in sent for k in ('reason', 'work_done', 'description')):
+            vals['reason'] = reason or False
+        if any(k in sent for k in ('site', 'location')):
+            if has_site:
+                vals['site'] = site or False
+            elif site:
+                vals['reason'] = ' · '.join(p for p in (site, reason) if p)
+        if 'job_id' in sent or 'jobId' in sent:
+            job, error = _find_job(employee, value(None, 'job_id', 'jobId'))
+            if error:
+                return error
+            vals['job_number'] = job.id or False
+            if rec.task_id and job and rec.task_id.project_id.account_id != job:
+                vals['task_id'] = False
+        try:
+            with request.env.cr.savepoint():
+                if rec.state == 'refused':
+                    back = {'state': 'draft'}
+                    if 'refuse_reason' in rec._fields:
+                        back['refuse_reason'] = False
+                    rec.write(back)
+                if vals:
+                    rec.write(vals)
+                if resubmit and rec.state == 'draft':
+                    rec.action_submit()
+                    rec._mech_mail_approver()       # tell the approver it is back
+                rec.message_post(body="Changed from the mobile app by %s" % employee.name,
+                                 subtype_xmlid='mail.mt_note')
+        except (ValidationError, UserError, AccessError) as exc:
+            return _save_error(exc)
+        return _response(True, 200, {
+            'message': ("Your overtime request has been sent for approval" if resubmit
+                        else "Your overtime request has been updated"),
+            'request': _ot_data(rec, employee, _local_today(employee)),
             'approver': _approver(employee),
         })
 

@@ -15,6 +15,9 @@ class ResConfigSettings(models.TransientModel):
         [('own', "The employee's own RFQs"), ('company', "All RFQs of the employee's company")],
         string='RFQs Visible in the App', default='own',
         config_parameter='jwt_provider2.crm_visibility')
+    mobile_payslip_code_required = fields.Boolean(
+        string='Payslip Download Needs a Code', config_parameter='jwt_provider2.payslip_code_required')
+    mobile_claim_code = fields.Char(related='company_id.mobile_claim_code', readonly=False)
     mobile_request_project_id = fields.Many2one(
         related='company_id.mobile_request_project_id', readonly=False)
 

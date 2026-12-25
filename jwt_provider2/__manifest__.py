@@ -19,8 +19,11 @@
            shift start (check-in) and shift end (check-out)
          - 20.0.1.16.0: every push names the app's own sound (channel general_v2, mech_chime / mech_chime.caf),
            one channel + sound per notification type (general_v2, alert_v2, success_v2, pop_v2)
+         - 20.0.1.24.0: payslip download codes, vendors, employees, claim read / update / resubmit / withdraw,
+           claims for another company, signed-in devices and sign out everywhere, overtime update and
+           admin overtime for an employee.
          - 20.0.1.23.0: POST /api/mech/attendance takes job_id as the job order's database id (integer), not its name.
-         - 20.0.1.22.0: check-in / check-out accept latitude + longitude (hr.attendance in_/out_ latitude, longitude);
+         - 20.0.1.22.0: check-in / check-out accept latitude + longitude (hr.attendance in and out latitude / longitude);
            Menu Privileges booleans on the employee Mobile App tab + GET /api/mech/menu-privileges.
          - 20.0.1.21.0: login e-mail shows App Store / Google Play badge images, each linking to its store.
          - 20.0.1.20.0: depends on paseo_ms_job_number; job APIs list only job-number-plan accounts in draft state.
@@ -35,9 +38,9 @@
     'license': 'LGPL-3',
 
     'category': 'Uncategorized',
-    'version': '20.0.1.23.0',
+    'version': '20.0.1.24.0',
 
-    'depends': ['web', 'base_setup', 'auth_signup', 'mail', 'hr', 'hr_attendance', 'hr_holidays', 'hr_payroll', 'crm', 'paseo_ms_hrms', 'paseo_ms_target', 'paseo_ms_job_number'],
+    'depends': ['web', 'base_setup', 'auth_signup', 'mail', 'hr', 'hr_attendance', 'hr_expense', 'hr_holidays', 'hr_payroll', 'crm', 'paseo_ms_hrms', 'paseo_ms_target', 'paseo_ms_job_number'],
 
     'external_dependencies': {
         'python': ['PyJWT', 'cryptography', 'requests'],

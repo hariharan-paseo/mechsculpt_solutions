@@ -89,7 +89,8 @@ The PIN changes right away. All other devices are logged out, and the current to
 | Status | When |
 |---|---|
 | 400 | New PIN isn't 4–8 digits, doesn't match the confirmation, or equals the current PIN |
-| 401 | Current PIN is wrong, or the token is invalid or expired |
+| 400 | Current PIN is wrong (changed in 20.0.1.24.0, was 401) |
+| 401 | The token is missing, invalid, expired or revoked |
 | 409 | Another employee in the company already uses that PIN |
 | 429 | 10 wrong current PINs in 15 minutes |
 
@@ -1276,3 +1277,79 @@ Send `latitude` and `longitude` (numbers or numeric strings; `lat` / `lng` / `lo
 ```
 
 Set per employee on Employee › Mobile App › Menu Privileges. `my_attendances` and `notices` are on by default; `crm` follows the employee's `is_salesperson` (and can be changed by hand); `leave`, `expense`, `overtime` and `payslip` are off until HR switches them on. Missing / invalid token: `401`.
+
+---
+
+# Changes in 20.0.1.24.0
+
+All routes use `Authorization: Bearer <accessToken>`; the employee comes from the token only.
+Another employee's or company's record answers `404`. Times are UTC ISO 8601.
+
+## A. Payslip download with an e-mailed code
+
+| Route | Body | Success `data` |
+|---|---|---|
+| `POST /api/mech/payslips/<id>/download-code` | – | `sentTo` (masked), `expiresIn` 300, `resendIn` 30, `attemptsLeft` |
+| `POST /api/mech/payslips/<id>/download-code/verify` | `{"code": "482913"}` | `downloadUrl`, `expiresAt` |
+| `GET <downloadUrl>` | – | The PDF. Works once, for 1 minute. Send the Bearer token too |
+
+| Status | `data.code` | When |
+|---|---|---|
+| 400 | `invalid_code` (+`attemptsLeft`) | Wrong code |
+| 400 | – | No work e-mail on the profile |
+| 410 | `code_expired` | Older than 5 minutes, already used or replaced; also a used or old link |
+| 423 | `code_locked` (+`lockedUntil`) | 3rd wrong code. Both routes, for 15 minutes |
+| 429 | – | Resend within 30 seconds |
+| 503 | – | The e-mail or the PDF could not be produced |
+
+**Switch** (Settings, "Payslips & Expenses", off after upgrade). When on: the payslip list has no
+`netPay`, `grossPay` or `downloadUrl`, and the old direct download answers `403`.
+When off: both work as before. `.../email` is unchanged and works during a lock.
+
+## B. Expenses
+
+* `GET /api/mech/companies` and `/companies/search`: each company adds `city` and `currency {code, symbol}`.
+* `GET /api/mech/employees?q=&page=&limit=30`: active employees of your company; `id, name, code, job_title`.
+* `GET /api/mech/vendors?company_id=&q=&page=&limit=`: `id, name, city, phone, gstin, email`.
+* `POST /api/mech/vendors` `{company_id, name, phone, gstin?, email?}` -> `{vendor, existing}`.
+  Same phone (ignoring spaces and country code) or GSTIN returns the existing vendor. Bad GSTIN: `400`.
+* `GET /api/mech/expense/categories?company_id=`.
+* `POST /api/mech/expense/create` adds `company_id`, `purchase_person_id`, `vendor_id`, `invoice_number`
+  (up to 64), `allow_duplicate_invoice`. Category, vendor and job must belong to the company (`404`).
+  Same vendor and invoice number on a claim that was not refused: `409` `duplicate_invoice`, nothing saved.
+* `GET /api/mech/expenses`: claims for all companies. Summary totals are in your own company's currency.
+
+The claim object adds `claim_number`, `company {id, name, currency}`, `purchase_person {id, name, code}`,
+`vendor {id, name, city, phone}`, `invoice_number`, `submitted_by {id, name}`,
+`receipts [{id, name, size}]` and `decision {by_name, on, reason}` (null while pending).
+
+| Route | Rules |
+|---|---|
+| `GET /api/mech/expenses/<id>` | `{expense}` |
+| `POST .../<id>/update` | Pending only (`409` if decided). Send only changed fields; `null` clears. `remove_receipt`, or a new `receipt_name` + `receipt_data` |
+| `POST .../<id>/resubmit` | Refused only. Saves the changes and sends it again |
+| `POST .../<id>/withdraw` | Pending only. `{"message": "Claim withdrawn"}` |
+
+## C. Signed-in devices
+
+Send these headers at login: `X-Device-Name`, `X-Device-Platform` (`ios`, `android`, `web`),
+`X-Device-OS`, `X-App-Version`.
+
+| Route | Answer |
+|---|---|
+| `GET /api/mech/employee/sessions` | `{sessions: [{id, device, platform, city, lastActiveAt, isCurrent}], count}` |
+| `POST /api/mech/employee/sessions/<id>/revoke` | `Device signed out`; `400` for the current one, `404` unknown |
+| `POST /api/mech/employee/logout-all` | `Signed out of all devices` (every session and push token) |
+
+A session ended by someone else (other device, sign out of all, PIN change, HR) answers `401` with
+`data.code` = `session_revoked`. JSON-RPC attendance routes put this inside `result`.
+An expired token answers `401` without a code. `city` needs a GeoIP database on the server.
+
+## D. Overtime
+
+* `POST /api/mech/overtime/requests/<id>/update` `{date, start_time, end_time, site, reason, job_id, resubmit}`:
+  send only what changes. Answers `{message, request, approver}`. `409` when approved, rejected without
+  `resubmit`, or the month is closed.
+* `POST /api/mech/overtime/request` accepts `employee_id` from app admins only (`403` otherwise).
+  For another employee of the admin's company it is approved at once.
+* The request object adds `decision {byName, on, note}` (null until decided).

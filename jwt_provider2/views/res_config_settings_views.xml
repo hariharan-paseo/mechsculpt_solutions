@@ -20,6 +20,16 @@
               <field name="mobile_crm_visibility" class="w-100"/>
             </setting>
           </block>
+          <block title="Payslips &amp; Expenses" name="mobile_app_money_container">
+            <setting id="mobile_payslip_code_setting" string="Payslip Download Needs a Code"
+                     help="Switch on together with the mandatory app update: closes the old download without a code and removes amounts from the payslip list.">
+              <field name="mobile_payslip_code_required"/>
+            </setting>
+            <setting id="mobile_claim_code_setting" string="Claim Number Code" company_dependent="1"
+                     help="Company code in expense claim numbers, e.g. HM gives EXP-HM-26-1052. Empty: taken from the company name.">
+              <field name="mobile_claim_code" class="w-100" placeholder="HM"/>
+            </setting>
+          </block>
           <block title="Attendance, Permission &amp; Break" name="mobile_app_time_container">
             <setting id="mobile_attendance_grace_setting" string="Attendance Grace Time" company_dependent="1"
                      help="Minutes allowed after the shift start (and before the shift end) before the app shows Late, Early Leave or Short Hours. The shift times come from the employee's working schedule.">

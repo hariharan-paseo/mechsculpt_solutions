@@ -11,6 +11,11 @@ POST     /api/mech/expense/create         {"category_id": 12, "amount": 450, "da
                                            "description": "Taxi to site", "job_id": "JOB-0042",
                                            "receipt_name": "taxi.jpg", "receipt_data": "<base64>",
                                            "submit": true}
+         new in 20.0.1.24.0: company_id, purchase_person_id, vendor_id, invoice_number, allow_duplicate_invoice
+GET      /api/mech/expenses/<id>                       one claim
+POST     /api/mech/expenses/<id>/update                change a pending claim (only the changed fields)
+POST     /api/mech/expenses/<id>/resubmit              change a refused claim and send it again
+POST     /api/mech/expenses/<id>/withdraw              remove a pending claim
 
 Parameters go in the JSON body (POST) or the query string (GET). A body still wrapped as
 JSON-RPC ({"jsonrpc": "2.0", "params": {...}}) is read too.
@@ -30,7 +35,8 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.http import request
 
 from .api_mech import _response, _body, _json_api
-from .api_employee import _current_employee
+from .api_employee import _current_employee, _iso, _to_bool
+from ..models.hr_expense import invoice_key
 
 _logger = logging.getLogger(__name__)
 
@@ -95,8 +101,52 @@ def _get_employee(kw):
     return employee.sudo(), None
 
 
+PENDING_STATES = ('draft', 'submitted')
+INVOICE_MAX = 64
+
+
+def _person(employee, with_code=False):
+    if not employee:
+        return None
+    data = {'id': employee.id, 'name': employee.name}
+    if with_code:
+        data['code'] = _person_code(employee)
+    return data
+
+
+def _person_code(employee):
+    '''Employee number shown in the app. The badge id is left out: it can be used to sign in.'''
+    emp = employee.sudo()
+    for name in ('hrms_employee_no', 'registration_number'):
+        if name in emp._fields and emp[name]:
+            return emp[name]
+    return None
+
+
+def _decision(exp):
+    status = _status(exp.state)
+    if status == 'pending':
+        return None
+    by = exp.mobile_decided_by_id
+    if not by and status != 'refused':      # decided before this version
+        by = exp.manager_id
+    on = exp.mobile_decided_on
+    if not on and status != 'refused' and 'approval_date' in exp._fields:
+        on = exp.approval_date
+    return {
+        'by_name': by.name or None,
+        'on': _iso(on) if on else None,
+        'reason': exp.mobile_decision_reason or None,
+    }
+
+
 def _claim_info(exp):
+    exp = exp.sudo()
     job = exp.job_id
+    company = exp.company_id
+    vendor = exp.vendor_id
+    receipts = request.env['ir.attachment'].sudo().search(
+        [('res_model', '=', 'hr.expense'), ('res_id', '=', exp.id), ('res_field', '=', False)], order='id')
     return {
         'id': exp.id,
         'name': exp.name,
@@ -111,7 +161,216 @@ def _claim_info(exp):
         'job_id': job.id if job else None,
         'job_name': job.name if job else None,
         'job_partner_name': job.partner_id.name if job and job.partner_id else None,
+        'claim_number': exp.mobile_claim_number or None,
+        'company': {'id': company.id, 'name': company.name,
+                    'currency': {'code': company.currency_id.name, 'symbol': company.currency_id.symbol}},
+        'purchase_person': _person(exp.mobile_purchase_person_id or exp.employee_id, with_code=True),
+        'vendor': {'id': vendor.id, 'name': vendor.name, 'city': vendor.city or None,
+                   'phone': vendor.phone or None} if vendor else None,
+        'invoice_number': exp.mobile_invoice_number or None,
+        'submitted_by': _person(exp.mobile_submitted_by_id or exp.employee_id),
+        'receipts': [{'id': a.id, 'name': a.name, 'size': a.file_size} for a in receipts],
+        'decision': _decision(exp),
     }
+
+
+def _to_id(value):
+    '''Positive database id sent as a number or digits, else None.'''
+    if isinstance(value, bool):
+        return None
+    text = str(value).strip()
+    return int(text) if text.isdigit() and 0 < int(text) <= 2147483647 else None
+
+
+def _claim_company(value):
+    company_id = _to_id(value)
+    company = request.env['res.company'].sudo().browse(company_id or []).exists()
+    return company if company and company.active else None
+
+
+def _company_domain(company):
+    return ['|', ('company_id', '=', False), ('company_id', '=', company.id)]
+
+
+def _find_category(company, category_id):
+    return request.env['product.product'].sudo().with_company(company).search(
+        [('id', '=', category_id), ('can_be_expensed', '=', True)] + _company_domain(company), limit=1)
+
+
+def _find_job(company, job_ref):
+    '''Job order by numeric id or name (as in 5.9).'''
+    Job = request.env['account.analytic.account'].sudo()
+    domain = _company_domain(company)
+    if isinstance(job_ref, int) and not isinstance(job_ref, bool):
+        return Job.search([('id', '=', job_ref)] + domain, limit=1)
+    text = str(job_ref).strip()
+    if text.isdigit():
+        return Job.search(['|', ('id', '=', int(text)), ('name', '=', text)] + domain, limit=1)
+    return Job.search([('name', '=', text)] + domain, limit=1)
+
+
+def _find_person(employee, company, value):
+    person_id = _to_id(value)
+    return request.env['hr.employee'].sudo().search(
+        [('id', '=', person_id or 0), ('company_id', 'in', [employee.company_id.id, company.id])], limit=1)
+
+
+def _find_vendor(company, value):
+    return request.env['res.partner'].sudo().search(
+        [('id', '=', _to_id(value) or 0), ('supplier_rank', '>', 0)] + _company_domain(company), limit=1)
+
+
+def _expense_values(kw, employee, expense=None):
+    '''
+    Check the request and build the values of a claim.
+    expense=None: create (missing fields get their default).
+    Else update: only the fields that were sent; null clears, a missing field stays.
+
+    Returns (values, company, None) or (None, None, error_response).
+    '''
+    creating = expense is None
+    vals = {}
+    fail = lambda status, message: (None, None, _response(False, status, {'message': message}))
+    sent = lambda name: creating or name in kw
+
+    # ---- company of the claim: category, vendor and job must belong to it
+    company = employee.company_id if creating else expense.company_id
+    changed_company = False
+    if kw.get('company_id') not in (None, ''):
+        company = _claim_company(kw.get('company_id'))
+        if not company:
+            return fail(404, 'Company not found')
+        changed_company = not creating and company != expense.company_id
+    elif not creating and 'company_id' in kw:
+        return fail(400, 'company_id cannot be empty')
+    if creating or changed_company:
+        vals.update(company_id=company.id, currency_id=company.currency_id.id,
+                    mobile_claim_company=company != employee.company_id)
+    if changed_company:
+        vals['employee_id'] = employee.id      # Odoo clears the employee on a company change
+
+    # ---- category (expense product)
+    product = expense.product_id if not creating else None
+    if sent('category_id'):
+        category_id = _to_id(kw.get('category_id') or 0)
+        if not category_id:
+            return fail(400, 'category_id is required')
+        product = _find_category(company, category_id)
+        if not product:
+            return fail(404, 'Category not found')
+        vals['product_id'] = product.id
+    elif changed_company and product and not _find_category(company, product.id):
+        return fail(404, 'Category not found')
+
+    # ---- amount
+    if sent('amount'):
+        try:
+            amount = float(kw.get('amount'))
+        except (TypeError, ValueError):
+            amount = 0.0
+        if not 0 < amount < 1e9:
+            return fail(400, 'amount must be a number greater than 0')
+        vals['total_amount_currency'] = amount
+    elif changed_company:
+        vals['total_amount_currency'] = expense.total_amount_currency
+
+    # ---- date (default today)
+    if sent('date'):
+        if kw.get('date'):
+            exp_date = _parse_date(kw.get('date'))
+            if not exp_date:
+                return fail(400, 'date must be YYYY-MM-DD')
+        elif creating:
+            exp_date = fields.Date.today()
+        else:
+            return fail(400, 'date cannot be empty')
+        vals['date'] = exp_date
+
+    if sent('description'):
+        vals['name'] = str(kw.get('description') or '').strip() or product.name
+
+    # ---- job order
+    if sent('job_id'):
+        job_ref = kw.get('job_id')
+        job = False
+        if job_ref not in (None, '', False):
+            job = _find_job(company, job_ref)
+            if not job:
+                return fail(404, 'Job order not found')
+        vals['job_id'] = job.id if job else False
+    elif changed_company and expense.job_id.company_id and expense.job_id.company_id != company:
+        return fail(404, 'Job order not found')
+
+    # ---- purchase person (default: the employee of the token)
+    if sent('purchase_person_id'):
+        person = employee
+        if kw.get('purchase_person_id') not in (None, ''):
+            person = _find_person(employee, company, kw.get('purchase_person_id'))
+            if not person:
+                return fail(404, 'Purchase person not found')
+        vals['mobile_purchase_person_id'] = person.id
+
+    # ---- vendor and invoice number
+    if sent('vendor_id'):
+        vendor = False
+        if kw.get('vendor_id') not in (None, ''):
+            vendor = _find_vendor(company, kw.get('vendor_id'))
+            if not vendor:
+                return fail(404, 'Vendor not found')
+        vals['vendor_id'] = vendor.id if vendor else False
+    elif changed_company and expense.vendor_id.company_id and expense.vendor_id.company_id != company:
+        return fail(404, 'Vendor not found')
+    if sent('invoice_number'):
+        number = str(kw.get('invoice_number') or '').strip()
+        if len(number) > INVOICE_MAX:
+            return fail(400, 'invoice_number can be at most %d characters' % INVOICE_MAX)
+        vals['mobile_invoice_number'] = number or False
+
+    return vals, company, None
+
+
+def _duplicate_invoice(vals):
+    '''409 when the same vendor and invoice number are already on a claim that was not refused.'''
+    vendor_id, number = vals.get('vendor_id'), vals.get('mobile_invoice_number')
+    if not vendor_id or not invoice_key(number):
+        return None
+    clash = request.env['hr.expense'].sudo().search_count([
+        ('vendor_id', '=', vendor_id), ('mobile_invoice_key', '=', invoice_key(number)),
+        ('state', '!=', 'refused')], limit=1)
+    if not clash:
+        return None
+    vendor = request.env['res.partner'].sudo().browse(vendor_id)
+    return _response(False, 409, {'message': 'Invoice %s from %s was already claimed' % (number, vendor.name),
+                                  'code': 'duplicate_invoice'})
+
+
+def _find_claim(employee, expense_id):
+    expense = request.env['hr.expense'].sudo().search(
+        [('id', '=', expense_id), ('employee_id', '=', employee.id)], limit=1)
+    if not expense:
+        return None, _response(False, 404, {'message': 'Claim not found'})
+    # nobody can decide the claim between the status check and the change
+    request.env.cr.execute('SELECT id FROM hr_expense WHERE id = %s FOR NO KEY UPDATE', [expense.id])
+    return expense.with_company(expense.company_id), None
+
+
+def _save_changes(kw, employee, expense):
+    '''Apply the changed fields and the receipt. Returns an error response or None.'''
+    vals, company, error = _expense_values(kw, employee, expense)
+    if error:
+        return error
+    receipt_vals, error = _read_receipt(kw)
+    if error:
+        return error
+    if vals:
+        expense.with_company(company).write(vals)
+    if receipt_vals or _to_bool(kw.get('remove_receipt')):
+        Attachment = request.env['ir.attachment'].sudo()
+        Attachment.search([('res_model', '=', 'hr.expense'), ('res_id', '=', expense.id),
+                           ('res_field', '=', False)]).unlink()
+        if receipt_vals:
+            Attachment.create(dict(receipt_vals, res_model='hr.expense', res_id=expense.id))
+    return None
 
 
 def _read_receipt(kw):
@@ -163,7 +422,7 @@ def _submit_expense(expense):
     try:
         with request.env.cr.savepoint():
             exp = expense
-            if expense.employee_id.user_id:
+            if expense.employee_id.user_id and expense.employee_id.company_id == expense.company_id:
                 exp = expense.with_user(expense.employee_id.user_id)
             if 'hr.expense.sheet' in request.env:
                 sheet = request.env['hr.expense.sheet'].with_env(exp.env).create({
@@ -270,10 +529,7 @@ class MechExpenseAPI(http.Controller):
             date_from = date(year, month, 1)
             date_to = date(year, month, calendar.monthrange(year, month)[1])
 
-        domain = [
-            ('employee_id', '=', employee.id),
-            ('company_id', '=', employee.company_id.id),
-        ]
+        domain = [('employee_id', '=', employee.id)]     # claims for any company
         if date_from:
             domain.append(('date', '>=', date_from))
         if date_to:
@@ -285,10 +541,13 @@ class MechExpenseAPI(http.Controller):
 
         # Summary always covers the whole period, not just this page
         totals = {'pending': 0.0, 'approved': 0.0, 'paid': 0.0, 'refused': 0.0}
-        for exp in expenses:
-            totals[_status(exp.state)] += exp.total_amount or 0.0
-
         currency = employee.company_id.currency_id
+        for exp in expenses:
+            amount = exp.total_amount or 0.0          # in the currency of the claim's company
+            if exp.company_currency_id and exp.company_currency_id != currency:
+                amount = exp.company_currency_id._convert(
+                    amount, currency, employee.company_id, exp.date or fields.Date.today())
+            totals[_status(exp.state)] += amount
 
         return _response(True, 200, {
             'employee': {
@@ -342,12 +601,13 @@ class MechExpenseAPI(http.Controller):
         if error:
             return error
 
-        products = request.env['product.product'].sudo().search([
-            ('can_be_expensed', '=', True),
-            '|',
-            ('company_id', '=', False),
-            ('company_id', '=', employee.company_id.id),
-        ], order='name')
+        company = employee.company_id
+        if kw.get('company_id') not in (None, ''):
+            company = _claim_company(kw.get('company_id'))
+            if not company:
+                return _response(False, 404, {'message': 'Company not found'})
+        products = request.env['product.product'].sudo().with_company(company).search(
+            [('can_be_expensed', '=', True)] + _company_domain(company), order='name')
 
         return _response(True, 200, {
             'categories': [
@@ -373,79 +633,17 @@ class MechExpenseAPI(http.Controller):
         if error:
             return error
 
-        company = employee.company_id
-
-        # ---- category (expense product)
-        try:
-            category_id = int(kw.get('category_id') or 0)
-        except (TypeError, ValueError):
-            category_id = 0
-        if category_id <= 0:
-            return _response(False, 400, {'message': 'category_id is required'})
-
-        product = request.env['product.product'].sudo().search([
-            ('id', '=', category_id),
-            ('can_be_expensed', '=', True),
-            '|',
-            ('company_id', '=', False),
-            ('company_id', '=', company.id),
-        ], limit=1)
-        if not product:
-            return _response(False, 404, {'message': 'Category not found'})
-
-        # ---- amount
-        try:
-            amount = float(kw.get('amount'))
-        except (TypeError, ValueError):
-            amount = 0.0
-        if not 0 < amount < 1e9:
-            return _response(False, 400, {
-                'message': 'amount must be a number greater than 0'
-            })
-
-        # ---- date (default today)
-        if kw.get('date'):
-            exp_date = _parse_date(kw.get('date'))
-            if not exp_date:
-                return _response(False, 400, {
-                    'message': 'date must be YYYY-MM-DD'
-                })
-        else:
-            exp_date = fields.Date.today()
-
-        # ---- job order (name like attendance, or numeric id)
-        job = False
-        job_ref = kw.get('job_id')
-        if job_ref not in (None, '', False):
-            Job = request.env['account.analytic.account'].sudo()
-            company_domain = ['|', ('company_id', '=', False), ('company_id', '=', company.id)]
-            if isinstance(job_ref, int) and not isinstance(job_ref, bool):
-                job = Job.search([('id', '=', job_ref)] + company_domain, limit=1)
-            elif str(job_ref).strip().isdigit():
-                job = Job.search(['|', ('id', '=', int(str(job_ref).strip())),
-                                  ('name', '=', str(job_ref).strip())] + company_domain, limit=1)
-            else:
-                job = Job.search([('name', '=', str(job_ref).strip())] + company_domain, limit=1)
-            if not job:
-                return _response(False, 404, {'message': 'Job order not found'})
-
-        # ---- receipt (optional)
+        vals, company, error = _expense_values(kw, employee)
+        if error:
+            return error
         receipt_vals, error = _read_receipt(kw)
         if error:
             return error
-
-        description = (kw.get('description') or '').strip() or product.name
-
-        vals = {
-            'name': description,
-            'employee_id': employee.id,
-            'company_id': company.id,
-            'product_id': product.id,
-            'total_amount_currency': amount,
-            'date': exp_date,
-            'payment_mode': 'own_account',
-            'job_id': job.id if job else False,
-        }
+        if not _to_bool(kw.get('allow_duplicate_invoice')):
+            error = _duplicate_invoice(vals)
+            if error:
+                return error
+        vals.update(employee_id=employee.id, mobile_submitted_by_id=employee.id, payment_mode='own_account')
 
         Expense = request.env['hr.expense'].sudo().with_company(company)
         try:
@@ -479,3 +677,85 @@ class MechExpenseAPI(http.Controller):
             'has_receipt': bool(receipt_vals),
             'expense': _claim_info(expense),
         })
+
+    # ================= ONE CLAIM =================
+    @http.route('/api/mech/expenses/<int:expense_id>', type='http', auth='public', methods=['GET'],
+                csrf=False, cors='*', save_session=False)
+    @_json_api
+    def get_expense(self, expense_id, **kw):
+        employee, error = _get_employee(kw)
+        if error:
+            return error
+        expense = request.env['hr.expense'].sudo().search(
+            [('id', '=', expense_id), ('employee_id', '=', employee.id)], limit=1)
+        if not expense:
+            return _response(False, 404, {'message': 'Claim not found'})
+        return _response(True, 200, {'expense': _claim_info(expense)})
+
+    @http.route('/api/mech/expenses/<int:expense_id>/update', type='http', auth='public', methods=['POST'],
+                csrf=False, cors='*', save_session=False)
+    @_json_api
+    def update_expense(self, expense_id, **kw):
+        kw = _params(kw)
+        employee, error = _get_employee(kw)
+        if error:
+            return error
+        expense, error = _find_claim(employee, expense_id)
+        if error:
+            return error
+        if expense.state not in PENDING_STATES:
+            return _response(False, 409, {'message': 'This claim was already decided and cannot be changed'})
+        try:
+            with request.env.cr.savepoint():
+                error = _save_changes(kw, employee, expense)
+        except (UserError, ValidationError) as exc:
+            return _response(False, 400, {'message': str(exc)})
+        return error or _response(True, 200, {'expense': _claim_info(expense)})
+
+    @http.route('/api/mech/expenses/<int:expense_id>/resubmit', type='http', auth='public', methods=['POST'],
+                csrf=False, cors='*', save_session=False)
+    @_json_api
+    def resubmit_expense(self, expense_id, **kw):
+        kw = _params(kw)
+        employee, error = _get_employee(kw)
+        if error:
+            return error
+        expense, error = _find_claim(employee, expense_id)
+        if error:
+            return error
+        if expense.state != 'refused':
+            return _response(False, 409, {'message': 'Only a refused claim can be sent again'})
+        savepoint = request.env.cr.savepoint(flush=True)
+        try:
+            expense._do_reset_approval()
+            error = _save_changes(kw, employee, expense)
+            if not error and not _submit_expense(expense):
+                error = _response(False, 400, {'message': 'The claim could not be sent for approval. '
+                                                          'Please contact HR'})
+            savepoint.close(rollback=bool(error))
+        except (UserError, ValidationError) as exc:
+            savepoint.close(rollback=True)
+            return _response(False, 400, {'message': str(exc)})
+        except Exception:
+            savepoint.close(rollback=True)
+            raise
+        return error or _response(True, 200, {'expense': _claim_info(expense)})
+
+    @http.route('/api/mech/expenses/<int:expense_id>/withdraw', type='http', auth='public', methods=['POST'],
+                csrf=False, cors='*', save_session=False)
+    @_json_api
+    def withdraw_expense(self, expense_id, **kw):
+        employee, error = _get_employee(_params(kw))
+        if error:
+            return error
+        expense, error = _find_claim(employee, expense_id)
+        if error:
+            return error
+        if expense.state not in PENDING_STATES:
+            return _response(False, 409, {'message': 'This claim was already decided and cannot be withdrawn'})
+        try:
+            with request.env.cr.savepoint():
+                expense.unlink()
+        except (UserError, ValidationError) as exc:
+            return _response(False, 400, {'message': str(exc)})
+        return _response(True, 200, {'message': 'Claim withdrawn'})

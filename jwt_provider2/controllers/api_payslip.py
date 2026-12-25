@@ -46,6 +46,8 @@ PARAMS = {
     'pf_er': ('jwt_provider2.payslip_pf_employer_codes', 'PF_ER,EPF_ER,PFR,ER_PF,EMPLOYER_PF'),
 }
 PF_INCLUDE_EMPLOYER_PARAM = 'jwt_provider2.payslip_pf_include_employer'
+# Settings > Mobile App. On: the old direct download is closed and the list has no amounts.
+CODE_REQUIRED_PARAM = 'jwt_provider2.payslip_code_required'
 # paseo_ms_hrms "Salary Slip Row" tags
 HRMS_ROW = {'tax': 'tax', 'cpf_ee': 'pf', 'cpf_er': 'pf_er'}
 
@@ -61,6 +63,10 @@ def _codes():
 
 def _pf_include_employer():
     return _to_bool(str(request.env['ir.config_parameter'].sudo().get_str(PF_INCLUDE_EMPLOYER_PARAM) or '0').strip())
+
+
+def _code_required():
+    return request.env['ir.config_parameter'].sudo().get_bool(CODE_REQUIRED_PARAM)
 
 
 def _base_domain(employee):
@@ -179,9 +185,10 @@ def _slip_data(slip, today, codes, detail=False):
         'grossPay': _money(amounts['gross'], currency),
         'state': slip.state,
         'status': 'paid' if slip.state == 'paid' else 'validated',
-        'downloadUrl': '/api/mech/payslips/%d/download' % slip.id,
         'emailUrl': '/api/mech/payslips/%d/email' % slip.id,
     }
+    if not _code_required():       # app versions without download codes
+        data['downloadUrl'] = '/api/mech/payslips/%d/download' % slip.id
     if detail:
         total_ded = sum(i['amount'] for i in amounts['deductions'])
         fmt = lambda items: [dict(i, amountDisplay=_format_amount(i['amount'], currency), amount=_round(i['amount']))
@@ -206,6 +213,14 @@ def _slip_data(slip, today, codes, detail=False):
             'structure': slip.struct_id.name if 'struct_id' in slip._fields and slip.struct_id else None,
             'company': {'id': slip.company_id.id, 'name': slip.company_id.name},
         })
+    return data
+
+
+def _list_item(slip, today, codes):
+    data = _slip_data(slip, today, codes)
+    if _code_required():
+        data.pop('netPay', None)
+        data.pop('grossPay', None)
     return data
 
 
@@ -348,7 +363,7 @@ class MechPayslipController(http.Controller):
         slips = Payslip.search(domain, offset=offset, limit=limit, order='date_to desc, id desc')
         codes = _codes()
         return _response(True, 200, {
-            'payslips': [_slip_data(s, today, codes) for s in slips],
+            'payslips': [_list_item(s, today, codes) for s in slips],
             'count': len(slips),
             'pagination': _page_info(page, limit, total),
             'year': year,
@@ -379,6 +394,8 @@ class MechPayslipController(http.Controller):
         record, employee, error = _current_employee(kw)
         if error:
             return error
+        if _code_required():
+            return _response(False, 403, {'message': "Please update the app to download your payslip"})
         slip, error = _find_slip(employee, slip_id)
         if error:
             return error

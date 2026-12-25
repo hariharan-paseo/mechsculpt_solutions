@@ -8,7 +8,7 @@ Additions to the overtime requests of paseo_ms_hrms:
 import logging
 import re
 
-from odoo import _, api, models
+from odoo import _, api, fields, models
 from odoo.tools import format_date, format_datetime
 
 from .mail_util import send_approval_mail
@@ -34,6 +34,9 @@ def apply_time_widget(model, arch):
 class HrOvertimeRequest(models.Model):
     _inherit = 'hr.overtime.request'
 
+    mobile_decided_by = fields.Char(string='Decided By', readonly=True, copy=False)
+    mobile_decided_on = fields.Datetime(string='Decided On', readonly=True, copy=False)
+
     @api.model
     def _get_view(self, view_id=None, view_type='form', **options):
         arch, view = super()._get_view(view_id, view_type, **options)
@@ -43,12 +46,19 @@ class HrOvertimeRequest(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         records = super().create(vals_list)
-        for record in records:
-            record._mech_mail_approver()
+        if not self.env.context.get('mech_no_approver_mail'):     # approved at once by an app admin
+            for record in records:
+                record._mech_mail_approver()
         return records
 
     def write(self, vals):
         before = {record.id: record.state for record in self} if 'state' in vals else {}
+        if 'state' in vals and any(state != vals['state'] for state in before.values()):
+            decided = vals['state'] in ('approved', 'refused')
+            vals = dict(vals,
+                        mobile_decided_by=(self.env.context.get('mech_decided_by') or self.env.user.name)
+                        if decided else False,
+                        mobile_decided_on=fields.Datetime.now() if decided else False)
         res = super().write(vals)
         if before:
             for record in self:

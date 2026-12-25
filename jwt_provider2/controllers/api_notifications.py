@@ -79,7 +79,7 @@ class MechNotificationController(http.Controller):
             return _response(False, 400, {'message': "lang must be one of: %s" % ', '.join(APP_LANGUAGES)})
 
         device = request.env['mech.mobile.device'].sudo()._mech_register(
-            employee, token, platform=platform or None, lang=lang or None, app_version=app_version or None)
+            employee, token, platform=platform or None, lang=lang or None, app_version=app_version or None, session=record)
         if lang and employee.sudo().mobile_lang != lang:
             employee.sudo().write({'mobile_lang': lang})      # push texts follow the app language
         return _response(True, 200, {

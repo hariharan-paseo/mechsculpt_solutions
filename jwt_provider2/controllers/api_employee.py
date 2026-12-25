@@ -52,6 +52,7 @@ from odoo.tools.mimetypes import guess_mimetype
 from odoo.tools.sql import escape_like_value
 
 from .. import util
+from ..models.access_token import token_hash
 from .api_mech import (_response, _body, _json_api, _pagination, _page_info,
                        PIN_MAX_FAILURES, PIN_LOCK_SECONDS)
 
@@ -121,6 +122,83 @@ def _backend_login(user, company):
     return request.env.user
 
 
+SESSION_TOUCH_SECONDS = 5 * 60     # "last active" is saved at most this often
+
+
+def _client_city():
+    try:
+        return request.geoip.city.name or False      # needs the GeoIP database on the server
+    except Exception:
+        return False
+
+
+def _web_device_name(user_agent):
+    ua = (user_agent or '').lower()
+    for key, label in (('edg/', 'Edge'), ('opr/', 'Opera'), ('firefox', 'Firefox'), ('chrome', 'Chrome'),
+                       ('crios', 'Chrome'), ('safari', 'Safari')):
+        if key in ua:
+            browser = label
+            break
+    else:
+        return "Web"
+    system = next((label for key, label in (('iphone', 'iPhone'), ('ipad', 'iPad'), ('android', 'Android'),
+                                            ('windows', 'Windows'), ('mac os', 'Mac'), ('linux', 'Linux'))
+                   if key in ua), None)
+    return "Web · %s%s" % (browser, " on %s" % system if system else "")
+
+
+def _session_info():
+    '''Device details of a login: the X-Device-* headers of the app, else the browser.'''
+    headers = request.httprequest.headers
+    value = lambda name, size=64: (headers.get(name) or '').strip()[:size]
+    platform = value('X-Device-Platform').lower()
+    if platform not in ('ios', 'android'):
+        platform = 'web'
+    name = value('X-Device-Name')
+    if not name:
+        name = (_web_device_name(headers.get('User-Agent')) if platform == 'web'
+                else {'ios': 'iPhone', 'android': 'Android phone'}[platform])
+    return {
+        'device_name': name,
+        'platform': platform,
+        'os_version': value('X-Device-OS') or False,
+        'app_version': value('X-App-Version', 32) or False,
+        'ip_address': request.httprequest.remote_addr,
+        'city': _client_city(),
+        'last_active': datetime.now(timezone.utc).replace(tzinfo=None),
+    }
+
+
+def _touch_session(record):
+    '''Update "last active" after the request is committed, in its own short transaction.'''
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    if record.last_active and (now - record.last_active).total_seconds() < SESSION_TOUCH_SECONDS:
+        return
+    registry, token_id = request.env.registry, record.id
+
+    def touch():
+        try:
+            with registry.cursor() as cr:
+                cr.execute("""UPDATE jwt_provider_access_token SET last_active = %s
+                               WHERE id IN (SELECT id FROM jwt_provider_access_token WHERE id = %s
+                                               FOR NO KEY UPDATE SKIP LOCKED)""", [now, token_id])
+        except Exception:
+            _logger.debug("last activity of session %s not saved", token_id, exc_info=True)
+
+    request.env.cr.postcommit.add(touch)
+
+
+def _unknown_token_error(token):
+    '''401 for a token that is not (any more) in the table.'''
+    revoked = request.env['mech.revoked.token'].sudo().search(
+        [('token_hash', '=', token_hash(token)), ('expires', '>', datetime.now(timezone.utc).replace(tzinfo=None))],
+        limit=1)
+    if revoked:
+        return _response(False, 401, {'message': "You were signed out from another device",
+                                      'code': 'session_revoked'})
+    return _response(False, 401, {'message': "Invalid access token. Please login again"})
+
+
 def _create_employee_token(user, employee, remember_me, login_type='employee_pin'):
     now = datetime.now(timezone.utc)
     expires = now + (TOKEN_VALIDITY_REMEMBER_ME if remember_me else TOKEN_VALIDITY)
@@ -140,6 +218,7 @@ def _create_employee_token(user, employee, remember_me, login_type='employee_pin
         'employee_id': employee.id,
         'company_id': employee.company_id.id,
         'expires': expires.replace(tzinfo=None),   # Odoo stores naive UTC
+        **_session_info(),
     })
     return token, expires
 
@@ -165,7 +244,7 @@ def _employee_token(kw):
 
     record = request.env['jwt_provider.access_token'].sudo().search([('token', '=', token)], limit=1)
     if not record:
-        return None, _response(False, 401, {'message': "Invalid access token. Please login again"})
+        return None, _unknown_token_error(token)
     if record.is_expired:
         return None, _response(False, 401, {'message': "Your session has expired. Please login again"})
     try:
@@ -177,6 +256,7 @@ def _employee_token(kw):
 
     if not record.employee_id:
         return None, _response(False, 403, {'message': "This access token is not an employee login token"})
+    _touch_session(record)
     return record, None
 
 
@@ -612,13 +692,13 @@ class MechEmployeeController(http.Controller):
         record = request.env['jwt_provider.access_token'].sudo().search(
             [('token', '=', token), ('employee_id', '!=', False)], limit=1)
         if not record:
-            return _response(False, 401, {'message': "Invalid access token"})
+            return _unknown_token_error(token)
         # optional: the phone's push token, so no more pushes reach this phone (20.0.1.8.0)
         push_token = str(_input(_body(), kw, 'push_token', 'pushToken', 'fcm_token') or '').strip()
         if push_token:
             request.env['mech.mobile.device'].sudo().search([
                 ('push_token', '=', push_token), ('employee_id', '=', record.employee_id.id)]).write({'active': False})
-        record.unlink()
+        record.with_context(mech_own_logout=True).unlink()
         return _response(True, 200, {'message': "Logged out successfully"})
 
     # ------------------------------------------------------------------
@@ -752,14 +832,13 @@ class MechEmployeeController(http.Controller):
             return _response(False, 429, {'message': "Too many wrong PINs. Please try again in 15 minutes"})
         if not employee.pin or employee.pin != current_pin:
             _hit(_change_pin_failures, employee.id)
-            return _response(False, 401, {'message': "Current PIN is incorrect"})
+            return _response(False, 400, {'message': "Current PIN is incorrect"})
         _change_pin_failures.pop(employee.id, None)
 
-        error = _set_new_pin(employee, new_pin, confirm_pin, current_pin)
+        # saving the PIN signs out every other session (app and web), see hr.employee write
+        error = _set_new_pin(employee.with_context(mech_keep_token=record.token), new_pin, confirm_pin, current_pin)
         if error:
             return error
-
-        employee._mobile_revoke_tokens(keep_token=record.token)   # log out other devices
         log = _create_request(employee, 'change_pin')
         log.write({'state': 'done', 'processed_date': log.create_date, 'hr_note': "Changed by the employee in the app"})
         _logger.info("Employee changed PIN: %s (id %s)", employee.name, employee.id)

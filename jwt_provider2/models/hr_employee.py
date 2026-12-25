@@ -130,12 +130,32 @@ class HrEmployee(models.Model):
             return False
         return hmac.compare_digest(expected, stored)
 
+    def write(self, vals):
+        pin_changed = self.browse()
+        if 'pin' in vals:
+            pin_changed = self.filtered(lambda e: (e.sudo().pin or False) != (vals['pin'] or False))
+        archived = self.filtered('active') if vals.get('active') is False else self.browse()
+        res = super().write(vals)
+        if archived:
+            archived._mobile_revoke_tokens()
+        if pin_changed - archived:
+            # mech_keep_token: the session that changed its own PIN in the app stays signed in
+            (pin_changed - archived)._mobile_revoke_tokens(keep_token=self.env.context.get('mech_keep_token'))
+        return res
+
     def _mobile_revoke_tokens(self, keep_token=None):
         '''Log the employee out of the mobile app (all devices, except keep_token).'''
         domain = [('employee_id', 'in', self.ids)]
         if keep_token:
             domain.append(('token', '!=', keep_token))
-        self.env['jwt_provider.access_token'].sudo().search(domain).unlink()
+        Token = self.env['jwt_provider.access_token'].sudo()
+        Token.search(domain).unlink()
+        # push tokens that are not tied to the kept session go too
+        kept = Token.search([('token', '=', keep_token)]) if keep_token else Token
+        device_domain = [('employee_id', 'in', self.ids)]
+        if kept:
+            device_domain.append(('session_id', '!=', kept.id))
+        self.env['mech.mobile.device'].sudo().with_context(active_test=False).search(device_domain).unlink()
 
     @api.constrains('pin', 'company_id', 'active')
     def _check_mobile_pin(self):

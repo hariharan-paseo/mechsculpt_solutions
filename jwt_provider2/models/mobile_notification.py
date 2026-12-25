@@ -145,6 +145,8 @@ class MechMobileDevice(models.Model):
                                   context={'active_test': False})
     company_id = fields.Many2one(related='employee_id.company_id', store=True)
     push_token = fields.Char(required=True, index=True, copy=False)
+    session_id = fields.Many2one('jwt_provider.access_token', string='App Session',
+                                 ondelete='set null', index=True, copy=False)
     platform = fields.Selection(PLATFORMS)
     lang = fields.Char(string='App Language')
     app_version = fields.Char()
@@ -155,7 +157,7 @@ class MechMobileDevice(models.Model):
     _push_token_uniq = models.Constraint('UNIQUE(push_token)', "A push token can belong to one device only.")
 
     @api.model
-    def _mech_register(self, employee, token, platform=None, lang=None, app_version=None):
+    def _mech_register(self, employee, token, platform=None, lang=None, app_version=None, session=None):
         '''Create or move the token to this employee (a phone can change hands).'''
         device = self.sudo().with_context(active_test=False).search([('push_token', '=', token)], limit=1)
         vals = {
@@ -166,6 +168,7 @@ class MechMobileDevice(models.Model):
             'last_seen': fields.Datetime.now(),
             'active': True,
             'last_error': False,
+            'session_id': session.id if session else False,
         }
         if device:
             device.write(vals)
@@ -276,7 +279,8 @@ class MechMobileNotification(models.Model):
             if not employee.mobile_notifications_enabled:
                 notification.write({'push_state': 'skipped', 'push_info': "Notifications are off in the app"})
                 continue
-            devices = Device.search([('employee_id', '=', employee.id)])
+            devices = Device.search([('employee_id', '=', employee.id)]).filtered(
+                lambda d: not d.session_id or not d.session_id.is_expired)   # no push after the session ended
             if not devices:
                 notification.write({'push_state': 'skipped', 'push_info': "No device registered"})
                 continue

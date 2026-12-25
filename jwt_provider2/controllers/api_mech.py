@@ -15,6 +15,8 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
+import psycopg2
+
 from odoo import http
 from odoo.exceptions import AccessDenied
 from odoo.http import request
@@ -90,6 +92,9 @@ def _json_api(func):
     def wrapper(*args, **kwargs):
         try:
             return func(*args, **kwargs)
+        except (psycopg2.errors.SerializationFailure, psycopg2.errors.LockNotAvailable,
+                psycopg2.errors.DeadlockDetected):
+            raise                       # Odoo runs the request again
         except Exception:
             _logger.exception("ESS API error")
             request.env.cr.rollback()
@@ -153,6 +158,10 @@ class MechLoginController(http.Controller):
                 'logoUrl': '%s/web/binary/company_logo?company=%d' % (base_url, company.id),
                 'email': company.email or None,
                 'phone': company.phone or None,
+                'city': company.city or None,
+                # currency of expense claims for this company (also tells the app that
+                # expense/create accepts company_id)
+                'currency': {'code': company.currency_id.name, 'symbol': company.currency_id.symbol},
             } for company in companies],
             'count': len(companies),
             'pagination': _page_info(page, limit, total),

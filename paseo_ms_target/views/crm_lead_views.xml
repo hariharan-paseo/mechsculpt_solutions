@@ -161,6 +161,9 @@
             <field name="lost_reason_text"
                    invisible="won_status != 'lost'"/>
         </xpath>
+        <xpath expr="//field[@name='user_id']" position="attributes">
+            <attribute name="column_invisible">1</attribute>
+        </xpath>
     </field>
 </record>
 
