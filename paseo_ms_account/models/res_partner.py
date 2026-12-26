@@ -8,4 +8,4 @@ class ResPartner(models.Model):
 
     gst_status = fields.Selection([
         ('GST', 'GST'),
-        ('NONGST', 'NONGST')], string='GST Status', store=True)
+        ('NONGST', 'NONGST')], string='GST-Status', store=True)
