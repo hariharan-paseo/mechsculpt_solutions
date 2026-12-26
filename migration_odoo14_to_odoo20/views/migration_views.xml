@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mig14_config_form" model="ir.ui.view">
+        <field name="name">mig14.config.form</field>
+        <field name="model">mig14.config</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_test_connection" type="object" string="Test Connection"/>
+                    <button name="action_all" type="object" string="Migrate Everything" class="btn-primary" invisible="state != 'connected'"/><button name="action_contacts" type="object" string="Contacts" class="btn-secondary" invisible="state != 'connected'"/><button name="action_products" type="object" string="Products" class="btn-secondary" invisible="state != 'connected'"/><button name="action_sales" type="object" string="Sales" class="btn-secondary" invisible="state != 'connected'"/><button name="action_deliveries" type="object" string="Deliveries" class="btn-secondary" invisible="state != 'connected'"/><button name="action_invoices" type="object" string="Invoices" class="btn-secondary" invisible="state != 'connected'"/><button name="action_payments" type="object" string="Payments" class="btn-secondary" invisible="state != 'connected'"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box">
+                        <button name="action_view_jobs" type="object" string="Jobs" class="oe_stat_button" icon="fa-tasks"/>
+                    </div>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group string="Odoo 14">
+                            <field name="url" placeholder="https://old.mycompany.com"/>
+                            <field name="database"/>
+                            <field name="username"/>
+                            <field name="api_key" password="True"/>
+                            <field name="state"/>
+                            <field name="remote_company_id" options="{'no_create': True}"/>
+                        </group>
+                        <group string="Odoo 20">
+                            <field name="company_id" options="{'no_create': True}"/>
+                            <field name="date_from"/>
+                            <field name="date_to"/>
+                            <field name="batch_size"/>
+                        </group>
+                        <group string="Options">
+                            <field name="copy_attachments"/>
+                            <field name="attachment_max_mb"/>
+                            <field name="include_bills"/>
+                            <field name="create_users"/>
+                            <field name="job_field"/>
+                            <field name="header_product_field"/>
+                            <field name="default_job_id"/>
+                            <field name="extra_order_fields"/>
+                            <field name="extra_invoice_fields"/>
+                        </group>
+                    </group>
+                    <button name="action_create_company_configs" type="object" string="Create setup for every company"
+                            class="btn-secondary me-2" invisible="state != 'connected'"/>
+                    <button name="action_fix_sequences" type="object" string="Update number sequences (run after migration)"
+                            class="btn-secondary" invisible="state != 'connected'"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="mig14_config_list" model="ir.ui.view">
+        <field name="name">mig14.config.list</field>
+        <field name="model">mig14.config</field>
+        <field name="arch" type="xml">
+            <list><field name="name"/><field name="company_id"/><field name="remote_company_id"/><field name="state"/></list>
+        </field>
+    </record>
+
+    <record id="mig14_job_list" model="ir.ui.view">
+        <field name="name">mig14.job.list</field>
+        <field name="model">mig14.job</field>
+        <field name="arch" type="xml">
+            <list create="0">
+                <field name="name"/><field name="progress" widget="progressbar"/>
+                <field name="n_success"/><field name="n_skipped"/><field name="n_warning"/><field name="n_failed"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mig14_job_form" model="ir.ui.view">
+        <field name="name">mig14.job.form</field>
+        <field name="model">mig14.job</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <header>
+                    <button name="action_process_now" type="object" string="Process Next Batch Now" class="btn-primary" invisible="state != 'running'"/>
+                    <button name="action_pause" type="object" string="Pause" invisible="state != 'running'"/>
+                    <button name="action_resume" type="object" string="Resume" invisible="state != 'paused'"/>
+                    <button name="action_cancel" type="object" string="Cancel" invisible="state not in ('running', 'paused')"/>
+                    <button name="action_retry_failed" type="object" string="Retry Failed / Warnings" invisible="state not in ('done', 'cancelled')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="running,done"/>
+                </header>
+                <sheet>
+                    <h2><field name="name"/></h2>
+                    <field name="progress" widget="progressbar"/>
+                    <group>
+                        <group><field name="total"/><field name="cursor"/><field name="user_id"/></group>
+                        <group><field name="n_success"/><field name="n_skipped"/><field name="n_warning"/><field name="n_failed"/></group>
+                    </group>
+                    <field name="log_ids">
+                        <list limit="80" decoration-danger="status == 'failed'" decoration-warning="status == 'warning'">
+                            <field name="remote_name"/><field name="remote_id"/><field name="status"/><field name="message"/>
+                            <field name="res_model" column_invisible="1"/><field name="res_id" column_invisible="1"/>
+                            <button name="action_open_record" type="object" icon="fa-external-link" string="Open" invisible="not res_id"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="mig14_config_action" model="ir.actions.act_window">
+        <field name="name">Migration Setup</field>
+        <field name="res_model">mig14.config</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="mig14_job_action" model="ir.actions.act_window">
+        <field name="name">Jobs</field>
+        <field name="res_model">mig14.job</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="mig14_menu_root" name="Odoo 14 Migration" sequence="200" groups="base.group_system"/>
+    <menuitem id="mig14_menu_config" name="Migration" parent="mig14_menu_root" action="mig14_config_action" sequence="1"/>
+    <menuitem id="mig14_menu_job" name="Jobs" parent="mig14_menu_root" action="mig14_job_action" sequence="2"/>
+</odoo>
