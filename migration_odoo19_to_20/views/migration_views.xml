@@ -249,6 +249,14 @@
 
                     <group string="4. Run (in this order)">
                         <div colspan="2" class="d-flex flex-wrap gap-2">
+                            <button name="action_migrate_chart_of_accounts" type="object" icon="fa-book"
+                                    string="Migrate Chart of Accounts" class="btn-warning"
+                                    invisible="state != 'connected'"
+                                    confirm="Start migrating the Chart of Accounts (GL accounts) from Odoo 19 for this company?"/>
+                            <button name="action_migrate_journals" type="object" icon="fa-list-alt"
+                                    string="Migrate Journals" class="btn-warning"
+                                    invisible="state != 'connected'"
+                                    confirm="Start migrating Journals from Odoo 19 for this company? Run Chart of Accounts first."/>
                             <button name="action_migrate_contacts" type="object" icon="fa-users"
                                     string="Migrate Contacts" class="btn-primary"
                                     invisible="state != 'connected'"
@@ -279,9 +287,10 @@
                                     confirm="Start migrating the Purchase orders of the selected dates (with Receipts, Bills and payments)?"/>
                         </div>
                         <div class="text-muted" colspan="2">
-                            Migration runs in the background in batches. Recommended order: Contacts, Products,
-                            Employees, Expense Categories, Expenses, then Sales. Open each job to watch progress.
-                            Re-running is safe: migrated source IDs are stored in the mapping table.
+                            Migration runs in the background in batches. Recommended order:
+                            <b>Chart of Accounts → Journals</b>, then Contacts, Products, Employees,
+                            Expense Categories, Expenses, Sales, Purchase.
+                            Open each job to watch progress. Re-running is safe: migrated source IDs are stored in the mapping table.
                         </div>
                     </group>
 

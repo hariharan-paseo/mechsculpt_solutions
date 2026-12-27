@@ -151,6 +151,12 @@ class MigrationConfig(models.Model):
             'res_id': job.id, 'view_mode': 'form', 'target': 'current',
         }
 
+    def action_migrate_chart_of_accounts(self):
+        return self._start_job('chart_of_accounts')
+
+    def action_migrate_journals(self):
+        return self._start_job('journals')
+
     def action_migrate_contacts(self):
         return self._start_job('contacts')
 

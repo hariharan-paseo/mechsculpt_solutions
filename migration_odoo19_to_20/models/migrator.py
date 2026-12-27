@@ -88,6 +88,8 @@ class Migrator:
     @staticmethod
     def remote_model(jtype):
         return {
+            'chart_of_accounts': 'account.account',
+            'journals': 'account.journal',
             'contacts': 'res.partner',
             'products': 'product.product',
             'employees': 'hr.employee',
@@ -100,6 +102,21 @@ class Migrator:
     def remote_domain(self, jtype, date_from, date_to):
         """Returns (model, domain, order, active_test) to list the Odoo 19 ids of a job."""
         co = ['|', ('company_id', '=', False), ('company_id', '=', self.rcid)]
+        if jtype == 'chart_of_accounts':
+            fields_ = self.rc.fields('account.account')
+            # Odoo 17+: company_ids (M2M). Older: company_id.
+            if 'company_ids' in fields_:
+                dom = ['|', ('company_ids', 'in', [self.rcid]), ('company_ids', '=', False)]
+            elif 'company_id' in fields_:
+                dom = list(co)
+            else:
+                dom = []
+            return 'account.account', dom, 'code, id', False
+        if jtype == 'journals':
+            fields_ = self.rc.fields('account.journal')
+            if 'company_id' not in fields_:
+                raise UserError(_('account.journal has no company_id on Odoo 19; check Accounting is installed.'))
+            return 'account.journal', [('company_id', '=', self.rcid)], 'type, code, id', False
         if jtype == 'contacts':
             dom = list(co)
             if self.cfg.partner_scope == 'customers' and 'customer_rank' in self.rc.fields('res.partner'):
@@ -522,26 +539,34 @@ class Migrator:
         return self._memo(('wh', remote_id), f)
 
     def journal(self, remote_id):
+        """Map or create a journal. Prefer exact code, then name, then type fallback."""
+        if not remote_id:
+            return self.env['account.journal']
+
         def f():
-            d = self.rc.read_one('account.journal', remote_id, ['name', 'code', 'type'])
-            J = self.env['account.journal']
-            dom = [('company_id', '=', self.company.id)]
-            j = (J.search(dom + [('code', '=', d['code'])], limit=1)
-                 or J.search(dom + [('name', '=', d['name'])], limit=1)
-                 or J.search(dom + [('type', '=', d['type'])], limit=1))
-            if not j:
-                raise UserError(_('No %(t)s journal found in Odoo 20 for company %(c)s.',
-                                  t=d['type'], c=self.company.name))
-            return j
+            hit = self._mapped('account.journal', remote_id)
+            if hit:
+                return hit
+            status, rec, _msg = self._one_journal(remote_id)
+            if not rec:
+                d = self.rc.read_one('account.journal', remote_id, ['name', 'code', 'type'])
+                raise UserError(_('No %(t)s journal found in Odoo 20 for company %(c)s (source: %(n)s / %(cde)s).',
+                                  t=d.get('type'), c=self.company.name,
+                                  n=d.get('name'), cde=d.get('code')))
+            return rec
         return self._memo(('journal', remote_id), f)
 
     def account(self, remote_id):
+        """Map or create a GL account by code (and name/type fallback)."""
         if not remote_id:
             return self.env['account.account']
 
         def f():
-            code = self.rc.read_one('account.account', remote_id, ['code'])['code']
-            return self.env['account.account'].search([('code', '=', code)], limit=1)
+            hit = self._mapped('account.account', remote_id)
+            if hit:
+                return hit
+            status, rec, _msg = self._one_account(remote_id)
+            return rec or self.env['account.account']
         return self._memo(('account', remote_id), f)
 
     def partner_tags(self, remote_ids):
@@ -847,6 +872,177 @@ class Migrator:
         self._note(_('Product created: %s', rec.display_name))
         return rec
 
+    # ------------------------------------------------ chart of accounts / journals
+    ACCOUNT_READ = [
+        'name', 'code', 'account_type', 'reconcile', 'deprecated', 'currency_id',
+        'company_id', 'company_ids', 'tag_ids', 'non_trade', 'note',
+    ]
+    JOURNAL_READ = [
+        'name', 'code', 'type', 'currency_id', 'company_id', 'default_account_id',
+        'suspense_account_id', 'profit_account_id', 'loss_account_id',
+        'payment_debit_account_id', 'payment_credit_account_id',
+        'inbound_payment_method_line_ids', 'outbound_payment_method_line_ids',
+        'bank_account_id', 'active',
+    ]
+
+    def _one_account(self, remote_id):
+        """Create or match one GL account from Odoo 19 into the target company."""
+        hit = self._mapped('account.account', remote_id)
+        if hit:
+            self.last_name = hit.display_name
+            # Ensure this company can use the account (multi-company M2M).
+            if 'company_ids' in hit._fields and self.company not in hit.company_ids:
+                hit.write({'company_ids': [(4, self.company.id)]})
+                return 'success', hit, _('Existing account linked to company: %s', hit.display_name)
+            return 'skipped', hit, _('Already migrated')
+
+        available = self.rc.fields('account.account')
+        fields = [f for f in self.ACCOUNT_READ if f in available]
+        d = self.rc.read_one('account.account', remote_id, fields)
+        self.last_name = '%s %s' % (d.get('code') or '', d.get('name') or '#%s' % remote_id)
+
+        Account = self.env['account.account'].with_company(self.company).with_context(active_test=False)
+        # Prefer company-scoped search; fall back to code only.
+        dom_company = []
+        if 'company_ids' in Account._fields:
+            dom_company = [('company_ids', 'parent_of', self.company.id)]
+        elif 'company_id' in Account._fields:
+            dom_company = ['|', ('company_id', '=', False), ('company_id', '=', self.company.id)]
+
+        acc = Account.browse()
+        if d.get('code'):
+            acc = Account.search(dom_company + [('code', '=', d['code'])], limit=1)
+            if not acc:
+                acc = Account.search([('code', '=', d['code'])], limit=1)
+        if not acc and d.get('name') and d.get('account_type'):
+            same = Account.search(
+                dom_company + [
+                    ('name', '=ilike', self._esc_like(d['name'])),
+                    ('account_type', '=', d['account_type']),
+                ], limit=2)
+            if len(same) == 1:
+                acc = same
+
+        if acc:
+            self._link('account.account', remote_id, acc)
+            if 'company_ids' in acc._fields and self.company not in acc.company_ids:
+                acc.write({'company_ids': [(4, self.company.id)]})
+            self._note(_('Account matched: %s', acc.display_name))
+            return 'success', acc, _('Matched existing account')
+
+        # --- create ---
+        vals = self.plain('account.account', d, [
+            'code', 'name', 'account_type', 'reconcile', 'deprecated', 'non_trade', 'note',
+        ])
+        if not vals.get('name'):
+            raise UserError(_('Account %s has no name on Odoo 19.', remote_id))
+        if not vals.get('account_type'):
+            # Safe default when source has no type (very old data)
+            vals['account_type'] = 'expense'
+            self._warn(_('Account %s had no account_type; defaulted to expense. Please review.', self.last_name))
+
+        if 'company_ids' in Account._fields:
+            vals['company_ids'] = [(6, 0, [self.company.id])]
+        elif 'company_id' in Account._fields:
+            vals['company_id'] = self.company.id
+
+        if rid(d.get('currency_id')) and 'currency_id' in Account._fields:
+            vals['currency_id'] = self.currency(rid(d['currency_id'])).id
+
+        # Skip name/code uniqueness clashes by slightly adjusting code if needed.
+        if vals.get('code') and Account.search_count([('code', '=', vals['code'])]):
+            base = vals['code']
+            vals['code'] = '%s-%s' % (base, self.company.id)
+            self._warn(_('Account code %s already used; created as %s.', base, vals['code']))
+
+        try:
+            with self.env.cr.savepoint():
+                acc = Account.create(vals)
+        except Exception as exc:  # noqa
+            raise UserError(_('Could not create account %s: %s', self.last_name, exc))
+
+        self._link('account.account', remote_id, acc)
+        self.created += 1
+        self._note(_('Account created: %s', acc.display_name))
+        return 'success', acc, _('Account created')
+
+    def _one_journal(self, remote_id):
+        """Create or match one journal from Odoo 19 into the target company."""
+        hit = self._mapped('account.journal', remote_id)
+        if hit:
+            self.last_name = hit.display_name
+            return 'skipped', hit, _('Already migrated')
+
+        available = self.rc.fields('account.journal')
+        fields = [f for f in self.JOURNAL_READ if f in available]
+        d = self.rc.read_one('account.journal', remote_id, fields)
+        self.last_name = '%s (%s)' % (d.get('name') or '#%s' % remote_id, d.get('code') or '')
+
+        Journal = self.env['account.journal'].with_company(self.company).with_context(active_test=False)
+        dom = [('company_id', '=', self.company.id)]
+        j = Journal.browse()
+        if d.get('code'):
+            j = Journal.search(dom + [('code', '=', d['code'])], limit=1)
+        if not j and d.get('name'):
+            j = Journal.search(dom + [('name', '=', d['name'])], limit=1)
+        # Do NOT fall back to type-only match here: that would link Sales to the wrong
+        # journal when several sale journals exist. Type fallback is only for invoice
+        # mapping when the specific journal is missing after migration.
+
+        if j:
+            self._link('account.journal', remote_id, j)
+            self._note(_('Journal matched: %s', j.display_name))
+            return 'success', j, _('Matched existing journal')
+
+        jtype = d.get('type') or 'general'
+        allowed_types = {v for v, _l in Journal._fields['type'].selection} if 'type' in Journal._fields else set()
+        if allowed_types and jtype not in allowed_types:
+            self._warn(_('Journal type %s not valid on Odoo 20; using general.', jtype))
+            jtype = 'general' if 'general' in allowed_types else next(iter(allowed_types), 'general')
+
+        vals = {
+            'name': d.get('name') or d.get('code') or 'Journal %s' % remote_id,
+            'code': d.get('code') or ('J%d' % remote_id)[:5],
+            'type': jtype,
+            'company_id': self.company.id,
+        }
+        if 'active' in Journal._fields and d.get('active') is not None:
+            vals['active'] = bool(d.get('active'))
+
+        # Unique code per company
+        if Journal.search_count(dom + [('code', '=', vals['code'])]):
+            base = vals['code']
+            vals['code'] = ('%s%s' % (base[:3], self.company.id))[:5]
+            self._warn(_('Journal code %s already used; created as %s.', base, vals['code']))
+
+        if rid(d.get('currency_id')) and 'currency_id' in Journal._fields:
+            vals['currency_id'] = self.currency(rid(d['currency_id'])).id
+
+        # Link default / suspense / profit / loss accounts when present.
+        for src_field, dst_field in (
+            ('default_account_id', 'default_account_id'),
+            ('suspense_account_id', 'suspense_account_id'),
+            ('profit_account_id', 'profit_account_id'),
+            ('loss_account_id', 'loss_account_id'),
+        ):
+            if dst_field not in Journal._fields:
+                continue
+            if rid(d.get(src_field)):
+                acc = self.account(rid(d[src_field]))
+                if acc:
+                    vals[dst_field] = acc.id
+
+        try:
+            with self.env.cr.savepoint():
+                j = Journal.create(vals)
+        except Exception as exc:  # noqa
+            raise UserError(_('Could not create journal %s: %s', self.last_name, exc))
+
+        self._link('account.journal', remote_id, j)
+        self.created += 1
+        self._note(_('Journal created: %s [%s]', j.name, j.type))
+        return 'success', j, _('Journal created')
+
     # ------------------------------------------------------------ dispatcher
     def migrate_one(self, jtype, remote_id):
         """Returns (status, local record or None, message)."""
@@ -855,6 +1051,12 @@ class Migrator:
         self._employees_in_progress = set()
 
         try:
+            if jtype == 'chart_of_accounts':
+                return self._one_account(remote_id)
+
+            if jtype == 'journals':
+                return self._one_journal(remote_id)
+
             if jtype == 'contacts':
                 return self._one_simple(
                     'res.partner', remote_id, self.partner,

@@ -19,6 +19,8 @@ class MigrationJob(models.Model):
     config_id = fields.Many2one('migration.config', required=True, ondelete='cascade')
     company_id = fields.Many2one(related='config_id.company_id', store=True)
     job_type = fields.Selection([
+        ('chart_of_accounts', 'Chart of Accounts'),
+        ('journals', 'Journals'),
         ('contacts', 'Contacts'),
         ('products', 'Products'),
         ('employees', 'Employees'),

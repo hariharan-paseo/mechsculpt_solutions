@@ -11,10 +11,17 @@ The tool uses Odoo 19's JSON-2 API (`/json/2/...`) with `Authorization: bearer <
 ## Workflow (per company)
 1. Fill URL / database / user / API key, click **Test Connection**.
 2. Pick the Odoo 20 company and the matching Odoo 19 company.
-3. Run **Migrate Contacts**, **Migrate Products**, then **Migrate Employees**.
-4. Run **Migrate Expense Categories** before **Migrate Expenses**.
-5. Set the date range (use the Previous/Next month buttons) and run **Migrate Expenses** or **Migrate Sales**.
-6. Watch progress on the job; read messages in the log; use **Retry Failed / Warnings**.
+3. **First** run **Migrate Chart of Accounts**, then **Migrate Journals**
+   (required before invoices, bills or payments can be created).
+4. Run **Migrate Contacts**, **Migrate Products**, then **Migrate Employees**.
+5. Run **Migrate Expense Categories** before **Migrate Expenses**.
+6. Set the date range (use the Previous/Next month buttons) and run **Migrate Expenses**, **Migrate Sales** or **Migrate Purchase**.
+7. Watch progress on the job; read messages in the log; use **Retry Failed / Warnings**.
+
+### Chart of Accounts & Journals
+- Accounts are matched by **code** (then name + type). Missing accounts are created for the target company.
+- Journals are matched by **code** then **name** on the same company. Missing journals are created with type, code, currency and default accounts mapped from Odoo 19.
+- Re-running is safe (mapping table). Run CoA before Journals so default accounts exist.
 
 ## Expense migration notes
 Expense categories are Odoo products marked `can_be_expensed` (or the legacy `hr_expense_ok` field). Employee records are mapped by source ID; existing employees are matched by work email first, then by a unique name. Departments and job positions are created/matched as employee prerequisites.
