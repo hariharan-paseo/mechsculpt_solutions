@@ -1,0 +1,6 @@
+id,name,model_id,group_id/id,operation,domain
+access_migration_config,migration.config admin,migration.config,base.group_system,crud,
+access_migration_remote_company,migration.remote.company admin,migration.remote.company,base.group_system,crud,
+access_migration_job,migration.job admin,migration.job,base.group_system,crud,
+access_migration_log,migration.log admin,migration.log,base.group_system,crud,
+access_migration_map,migration.map admin,migration.map,base.group_system,crud,

@@ -1,0 +1,24 @@
+{
+    'name': 'Odoo 19 to Odoo 20 Migration',
+    'version': '20.0.2.2.0',
+    'category': 'Tools',
+    'summary': 'Migrate contacts, products, employees, expense categories, expenses, sales, deliveries, invoices and payments from Odoo 19 into Odoo 20',
+    'description': """
+One neat screen to connect to an Odoo 19 database (URL, database, API key),
+pick the company and a date range (month by month) and migrate:
+ * Contacts, Products, Employees and Expense Categories (separate buttons)
+ * Expenses for a selected date range
+ * Sale orders with their delivery orders, invoices and payments
+Runs in the background in batches of 50, with progress and a per-record log.
+Re-runnable: an Odoo 19 -> Odoo 20 ID mapping prevents duplicates.
+""",
+    'depends': ['base', 'product', 'uom', 'account', 'stock', 'sale', 'sale_stock', 'hr', 'hr_expense'],
+    'data': [
+        'security/ir.access.csv',
+        'data/ir_cron.xml',
+        'views/migration_views.xml',
+    ],
+    'external_dependencies': {'python': ['requests']},
+    'application': True,
+    'license': 'LGPL-3',
+}

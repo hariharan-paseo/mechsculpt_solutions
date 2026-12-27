@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================= LOG ================= -->
+    <record id="migration_log_view_list" model="ir.ui.view">
+        <field name="name">migration.log.list</field>
+        <field name="model">migration.log</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0"
+                  decoration-danger="status == 'failed'" decoration-warning="status == 'warning'"
+                  decoration-success="status == 'success'" decoration-muted="status == 'skipped'">
+                <field name="create_date" string="Time"/>
+                <field name="job_id" optional="hide"/>
+                <field name="remote_name"/>
+                <field name="remote_id" optional="hide"/>
+                <field name="status" widget="badge"
+                       decoration-success="status == 'success'" decoration-danger="status == 'failed'"
+                       decoration-warning="status == 'warning'" decoration-info="status == 'skipped'"/>
+                <field name="message"/>
+                <button name="action_open_record" type="object" icon="fa-external-link" string="Open"
+                        invisible="not res_id"/>
+                <field name="res_model" column_invisible="1"/>
+                <field name="res_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="migration_log_view_form" model="ir.ui.view">
+        <field name="name">migration.log.form</field>
+        <field name="model">migration.log</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="job_id"/>
+                            <field name="remote_model"/>
+                            <field name="remote_id"/>
+                            <field name="remote_name"/>
+                        </group>
+                        <group>
+                            <field name="status"/>
+                            <field name="create_date"/>
+                            <button name="action_open_record" type="object" string="Open migrated record"
+                                    class="btn-secondary" invisible="not res_id"/>
+                        </group>
+                    </group>
+                    <field name="message"/>
+                    <field name="res_model" invisible="1"/>
+                    <field name="res_id" invisible="1"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="migration_log_view_search" model="ir.ui.view">
+        <field name="name">migration.log.search</field>
+        <field name="model">migration.log</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="remote_name"/>
+                <field name="message"/>
+                <field name="job_id"/>
+                <filter name="failed" string="Failed" domain="[('status', '=', 'failed')]"/>
+                <filter name="warning" string="Warnings" domain="[('status', '=', 'warning')]"/>
+                <filter name="success" string="Migrated" domain="[('status', '=', 'success')]"/>
+                <filter name="skipped" string="Skipped" domain="[('status', '=', 'skipped')]"/>
+                <group>
+                    <filter name="g_job" string="Job" context="{'group_by': 'job_id'}"/>
+                    <filter name="g_status" string="Status" context="{'group_by': 'status'}"/>
+                    <filter name="g_type" string="Type" context="{'group_by': 'job_type'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="migration_log_action" model="ir.actions.act_window">
+        <field name="name">Migration Log</field>
+        <field name="res_model">migration.log</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_failed': 1}</field>
+    </record>
+
+    <!-- ================= JOB ================= -->
+    <record id="migration_job_view_list" model="ir.ui.view">
+        <field name="name">migration.job.list</field>
+        <field name="model">migration.job</field>
+        <field name="arch" type="xml">
+            <list create="0" decoration-success="state == 'done'" decoration-muted="state == 'cancelled'">
+                <field name="name"/>
+                <field name="job_type"/>
+                <field name="company_id"/>
+                <field name="date_start"/>
+                <field name="progress" widget="progressbar"/>
+                <field name="n_success" string="Migrated"/>
+                <field name="n_skipped" string="Skipped"/>
+                <field name="n_warning" string="Warnings"/>
+                <field name="n_failed" string="Failed"/>
+                <field name="state" widget="badge" decoration-info="state == 'running'"
+                       decoration-success="state == 'done'" decoration-warning="state == 'paused'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="migration_job_view_form" model="ir.ui.view">
+        <field name="name">migration.job.form</field>
+        <field name="model">migration.job</field>
+        <field name="arch" type="xml">
+            <form create="0">
+                <header>
+                    <button name="action_process_now" type="object" string="Process Next Batch Now"
+                            class="btn-primary" invisible="state != 'running'"/>
+                    <button name="action_pause" type="object" string="Pause" invisible="state != 'running'"/>
+                    <button name="action_resume" type="object" string="Resume" class="btn-primary"
+                            invisible="state != 'paused'"/>
+                    <button name="action_retry_failed" type="object" string="Retry Failed / Warnings"
+                            invisible="state not in ('done', 'cancelled') or (n_failed + n_warning) == 0"/>
+                    <button name="action_cancel" type="object" string="Cancel"
+                            invisible="state not in ('running', 'paused')"
+                            confirm="Stop this migration job?"/>
+                    <field name="state" widget="statusbar" statusbar_visible="running,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group string="Progress">
+                            <field name="progress" widget="progressbar"/>
+                            <field name="cursor"/>
+                            <field name="total"/>
+                            <field name="last_message"/>
+                        </group>
+                        <group string="Result">
+                            <field name="n_success"/>
+                            <field name="n_skipped"/>
+                            <field name="n_warning"/>
+                            <field name="n_failed"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group>
+                            <field name="job_type"/>
+                            <field name="config_id"/>
+                            <field name="company_id"/>
+                            <field name="user_id"/>
+                        </group>
+                        <group>
+                            <field name="date_from" invisible="job_type not in ('sales', 'expenses')"/>
+                            <field name="date_to" invisible="job_type not in ('sales', 'expenses')"/>
+                            <field name="batch_size"/>
+                            <field name="date_start"/>
+                            <field name="date_end"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Migration Messages" name="logs">
+                            <field name="log_ids" readonly="1" context="{'list_view_ref': 'migration_odoo19_to_20.migration_log_view_list'}"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="migration_job_action" model="ir.actions.act_window">
+        <field name="name">Migration Jobs</field>
+        <field name="res_model">migration.job</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- ================= CONFIG (main screen) ================= -->
+    <record id="migration_config_view_list" model="ir.ui.view">
+        <field name="name">migration.config.list</field>
+        <field name="model">migration.config</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="url"/>
+                <field name="database"/>
+                <field name="company_id"/>
+                <field name="remote_company_id"/>
+                <field name="state" widget="badge" decoration-success="state == 'connected'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="migration_config_view_form" model="ir.ui.view">
+        <field name="name">migration.config.form</field>
+        <field name="model">migration.config</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_test_connection" type="object" string="Test Connection"
+                            class="btn-primary"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,connected"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_jobs" type="object" class="oe_stat_button" icon="fa-tasks">
+                            <field name="job_count" widget="statinfo" string="Jobs"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. Company A migration"/></h1>
+                    </div>
+
+                    <group>
+                        <group string="1. Odoo 19 (source)">
+                            <field name="url" placeholder="https://mycompany.odoo.com"/>
+                            <field name="database"/>
+                            <field name="username"/>
+                            <field name="api_key" password="True"/>
+                        </group>
+                        <group string="2. Company">
+                            <field name="company_id" options="{'no_create': True}"/>
+                            <field name="remote_company_id" options="{'no_create': True, 'no_open': True}"
+                                   invisible="state != 'connected'"/>
+                            <div class="text-muted" colspan="2" invisible="state == 'connected'">
+                                Click <b>Test Connection</b> to load the Odoo 19 companies.
+                            </div>
+                        </group>
+                    </group>
+
+                    <group string="3. Options">
+                        <group>
+                            <field name="date_from"/>
+                            <field name="date_to"/>
+                            <div colspan="2">
+                                <button name="action_prev_month" type="object" string="&#9664; Previous month"
+                                        class="btn-secondary me-2"/>
+                                <button name="action_next_month" type="object" string="Next month &#9654;"
+                                        class="btn-secondary"/>
+                            </div>
+                        </group>
+                        <group>
+                            <field name="partner_scope"/>
+                            <field name="create_missing"/>
+                            <field name="copy_attachments"/>
+                            <field name="attachment_max_mb" invisible="not copy_attachments"/>
+                            <field name="batch_size"/>
+                        </group>
+                    </group>
+
+                    <group string="Extra fields to copy (optional)">
+                        <field name="extra_order_fields" placeholder="e.g. x_job_number"/>
+                        <field name="extra_invoice_fields" placeholder="e.g. x_job_number"/>
+                    </group>
+
+                    <group string="4. Run (in this order)">
+                        <div colspan="2" class="d-flex flex-wrap gap-2">
+                            <button name="action_migrate_contacts" type="object" icon="fa-users"
+                                    string="Migrate Contacts" class="btn-primary"
+                                    invisible="state != 'connected'"
+                                    confirm="Start migrating contacts from Odoo 19 in the background?"/>
+                            <button name="action_migrate_products" type="object" icon="fa-cube"
+                                    string="Migrate Products" class="btn-primary"
+                                    invisible="state != 'connected'"
+                                    confirm="Start migrating products from Odoo 19 in the background?"/>
+                            <button name="action_migrate_employees" type="object" icon="fa-id-badge"
+                                    string="Migrate Employees" class="btn-primary"
+                                    invisible="state != 'connected'"
+                                    confirm="Start migrating employees, departments and job positions from Odoo 19?"/>
+                            <button name="action_migrate_expense_categories" type="object" icon="fa-tags"
+                                    string="Migrate Expense Categories" class="btn-primary"
+                                    invisible="state != 'connected'"
+                                    confirm="Start migrating expense categories from Odoo 19?"/>
+                            <button name="action_migrate_expenses" type="object" icon="fa-credit-card"
+                                    string="Migrate Expenses" class="btn-success"
+                                    invisible="state != 'connected'"
+                                    confirm="Start migrating expenses for the selected date range?"/>
+                            <button name="action_migrate_sales" type="object" icon="fa-shopping-cart"
+                                    string="Migrate Sales + Deliveries + Invoices" class="btn-success"
+                                    invisible="state != 'connected'"
+                                    confirm="Start migrating the sale orders of the selected dates (with deliveries, invoices and payments)?"/>
+                            <button name="action_migrate_purchase" type="object" icon="fa-shopping-cart"
+                                    string="Migrate Purchase + Receipts + Bills" class="btn-success"
+                                    invisible="state != 'connected'"
+                                    confirm="Start migrating the Purchase orders of the selected dates (with Receipts, Bills and payments)?"/>
+                        </div>
+                        <div class="text-muted" colspan="2">
+                            Migration runs in the background in batches. Recommended order: Contacts, Products,
+                            Employees, Expense Categories, Expenses, then Sales. Open each job to watch progress.
+                            Re-running is safe: migrated source IDs are stored in the mapping table.
+                        </div>
+                    </group>
+
+                    <notebook>
+                        <page string="Jobs" name="jobs">
+                            <field name="job_ids" readonly="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="migration_config_action" model="ir.actions.act_window">
+        <field name="name">Odoo 19 Migration</field>
+        <field name="res_model">migration.config</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- ================= MENUS ================= -->
+    <menuitem id="menu_migration_root" name="Odoo 19 Migration" sequence="95" groups="base.group_system"
+              web_icon="base,static/description/icon.png"/>
+    <menuitem id="menu_migration_config" parent="menu_migration_root" name="Migration"
+              action="migration_config_action" sequence="10" groups="base.group_system"/>
+    <menuitem id="menu_migration_jobs" parent="menu_migration_root" name="Jobs"
+              action="migration_job_action" sequence="20" groups="base.group_system"/>
+    <menuitem id="menu_migration_logs" parent="menu_migration_root" name="Messages / Log"
+              action="migration_log_action" sequence="30" groups="base.group_system"/>
+</odoo>
