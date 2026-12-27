@@ -8,7 +8,7 @@ import hashlib
 import logging
 from dateutil.relativedelta import relativedelta
 from odoo import _
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tools import float_compare
 
 from .client import RemoteClient, rid, rids
@@ -36,7 +36,7 @@ SO_READ = ['name', 'state', 'date_order', 'validity_date', 'partner_id', 'partne
            'partner_shipping_id', 'user_id', 'payment_term_id', 'pricelist_id', 'warehouse_id',
            'client_order_ref', 'origin', 'note', 'currency_id', 'order_line', 'invoice_ids',
            'invoice_status', 'locked', 'commitment_date', 'amount_total']
-SOL_READ = ['sequence', 'display_type', 'name', 'product_id', 'product_uom_qty', 'price_unit', 'discount',
+SOL_READ = ['price_subtotal', 'sequence', 'display_type', 'name', 'product_id', 'product_uom_qty', 'price_unit', 'discount',
             'qty_delivered', 'tax_id', 'tax_ids', 'product_uom', 'product_uom_id']
 PICK_READ = ['name', 'state', 'partner_id', 'scheduled_date', 'date_done', 'date_deadline', 'origin',
              'picking_type_code', 'move_ids', 'move_ids_without_package']
@@ -1130,6 +1130,7 @@ class Migrator:
                 with self.env.cr.savepoint():
                     if self._apply_line_taxes(rlines, line_map):
                         self.created += 1
+                    self._check_lines(order, rlines, line_map)
                     if abs((so.get('amount_total') or 0) - order.amount_total) > 0.05:
                         self._warn(_('Total differs: Odoo 19 %(a)s vs Odoo 20 %(b)s',
                                      a=so.get('amount_total'), b=order.amount_total))
@@ -1178,6 +1179,7 @@ class Migrator:
         self._link('sale.order', so['id'], order)
         line_map_new = {rl['id']: ll for rl, ll in zip(rlines, order.order_line.sorted('id'))}
         self._apply_line_taxes(rlines, line_map_new)
+        self._check_lines(order, rlines, line_map_new)
         # keep the original state, WITHOUT running confirmation (no auto delivery/invoice)
         write = {'state': so['state']}
         if so.get('locked') is not None and 'locked' in order._fields:
@@ -1303,6 +1305,39 @@ class Migrator:
         elif names:
             self._note(_('Taxes: %s', ', '.join(sorted(names))))
         return fixed
+
+    def _check_lines(self, order, rlines, line_map):
+        """Put back the Odoo 19 price / discount, then name the lines that still differ."""
+        differs, matched = [], self.env['sale.order.line']
+        for l in rlines:
+            line = line_map.get(l['id'])
+            if l.get('display_type'):
+                matched |= line or matched
+                continue
+            label = (l.get('name') or '/').split('\n')[0][:40]
+            if not line:
+                differs.append('"%s" is missing in Odoo 20' % label)
+                continue
+            matched |= line
+            fix = {f: l.get(f) or 0.0 for f in ('price_unit', 'discount')
+                   if float_compare(line[f], l.get(f) or 0.0, precision_digits=4) != 0}
+            if fix:
+                try:
+                    with self.env.cr.savepoint():
+                        line.write(fix)
+                    self.created += 1
+                    self._note(_('Price / discount restored on "%s"', label))
+                except Exception as exc:  # noqa
+                    self._warn(_('Could not restore the price of "%(l)s": %(e)s', l=label, e=exc))
+            if l.get('price_subtotal') is not None and \
+                    abs(line.price_subtotal - (l['price_subtotal'] or 0.0)) > 0.05:
+                differs.append('"%s": Odoo 19 qty %s = %s, Odoo 20 qty %s = %s' % (
+                    label, l.get('product_uom_qty'), l['price_subtotal'],
+                    line.product_uom_qty, line.price_subtotal))
+        differs += ['"%s" (%s) exists only in Odoo 20' % ((x.name or '/').split('\n')[0][:40], x.price_subtotal)
+                    for x in order.order_line - matched if not x.display_type and x.price_subtotal]
+        if differs:
+            self._warn(_('Lines of %(o)s that differ: %(l)s', o=order.name, l='; '.join(differs[:6])))
 
     def _sol_vals(self, l):
         vals = {'sequence': l.get('sequence') or 10, 'name': l.get('name') or '/',
@@ -1437,39 +1472,62 @@ class Migrator:
         inv_ids = rids(so.get('invoice_ids'))
         if not inv_ids:
             return
-        Move = self.env['account.move']
         for m in sorted(rc.read('account.move', inv_ids, INV_READ + self._extra_names('invoice')),
                         key=lambda x: x['id']):
             if m.get('move_type') not in ('out_invoice', 'out_refund'):
                 continue
-            # an invoice without its own job number takes the one of its sale order
-            if not m.get('x_studio_job_number'):
-                m['x_studio_job_number'] = so.get('x_studio_job_number') or (
-                    'job_number_id' in order._fields and order.job_number_id.name)
-            move = self._mapped('account.move', m['id'])
-            if move:
-                self._fill_header(move, m.get('x_studio_job_number'), move.invoice_line_ids)
-                if move.state == 'draft' and m.get('state') == 'posted':
-                    self._post_draft(m, move)
-                self._docs.append(('account.move', m['id'], move))
+            before = len(self._docs)
+            try:     # one invoice that Odoo refuses must not stop the others
                 with self.env.cr.savepoint():
-                    self._payments(m, move)
-                continue
-            if m.get('state') == 'posted' and m.get('name'):
-                dup = Move.search([('name', '=', m['name']), ('company_id', '=', self.company.id),
-                                   ('move_type', '=', m['move_type'])], limit=1)
-                if dup:
-                    self._link('account.move', m['id'], dup)
-                    self._docs.append(('account.move', m['id'], dup))
-                    self._note(_('Invoice %s already exists, linked', m['name']))
-                    continue
-            move = self._create_invoice(m, line_map)
-            self._docs.append(('account.move', m['id'], move))
-            try:
-                with self.env.cr.savepoint():
-                    self._payments(m, move)
+                    self._order_invoice(so, order, line_map, m)
             except Exception as exc:  # noqa
-                self._warn(_('Payments of %(n)s not migrated: %(e)s', n=move.name, e=exc))
+                del self._docs[before:]
+                self.memo.clear()
+                self._warn(_('Invoice %(n)s not migrated: %(e)s', n=m.get('name'), e=exc))
+
+    def _order_invoice(self, so, order, line_map, m):
+        Move = self.env['account.move']
+        # an invoice without its own job number takes the one of its sale order
+        if not m.get('x_studio_job_number'):
+            m['x_studio_job_number'] = so.get('x_studio_job_number') or (
+                'job_number_id' in order._fields and order.job_number_id.name)
+        move = self._mapped('account.move', m['id'])
+        if move:
+            self._fill_header(move, m.get('x_studio_job_number'), move.invoice_line_ids)
+            if move.state == 'draft' and m.get('state') == 'posted':
+                self._post_draft(m, move)
+            self._docs.append(('account.move', m['id'], move))
+            with self.env.cr.savepoint():
+                self._payments(m, move)
+            return
+        if m.get('state') == 'posted' and m.get('name'):
+            dup = Move.search([('name', '=', m['name']), ('company_id', '=', self.company.id),
+                               ('move_type', '=', m['move_type'])], limit=1)
+            if dup:
+                self._link('account.move', m['id'], dup)
+                self._docs.append(('account.move', m['id'], dup))
+                self._note(_('Invoice %s already exists, linked', m['name']))
+                return
+        move = self._create_invoice(m, line_map)
+        self._docs.append(('account.move', m['id'], move))
+        try:
+            with self.env.cr.savepoint():
+                self._payments(m, move)
+        except Exception as exc:  # noqa
+            self._warn(_('Payments of %(n)s not migrated: %(e)s', n=move.name, e=exc))
+
+    def _tax_country_hint(self, commands, tax_field):
+        """Which tax does not match the company's fiscal country."""
+        ids = [i for c in commands for cmd in c[2].get(tax_field, []) for i in cmd[2]]
+        taxes = self.env['account.tax'].with_context(active_test=False).browse(ids)
+        taxes |= taxes.children_tax_ids
+        expected = self.company.account_fiscal_country_id
+        wrong = taxes.filtered(lambda t: t.country_id != expected)
+        if not wrong:
+            return ''
+        return ' -> Company %s has fiscal country %s, but: %s' % (
+            self.company.name, expected.name or 'not set',
+            ', '.join('tax "%s" is for %s' % (t.name, t.country_id.name) for t in wrong))
 
     # ------------------------------------------- header job number / product
     def _header_vals(self, model, job_value, commands):
@@ -1569,7 +1627,11 @@ class Migrator:
         else:
             raise UserError(_('Destination field job_number_id is missing.'))
         vals.update(self._header_vals('account.move', False, lvals))
-        move = self.env['account.move'].create(vals)
+        try:
+            with self.env.cr.savepoint():
+                move = self.env['account.move'].create(vals)
+        except ValidationError as exc:
+            raise UserError('%s%s' % (exc, self._tax_country_hint(lvals, tax_f)))
 
         # Force the original name as early as possible (before posting)
         source_name = m.get('name')
