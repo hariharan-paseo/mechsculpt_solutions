@@ -421,9 +421,7 @@ def _submit_expense(expense):
     :return: True when submitted"""
     try:
         with request.env.cr.savepoint():
-            exp = expense
-            if expense.employee_id.user_id and expense.employee_id.company_id == expense.company_id:
-                exp = expense.with_user(expense.employee_id.user_id)
+            exp = expense          # stays on the API user, not the employee's own user
             if 'hr.expense.sheet' in request.env:
                 sheet = request.env['hr.expense.sheet'].with_env(exp.env).create({
                     'name': expense.name,

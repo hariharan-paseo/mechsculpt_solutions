@@ -10,6 +10,7 @@ from odoo import http
 from odoo.http import request
 
 from odoo.addons.jwt_provider2.controllers.api_app_info import _optional_employee
+from odoo.addons.jwt_provider2.controllers.api_employee import _use_api_user
 from odoo.addons.jwt_provider2.controllers.api_mech import _body, _json_api, _response
 
 from ..models.mech_app_bundle import BUNDLE_FILE_NAMES
@@ -86,10 +87,14 @@ class MechOtaController(http.Controller):
             return _bad("deviceId is required (up to %d characters)" % MAX_DEVICE_ID)
         if status not in STATUS_VALUES:
             return _bad("status must be one of: %s" % ', '.join(STATUS_VALUES))
+        # switch user before anything is read from request.env: the report is saved
+        # under the API user, with or without a token
+        _use_api_user()
+        employee = _optional_employee(kw)
         bundle = request.env['mech.app.bundle'].sudo().browse(bundle_id).exists()
         if not bundle or bundle.state == 'draft':     # a rolled back bundle can still be reported
             return _bad("Bundle not found", 404)
         request.env['mech.app.bundle.event']._record(
             bundle, device_id, status, error=str(body.get('error') or '')[:MAX_ERROR],
-            employee=_optional_employee(kw))
+            employee=employee)
         return _response(True, 200, None)

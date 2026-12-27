@@ -122,6 +122,27 @@ def _backend_login(user, company):
     return request.env.user
 
 
+def _run_as_api_user(user, company):
+    '''
+    Run the rest of this request as the API user, in the employee's company.
+
+    The mobile routes are auth='public', so without this every record the app
+    creates or changes is stamped with the Public user. Nothing is saved in a
+    session: it applies to this request only.
+    '''
+    request.update_env(user=user.id, context=dict(
+        request.env.context,
+        allowed_company_ids=[company.id],
+    ))
+
+
+def _use_api_user():
+    '''For routes that also work without a token: don't write as the Public user.'''
+    user = _api_user()
+    if user:
+        request.update_env(user=user.id)
+
+
 SESSION_TOUCH_SECONDS = 5 * 60     # "last active" is saved at most this often
 
 
@@ -256,6 +277,15 @@ def _employee_token(kw):
 
     if not record.employee_id:
         return None, _response(False, 403, {'message': "This access token is not an employee login token"})
+
+    user = _api_user()
+    company = record.company_id
+    if not user or company not in user.company_ids:
+        _logger.error("Mobile API: API user is missing, archived or has no access to company %s", company.id)
+        return None, _response(False, 503, {'message': "Mobile access is not set up yet. Please contact HR"})
+    _run_as_api_user(user, company)
+    # read the record again so it, and everything reached through it, uses the API user
+    record = request.env['jwt_provider.access_token'].sudo().browse(record.id)
     _touch_session(record)
     return record, None
 
@@ -364,7 +394,12 @@ def login_employee_data(employee):
 
 
 def _create_request(employee, request_type, reason=None, contact=None, **extra):
-    return request.env['mech.mobile.request'].sudo().create({
+    # forgot PIN / password come in without a token, so choose the API user here too
+    Request = request.env['mech.mobile.request']
+    user = _api_user()
+    if user:
+        Request = Request.with_user(user)
+    return Request.sudo().create({
         'request_type': request_type,
         'employee_id': employee.id,
         'company_id': employee.company_id.id,
