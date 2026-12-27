@@ -1,6 +1,6 @@
 {
     'name': 'Paseo Target',
-    'version': '20.0.1.17.0',
+    'version': '20.0.1.18.0',
     'category': 'Sales/CRM',
     'summary': 'Employee basedTarget: leads, won/lost, sales, invoices and expenses (multi-company)',
     'description': """

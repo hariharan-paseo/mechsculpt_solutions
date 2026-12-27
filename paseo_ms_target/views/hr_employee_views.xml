@@ -21,6 +21,9 @@
                         <group string="Sales">
                             <field name="is_crm_salesperson"/>
                         </group>
+                        <group string="Purchase">
+                            <field name="is_purchase_person"/>
+                        </group>
                     </group>
                 </page>
             </xpath>
@@ -35,6 +38,8 @@
             <xpath expr="//search" position="inside">
                 <filter string="CRM Sales Persons" name="paseo_crm_salesperson"
                         domain="[('is_crm_salesperson', '=', True)]"/>
+                <filter string="Purchase Persons" name="paseo_purchase_person"
+                        domain="[('is_purchase_person', '=', True)]"/>
             </xpath>
         </field>
     </record>

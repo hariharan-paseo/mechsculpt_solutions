@@ -15,7 +15,7 @@ from odoo.http import request
 
 from .. import util
 from .api_mech import _response, _body, _json_api, _pagination, _page_info, _search_term
-from .api_employee import _current_employee, _input
+from .api_employee import _current_employee, _input, _to_bool
 from .expense_api import _claim_company, _company_domain, _person_code
 
 _logger = logging.getLogger(__name__)
@@ -77,6 +77,8 @@ class MechVendorController(http.Controller):
             return error
         Employee = request.env['hr.employee'].sudo()
         domain = [('company_id', '=', employee.company_id.id), ('active', '=', True)]
+        if _to_bool(kw.get('purchase_person')):     # expense screen: ticked Purchase Persons only
+            domain.append(('is_purchase_person', '=', True))
         term = _search_term(kw)
         if term:
             names = [n for n in ('name', 'hrms_employee_no', 'registration_number') if n in Employee._fields]

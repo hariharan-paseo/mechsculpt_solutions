@@ -1310,6 +1310,7 @@ When off: both work as before. `.../email` is unchanged and works during a lock.
 
 * `GET /api/mech/companies` and `/companies/search`: each company adds `city` and `currency {code, symbol}`.
 * `GET /api/mech/employees?q=&page=&limit=30`: active employees of your company; `id, name, code, job_title`.
+  Add `purchase_person=1` to list only employees ticked as **Purchase Person**.
 * `GET /api/mech/vendors?company_id=&q=&page=&limit=`: `id, name, city, phone, gstin, email`.
 * `POST /api/mech/vendors` `{company_id, name, phone, gstin?, email?}` -> `{vendor, existing}`.
   Same phone (ignoring spaces and country code) or GSTIN returns the existing vendor. Bad GSTIN: `400`.

@@ -9,6 +9,11 @@ class HrEmployee(models.Model):
         help='Tick to make this employee selectable as Sales Person on leads, '
              'sales orders, invoices and in the CRM dashboard.',
     )
+    is_purchase_person = fields.Boolean(
+        string='Purchase Person',
+        help='Tick to make this employee selectable as Purchase Person on expense claims '
+             'in the mobile app.',
+    )
     paseo_lead_count = fields.Integer(string='Leads', compute='_compute_paseo_crm_counts')
     paseo_won_count = fields.Integer(string='Won', compute='_compute_paseo_crm_counts')
 
@@ -65,3 +70,4 @@ class HrEmployeePublic(models.Model):
 
     # Exposed publicly so that non-HR users (salespersons) can search on it.
     is_crm_salesperson = fields.Boolean(readonly=True)
+    is_purchase_person = fields.Boolean(readonly=True)
