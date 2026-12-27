@@ -334,13 +334,51 @@ class Migrator:
             if d.get('amount_type') == 'group' and children:
                 vals['children_tax_ids'] = [(6, 0, children)]
 
-            # Try to set a reasonable tax group
+            # tax_group_id is NOT NULL on account.tax in Odoo 20.
+            # Prefer the source tax group when it can be mapped; otherwise
+            # reuse any existing group, or create a company default.
             if 'tax_group_id' in T._fields:
-                TaxGroup = self.env['account.tax.group']
-                tg = TaxGroup.search([('name', 'ilike', 'GST')], limit=1) or \
-                     TaxGroup.search([], limit=1)
-                if tg:
-                    vals['tax_group_id'] = tg.id
+                TaxGroup = self.env['account.tax.group'].with_context(active_test=False)
+                tg = False
+                src_tg_id = rid(d.get('tax_group_id'))
+                if src_tg_id:
+                    try:
+                        src_tg = self.rc.read_one('account.tax.group', src_tg_id, ['name', 'country_id'])
+                        domain = [('name', '=', src_tg.get('name'))]
+                        if src_tg.get('country_id'):
+                            country = self.env['res.country'].browse(rid(src_tg['country_id']))
+                            if country.exists():
+                                domain = ['|', ('country_id', '=', country.id), ('country_id', '=', False)] + domain
+                        tg = TaxGroup.search(domain, limit=1)
+                        if not tg and src_tg.get('name'):
+                            tg_vals = {'name': src_tg['name']}
+                            if 'company_id' in TaxGroup._fields:
+                                tg_vals['company_id'] = self.company.id
+                            if src_tg.get('country_id') and 'country_id' in TaxGroup._fields:
+                                country = self.env['res.country'].browse(rid(src_tg['country_id']))
+                                if country.exists():
+                                    tg_vals['country_id'] = country.id
+                            tg = TaxGroup.create(tg_vals)
+                            self._note(_('Tax group created: %s', tg.name))
+                    except Exception as exc:  # noqa
+                        self._warn(_('Could not map source tax group: %s', exc))
+                if not tg:
+                    tg = (
+                        TaxGroup.search([('name', 'ilike', 'GST')], limit=1)
+                        or TaxGroup.search([('name', 'ilike', 'VAT')], limit=1)
+                        or TaxGroup.search([('name', 'ilike', 'Tax')], limit=1)
+                        or TaxGroup.search([], limit=1)
+                    )
+                if not tg:
+                    tg_vals = {'name': 'Taxes'}
+                    if 'company_id' in TaxGroup._fields:
+                        tg_vals['company_id'] = self.company.id
+                    country = self.company.country_id
+                    if country and 'country_id' in TaxGroup._fields:
+                        tg_vals['country_id'] = country.id
+                    tg = TaxGroup.create(tg_vals)
+                    self._note(_('Default tax group created: %s', tg.name))
+                vals['tax_group_id'] = tg.id
 
             t = T.create(vals)
             self._note(_('Tax created: %s (PLEASE CHECK accounts & repartition lines)', t.name))
