@@ -20,5 +20,6 @@ Re-runnable: an Odoo 19 -> Odoo 20 ID mapping prevents duplicates.
     ],
     'external_dependencies': {'python': ['requests']},
     'application': True,
+    'author': 'Migration',
     'license': 'LGPL-3',
 }
