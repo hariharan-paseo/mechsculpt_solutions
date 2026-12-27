@@ -934,23 +934,46 @@ class Migrator:
             if account:
                 vals['account_id'] = account.id
 
-        # Odoo 20 stores the amount in company currency and, where applicable,
-        # also stores the amount in the expense currency. Use the source fields
-        # when they exist; otherwise derive the total from unit amount x quantity.
+        # Amount fields (Odoo 19/20):
+        #   total_amount_currency  → amount in the expense currency (currency_id)
+        #   total_amount           → amount in company currency (company_currency_id)
+        # When the product has a cost (product_has_cost), Odoo recomputes
+        # total_amount_currency from quantity * price_unit.  We must therefore
+        # also set price_unit (and unit_amount if present) from the source so
+        # the compute does not overwrite the real expense amount with the
+        # product's standard cost (which is often in company currency and
+        # produces the wrong figure, e.g. 545.67 instead of 7,635,000).
+        source_currency_total = d.get('total_amount_currency')
         source_total = d.get('total_amount')
         if source_total is None:
             source_total = d.get('amount_total')
-        if source_total is None:
-            unit_amount = d.get('unit_amount')
-            if unit_amount is None:
-                unit_amount = d.get('price_unit')
-            if unit_amount is not None:
-                source_total = unit_amount * quantity
-        if source_total is not None and 'total_amount' in Expense._fields:
-            vals['total_amount'] = source_total
-        source_currency_total = d.get('total_amount_currency')
+
+        unit_amount = d.get('unit_amount')
+        if unit_amount is None:
+            unit_amount = d.get('price_unit')
+
+        # Prefer explicit unit amount; otherwise derive from totals.
+        if unit_amount is None and source_currency_total is not None and quantity:
+            unit_amount = source_currency_total / quantity
+        if unit_amount is None and source_total is not None and quantity:
+            unit_amount = source_total / quantity
+
+        if source_currency_total is None and unit_amount is not None:
+            source_currency_total = unit_amount * quantity
+        if source_total is None and source_currency_total is not None:
+            # Same-currency fallback; rate conversion is left to Odoo if currencies differ.
+            source_total = source_currency_total
+
+        if unit_amount is not None:
+            if 'price_unit' in Expense._fields:
+                vals['price_unit'] = unit_amount
+            if 'unit_amount' in Expense._fields:
+                vals['unit_amount'] = unit_amount
+
         if source_currency_total is not None and 'total_amount_currency' in Expense._fields:
             vals['total_amount_currency'] = source_currency_total
+        if source_total is not None and 'total_amount' in Expense._fields:
+            vals['total_amount'] = source_total
 
         # Preserve approval outcome where the target has the same approval states.
         source_approval = d.get('approval_state')
@@ -979,6 +1002,23 @@ class Migrator:
         # Approval state can be retained, but finance settlement is not recreated.
         with self.env.cr.savepoint():
             rec = Expense.create(vals)
+            # Re-apply amounts after create. Odoo's product_has_cost computes and
+            # total_amount inverses can still rewrite totals during create when
+            # the product carries a cost; a second write locks the source values.
+            fix = {}
+            if source_currency_total is not None and 'total_amount_currency' in Expense._fields:
+                if float_compare(rec.total_amount_currency or 0.0, source_currency_total, precision_digits=2) != 0:
+                    fix['total_amount_currency'] = source_currency_total
+            if source_total is not None and 'total_amount' in Expense._fields:
+                if float_compare(rec.total_amount or 0.0, source_total, precision_digits=2) != 0:
+                    fix['total_amount'] = source_total
+            if unit_amount is not None:
+                if 'price_unit' in Expense._fields and float_compare(rec.price_unit or 0.0, unit_amount, precision_digits=6) != 0:
+                    fix['price_unit'] = unit_amount
+                if 'unit_amount' in Expense._fields and float_compare(getattr(rec, 'unit_amount', 0.0) or 0.0, unit_amount, precision_digits=6) != 0:
+                    fix['unit_amount'] = unit_amount
+            if fix:
+                rec.write(fix)
         self._link('hr.expense', remote_id, rec)
         self.created += 1
         self._note(_('Expense created: %s', rec.display_name))
