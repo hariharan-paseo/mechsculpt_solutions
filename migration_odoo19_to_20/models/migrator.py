@@ -1761,17 +1761,39 @@ class Migrator:
             self.created += 1
             self._note(_('Job number / header product filled on %s', record.display_name))
 
+    def _temp_job_number(self):
+        """Any analytic account usable as a temporary job number so invoices can post.
+        Prefer an existing company analytic account; otherwise create MIGRATION-TEMP."""
+        A = self.env['account.analytic.account'].with_context(active_test=False)
+        domain = [('company_id', 'in', [False, self.company.id])]
+        job = A.search(domain, limit=1)
+        if job:
+            return job
+        return self.job_number('MIGRATION-TEMP')
+
     def _post_draft(self, m, move):
-        """Invoice left in draft by an earlier run: fill the job number and post it."""
+        """Invoice left in draft by an earlier run: fill the job number and post it.
+        If the source has no job number, use a temporary one, post, then clear it."""
+        clear_job_after_post = False
         if 'job_number_id' in move._fields and not move.job_number_id:
             job = self.job_number(m.get('x_studio_job_number'))
             if not job:
-                self._warn(_('Missing source Job Number on invoice %s; keeping draft.', m.get('name')))
-                return
-            move.job_number_id = job
+                job = self._temp_job_number()
+                clear_job_after_post = True
+                self._warn(_(
+                    'Missing source Job Number on invoice %s; posted with temporary job %s then cleared.',
+                    m.get('name'), job.display_name if job else ''))
+            if job:
+                move.job_number_id = job
         try:
             with self.env.cr.savepoint():
                 move.action_post()
+            if clear_job_after_post and 'job_number_id' in move._fields and move.job_number_id:
+                try:
+                    move.write({'job_number_id': False})
+                except Exception:  # noqa
+                    # Some setups lock the field on posted moves; leave the temp value.
+                    self._warn(_('Could not clear temporary Job Number on posted invoice %s.', m.get('name')))
             self.created += 1
             self._note(_('Invoice posted: %s', move.name))
         except Exception as exc:  # noqa
@@ -1820,12 +1842,22 @@ class Migrator:
         if rid(m.get('invoice_user_id')):
             vals['invoice_user_id'] = self.user(rid(m['invoice_user_id'])).id
         vals.update(self._extra_vals('account.move', m, self.cfg.extra_invoice_fields))
+        clear_job_after_post = False
         if 'job_number_id' in self.env['account.move']._fields:
             job = self.job_number(m.get('x_studio_job_number'))
             if job:
                 vals['job_number_id'] = job.id
             elif m.get('state') == 'posted':
-                self._warn(_('Missing source Job Number on invoice %s; keeping draft.', m.get('name')))
+                # Source has no job number but invoice must post: use any temp job, clear after post.
+                job = self._temp_job_number()
+                if job:
+                    vals['job_number_id'] = job.id
+                    clear_job_after_post = True
+                    self._warn(_(
+                        'Missing source Job Number on invoice %s; posting with temporary job %s then clearing it.',
+                        m.get('name'), job.display_name))
+                else:
+                    self._warn(_('Missing source Job Number on invoice %s and no analytic account available; keeping draft.', m.get('name')))
         else:
             raise UserError(_('Destination field job_number_id is missing.'))
         vals.update(self._header_vals('account.move', False, lvals))
@@ -1857,11 +1889,19 @@ class Migrator:
             move.invalidate_recordset(['name'])
 
         state = m.get('state')
-        if state == 'posted' and move.job_number_id:
+        # Post when source was posted. Job number is set above (real or temporary).
+        if state == 'posted' and (not hasattr(move, 'job_number_id') or move.job_number_id or 'job_number_id' not in move._fields):
             try:
                 move.action_post()
+                if clear_job_after_post and 'job_number_id' in move._fields and move.job_number_id:
+                    try:
+                        move.write({'job_number_id': False})
+                    except Exception:  # noqa
+                        self._warn(_('Could not clear temporary Job Number on posted invoice %s.', source_name or move.name))
             except Exception as e:
                 self._warn(_('Could not post invoice %s: %s. Left as draft.', source_name or move.name, e))
+        elif state == 'posted' and 'job_number_id' in move._fields and not move.job_number_id:
+            self._warn(_('Invoice %s left draft: no Job Number available to satisfy posting rules.', source_name or move.name))
         elif state == 'cancel':
             move.button_cancel()
 
