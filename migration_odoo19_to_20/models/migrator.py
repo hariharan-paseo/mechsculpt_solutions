@@ -388,6 +388,8 @@ class Migrator:
 
     def job_number(self, value):
         """Resolve the source job number to a company analytic account."""
+        if isinstance(value, (list, tuple)):    # many2one in Odoo 19
+            value = value[1]
         if not value or not str(value).strip():
             return False
         value = str(value).strip()
@@ -396,7 +398,7 @@ class Migrator:
             A = self.env['account.analytic.account'].with_context(active_test=False)
             accounts = A.search([
                 ('name', '=', value),
-                ('company_id', '=', self.company.id)
+                ('company_id', 'in', [False, self.company.id])
             ], limit=2)
 
             if len(accounts) > 1:
@@ -412,12 +414,9 @@ class Migrator:
             # Odoo 20 requires plan_id
             if 'plan_id' in A._fields:
                 Plan = self.env['account.analytic.plan']
-                plan = Plan.search([('company_id', 'in', [False, self.company.id])], limit=1)
+                plan = Plan.search([], limit=1)     # plans have no company in Odoo 20
                 if not plan:
-                    plan = Plan.create({
-                        'name': 'Default',
-                        'company_id': self.company.id,
-                    })
+                    plan = Plan.create({'name': 'Default'})
                     self._note(_('Analytic plan created: Default'))
                 vals['plan_id'] = plan.id
 
@@ -930,6 +929,7 @@ class Migrator:
         hit = self._mapped('hr.expense', remote_id)
         if hit:
             self.last_name = hit.display_name
+            self._repair_expense_amount(remote_id, hit)
             self._expense_attachments(remote_id, hit)
             status = 'warning' if self.warnings else 'success' if self.created else 'skipped'
             return status, hit, '; '.join(self.notes) or _('Already migrated')
@@ -985,6 +985,11 @@ class Migrator:
         source_total = d.get('total_amount')
         if source_total is None:
             source_total = d.get('amount_total')
+        # Same currency as the company: writing another value in total_amount would
+        # overwrite the amount typed on the receipt (130,000 became 9.19).
+        if source_currency_total and rid(d.get('currency_id')) and \
+                self.currency(rid(d['currency_id'])) == self.company.currency_id:
+            source_total = source_currency_total
 
         unit_amount = d.get('unit_amount')
         if unit_amount is None:
@@ -1066,6 +1071,26 @@ class Migrator:
         status = 'warning' if self.warnings else 'success'
         return status, rec, '; '.join(self.notes) or _('Expense migrated')
 
+    def _repair_expense_amount(self, remote_id, rec):
+        """Expenses migrated earlier with the wrong total (not yet posted ones only)."""
+        d = self.rc.read_one('hr.expense', remote_id, EXPENSE_READ)
+        typed = d.get('total_amount_currency')
+        if not typed or not rid(d.get('currency_id')):
+            return
+        currency = self.currency(rid(d['currency_id']))
+        if currency == rec.currency_id and not currency.compare_amounts(rec.total_amount_currency, typed):
+            return
+        if rec.sudo().account_move_id:
+            self._warn(_('Total of %s differs from Odoo 19 but it is already posted; not changed.',
+                         rec.display_name))
+            return
+        vals = {'currency_id': currency.id, 'total_amount_currency': typed}
+        if currency == rec.company_id.currency_id:
+            vals['total_amount'] = typed
+        rec.sudo().write(vals)
+        self.created += 1
+        self._note(_('Total corrected to %(c)s %(a)s', c=currency.name, a=typed))
+
     def _expense_attachments(self, remote_id, rec):
         if not self.cfg.copy_attachments:
             return
@@ -1085,7 +1110,7 @@ class Migrator:
     # ----------------------------------------------------------- sale order
     def _one_sale(self, remote_id):
         rc = self.rc
-        so = rc.read_one('sale.order', remote_id, SO_READ + self._extra_names('order'))
+        so = rc.read_one('sale.order', remote_id, SO_READ + ['x_studio_job_number'] + self._extra_names('order'))
         self.last_name = so.get('name')
         SO = self.env['sale.order'].with_context(active_test=False)
         rlines = sorted(rc.read('sale.order.line', rids(so.get('order_line')), SOL_READ),
@@ -1099,6 +1124,7 @@ class Migrator:
             order = self._create_order(so, rlines)
             new_order = True
         line_map = {l['id']: self._mapped('sale.order.line', l['id']) for l in rlines}
+        self._fill_header(order, so.get('x_studio_job_number'), order.order_line)
         if not new_order:
             try:
                 with self.env.cr.savepoint():
@@ -1145,6 +1171,7 @@ class Migrator:
             vals['warehouse_id'] = wh.id
         vals.update(self._extra_vals('sale.order', so, self.cfg.extra_order_fields))
         vals['order_line'] = [(0, 0, self._sol_vals(l)) for l in rlines]
+        vals.update(self._header_vals('sale.order', so.get('x_studio_job_number'), vals['order_line']))
         order = self.env['sale.order'].create(vals)
         for rl, ll in zip(rlines, order.order_line.sorted('id')):
             self._link('sale.order.line', rl['id'], ll)
@@ -1172,6 +1199,8 @@ class Migrator:
         local = self.env[model]._fields
         rmodel = {'sale.order': 'sale.order', 'account.move': 'account.move'}[model]
         for n in [x.strip() for x in (csv or '').split(',') if x.strip()]:
+            if n == 'x_studio_job_number' and 'job_number_id' in local:
+                continue    # copied into job_number_id
             if n not in local:
                 self._warn(_('Extra field %(f)s does not exist on %(m)s in Odoo 20', f=n, m=model))
                 continue
@@ -1265,7 +1294,7 @@ class Migrator:
             if not ll or l.get('display_type'):
                 continue
             want = set(self._line_tax_ids(l))
-            names.update('%s (%s)' % (self.tax(i).name, self.tax(i).amount) for i in want)
+            names.update('%s (%s)' % (t.name, t.amount) for t in self.env['account.tax'].browse(list(want)))
             if want != set(ll[tax_f].ids):
                 ll.write({tax_f: [(6, 0, list(want))]})
                 fixed += 1
@@ -1413,8 +1442,15 @@ class Migrator:
                         key=lambda x: x['id']):
             if m.get('move_type') not in ('out_invoice', 'out_refund'):
                 continue
+            # an invoice without its own job number takes the one of its sale order
+            if not m.get('x_studio_job_number'):
+                m['x_studio_job_number'] = so.get('x_studio_job_number') or (
+                    'job_number_id' in order._fields and order.job_number_id.name)
             move = self._mapped('account.move', m['id'])
             if move:
+                self._fill_header(move, m.get('x_studio_job_number'), move.invoice_line_ids)
+                if move.state == 'draft' and m.get('state') == 'posted':
+                    self._post_draft(m, move)
                 self._docs.append(('account.move', m['id'], move))
                 with self.env.cr.savepoint():
                     self._payments(m, move)
@@ -1434,6 +1470,52 @@ class Migrator:
                     self._payments(m, move)
             except Exception as exc:  # noqa
                 self._warn(_('Payments of %(n)s not migrated: %(e)s', n=move.name, e=exc))
+
+    # ------------------------------------------- header job number / product
+    def _header_vals(self, model, job_value, commands):
+        """Header job number, and header product = product of the first product line."""
+        fields_ = self.env[model]._fields
+        vals = {}
+        if job_value and 'job_number_id' in fields_:
+            vals['job_number_id'] = self.job_number(job_value).id
+        lines = sorted((c[2] for c in commands if c[2].get('product_id')), key=lambda v: v.get('sequence') or 0)
+        if lines and 'product_id' in fields_:
+            vals['product_id'] = self._header_product(model, self.env['product.product'].browse(lines[0]['product_id']))
+        return vals
+
+    def _header_product(self, model, product):
+        if self.env[model]._fields['product_id'].comodel_name == 'product.template':
+            return product.product_tmpl_id.id
+        return product.id
+
+    def _fill_header(self, record, job_value, lines):
+        """Records migrated earlier: fill only the empty header fields."""
+        vals = {}
+        if job_value and 'job_number_id' in record._fields and not record.job_number_id:
+            vals['job_number_id'] = self.job_number(job_value).id
+        first = lines.filtered('product_id').sorted(lambda l: (l.sequence, l.id))[:1]
+        if first and 'product_id' in record._fields and not record.product_id:
+            vals['product_id'] = self._header_product(record._name, first.product_id)
+        if vals:
+            record.write(vals)
+            self.created += 1
+            self._note(_('Job number / header product filled on %s', record.display_name))
+
+    def _post_draft(self, m, move):
+        """Invoice left in draft by an earlier run: fill the job number and post it."""
+        if 'job_number_id' in move._fields and not move.job_number_id:
+            job = self.job_number(m.get('x_studio_job_number'))
+            if not job:
+                self._warn(_('Missing source Job Number on invoice %s; keeping draft.', m.get('name')))
+                return
+            move.job_number_id = job
+        try:
+            with self.env.cr.savepoint():
+                move.action_post()
+            self.created += 1
+            self._note(_('Invoice posted: %s', move.name))
+        except Exception as exc:  # noqa
+            self._warn(_('Could not post invoice %s: %s. Left as draft.', m.get('name'), exc))
 
     def _create_invoice(self, m, line_map):
         rc = self.rc
@@ -1486,6 +1568,7 @@ class Migrator:
                 self._warn(_('Missing source Job Number on invoice %s; keeping draft.', m.get('name')))
         else:
             raise UserError(_('Destination field job_number_id is missing.'))
+        vals.update(self._header_vals('account.move', False, lvals))
         move = self.env['account.move'].create(vals)
 
         # Force the original name as early as possible (before posting)
