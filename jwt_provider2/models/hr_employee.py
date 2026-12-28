@@ -41,10 +41,10 @@ class HrEmployee(models.Model):
 
     # ---- Mobile app preferences (My Profile screen) - new in 20.0.1.7.0 ------------------
     mobile_notifications_enabled = fields.Boolean(
-        string='App Notifications', default=True,
+        groups='hr.group_hr_user', string='App Notifications', default=True,
         help="Set by the employee in the app (My Profile > Notifications).")
     mobile_lang = fields.Char(
-        string='App Language',
+        groups='hr.group_hr_user', string='App Language',
         help="Language code picked in the app (My Profile > Language), e.g. en_US or ta_IN.")
 
     # ---- Admin screens of the app (Admin > Team attendance) - new in 20.0.1.8.0 ------
@@ -60,15 +60,15 @@ class HrEmployee(models.Model):
     # Which tiles / menus the app shows for this employee.
     # Read by GET /api/mech/menu-privileges.
     mobile_menu_crm = fields.Boolean(
-        string='CRM', compute='_compute_mobile_menu_crm', store=True, readonly=False,
+        groups='hr.group_hr_user', string='CRM', compute='_compute_mobile_menu_crm', store=True, readonly=False,
         precompute=True,
         help="Follows 'Is Salesperson' on the employee; HR can still switch it by hand.")
-    mobile_menu_leave = fields.Boolean(string='Leave Menu', default=False)
-    mobile_menu_expense = fields.Boolean(string='Expense', default=False)
-    mobile_menu_overtime = fields.Boolean(string='Overtime', default=False)
-    mobile_menu_payslip = fields.Boolean(string='Payslip', default=False)
-    mobile_menu_attendance = fields.Boolean(string='My Attendances', default=True)
-    mobile_menu_notices = fields.Boolean(string='Notices', default=True)
+    mobile_menu_leave = fields.Boolean(groups='hr.group_hr_user', string='Leave Menu', default=False)
+    mobile_menu_expense = fields.Boolean(groups='hr.group_hr_user', string='Expense', default=False)
+    mobile_menu_overtime = fields.Boolean(groups='hr.group_hr_user', string='Overtime', default=False)
+    mobile_menu_payslip = fields.Boolean(groups='hr.group_hr_user', string='Payslip', default=False)
+    mobile_menu_attendance = fields.Boolean(groups='hr.group_hr_user', string='My Attendances', default=True)
+    mobile_menu_notices = fields.Boolean(groups='hr.group_hr_user', string='Notices', default=True)
 
     @api.depends('is_crm_salesperson')
     def _compute_mobile_menu_crm(self):
