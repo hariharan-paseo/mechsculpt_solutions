@@ -83,7 +83,6 @@
                                     <field name="analytic_account_id" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"
                                                 domain="['|', ('company_id', '=', False), ('company_id', '=', parent.company_id), ('state', '=', 'draft')]"/>
                                     <field name="requested_by" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"
-                                                domain="[('company_id', '=', parent.company_id)]"
                                                 context="{'list_view_ref': 'paseo_ms_daily_purchase.view_hr_employee_list_daily_purchase'}"/>
                                     <field name="supplier_id" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"
                                                 domain="['|', ('company_id', '=', False), ('company_id', '=', parent.company_id)]"/>
