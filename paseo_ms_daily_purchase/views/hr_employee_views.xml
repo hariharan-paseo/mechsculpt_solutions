@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!--
+        Minimal employee list for the "Search More" pop-up of Daily Purchase.
+        The standard list shows the Manager, who can belong to another company
+        and then raises an access error. High priority value so that it never
+        replaces the default employee list.
+    -->
+    <record id="view_hr_employee_list_daily_purchase" model="ir.ui.view">
+        <field name="name">hr.employee.list.daily.purchase</field>
+        <field name="model">hr.employee</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <list string="Employees">
+                <field name="name"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+
+</odoo>

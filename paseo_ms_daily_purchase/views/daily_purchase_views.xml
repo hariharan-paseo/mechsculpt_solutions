@@ -57,7 +57,9 @@
                             <field name="company_id"/>
                         </group>
                         <group>
-                            <field name="employee_id" readonly="status == 'approved'" required="1" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"/>
+                            <field name="employee_id" readonly="status == 'approved'" required="1" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"
+                                   domain="[('company_id', '=', company_id)]"
+                                   context="{'list_view_ref': 'paseo_ms_daily_purchase.view_hr_employee_list_daily_purchase'}"/>
                             <field name="approver_id" readonly="status == 'approved'" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"/>
                             <field name="approved_by_id" invisible="status != 'approved'" options="{'no_open': True}"/>
                             <field name="approved_date" invisible="status != 'approved'"/>
@@ -80,8 +82,11 @@
                                     <field name="uom_id"/>
                                     <field name="analytic_account_id" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"
                                                 domain="['|', ('company_id', '=', False), ('company_id', '=', parent.company_id)]"/>
-                                    <field name="requested_by" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"/>
-                                    <field name="supplier_id" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"/>
+                                    <field name="requested_by" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"
+                                                domain="[('company_id', '=', parent.company_id)]"
+                                                context="{'list_view_ref': 'paseo_ms_daily_purchase.view_hr_employee_list_daily_purchase'}"/>
+                                    <field name="supplier_id" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"
+                                                domain="[('supplier_rank', '>', 0), '|', ('company_id', '=', False), ('company_id', '=', parent.company_id)]"/>
                                 </list>
                             </field>
                         </page>

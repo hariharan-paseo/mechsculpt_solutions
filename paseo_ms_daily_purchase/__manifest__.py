@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Paseo MS Daily Purchase',
-    'version': '20.0.1.5.0',
+    'version': '20.0.1.6.0',
     'summary': 'Record and approve daily purchase requests',
     'description': """
 Daily Purchase
@@ -26,6 +26,7 @@ the purchasing list, either complete or one printout per job number.
         'report/daily_purchase_report.xml',
         'views/res_company_views.xml',
         'views/res_config_settings_views.xml',
+        'views/hr_employee_views.xml',
         'views/daily_purchase_views.xml',
     ],
     'application': True,
