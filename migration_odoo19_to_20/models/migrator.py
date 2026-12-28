@@ -2364,6 +2364,8 @@ class Migrator:
             if not acc:
                 same = Account.search(dom + [('name', '=ilike', self._esc_like(d['name'])),
                                              ('account_type', '=', d['account_type'])], limit=2)
+                if not same:     # the account type may differ between the two charts
+                    same = Account.search(dom + [('name', '=ilike', self._esc_like(d['name']))], limit=2)
                 if len(same) == 1:
                     acc = same
                     self._note(_('Account %(a)s matched by name: %(b)s',
@@ -2552,7 +2554,11 @@ class Migrator:
         vals.update(self._extra_vals('account.move', m, self.cfg.extra_invoice_fields))
         # The job number is copied when there is one; a bill without it is still posted.
         vals.update(self._po_job('account.move', m.get('x_studio_job_number')))
-        move = Move.create(vals)
+        try:
+            with self.env.cr.savepoint():
+                move = Move.create(vals)
+        except ValidationError as exc:
+            raise UserError('%s%s' % (exc, self._tax_country_hint(lvals, 'tax_ids')))
 
         for rl, ll in zip(rlines, move.invoice_line_ids.sorted('id')):
             self._link('account.move.line', rl['id'], ll)
