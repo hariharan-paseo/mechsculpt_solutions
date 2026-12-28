@@ -53,14 +53,14 @@ PAY_READ = ['name', 'amount', 'date', 'payment_type', 'partner_type', 'partner_i
 PO_READ = ['name', 'state', 'locked', 'priority', 'origin', 'partner_ref', 'date_order', 'date_approve',
            'date_planned', 'partner_id', 'dest_address_id', 'currency_id', 'payment_term_id', 'user_id', 'note',
            'picking_type_id', 'order_line', 'invoice_ids', 'picking_ids', 'invoice_status', 'receipt_status',
-           'effective_date', 'acknowledged', 'amount_total', 'x_studio_job_number']
+           'effective_date', 'acknowledged', 'amount_total', 'x_studio_job_number', 'x_studio_job_code']
 POL_READ = ['sequence', 'display_type', 'name', 'product_id', 'product_qty', 'product_uom', 'product_uom_id',
             'uom_id', 'price_unit', 'discount', 'taxes_id', 'tax_ids', 'date_planned', 'qty_received',
             'is_downpayment', 'price_subtotal', 'price_total']
 PO_PICK_READ = PICK_READ + ['picking_type_id', 'location_id', 'location_dest_id', 'return_id', 'backorder_id']
 PO_MOVE_READ = MOVE_READ + ['uom_id', 'purchase_line_id', 'origin_returned_move_id', 'to_refund']
 BILL_READ = INV_READ + ['amount_residual', 'invoice_currency_rate', 'company_currency_id', 'matched_payment_ids',
-                        'message_main_attachment_id']
+                        'message_main_attachment_id', 'x_studio_job_code']
 BILL_LINE_READ = AML_READ + ['purchase_line_id', 'price_subtotal', 'price_total']
 BILL_PAY_READ = PAY_READ + ['move_id', 'payment_reference']
 
@@ -1762,13 +1762,7 @@ class Migrator:
             self._note(_('Job number / header product filled on %s', record.display_name))
 
     def _temp_job_number(self):
-        """Any analytic account usable as a temporary job number so invoices can post.
-        Prefer an existing company analytic account; otherwise create MIGRATION-TEMP."""
-        A = self.env['account.analytic.account'].with_context(active_test=False)
-        domain = [('company_id', 'in', [False, self.company.id])]
-        job = A.search(domain, limit=1)
-        if job:
-            return job
+        """Placeholder job number, only so that a document without one can be posted."""
         return self.job_number('MIGRATION-TEMP')
 
     def _post_draft(self, m, move):
@@ -1985,6 +1979,8 @@ class Migrator:
         rc = self.rc
         po = rc.read_one('purchase.order', remote_id, PO_READ)
         self.last_name = po.get('name')
+        # purchases keep the job number in x_studio_job_code
+        po['x_studio_job_number'] = self._job_value(po)
         PO = self._po_env('purchase.order').with_context(active_test=False)
         rlines = sorted(rc.read('purchase.order.line', rids(po.get('order_line')), POL_READ),
                         key=lambda l: (l.get('sequence') or 0, l['id']))
@@ -2004,6 +2000,8 @@ class Migrator:
             self._note(_('Purchase order %s already exists: skipped, checking its receipts, bills and payments', order.name))
         order = order.with_company(self.company).with_context(**self._PO_CONTEXT)
         line_map = {l['id']: self._mapped('purchase.order.line', l['id']) for l in rlines}
+        if not new_order:
+            self._po_step(_('job number of %s', order.name), self._po_fill_job, order, po['x_studio_job_number'])
         if abs((po.get('amount_total') or 0) - order.amount_total) > 0.05:
             self._warn(_('Total differs: Odoo 19 %(a)s vs Odoo 20 %(b)s', a=po.get('amount_total'), b=order.amount_total))
 
@@ -2079,6 +2077,22 @@ class Migrator:
         """Buyer; documents made automatically by OdooBot get no buyer (that user cannot be activated)."""
         login = self._memo(('po_login', remote_id), lambda: self.rc.read_one('res.users', remote_id, ['login'])['login'])
         return False if login == '__system__' else self.user(remote_id).id
+
+    def _job_value(self, data):
+        value = data.get('x_studio_job_code') or data.get('x_studio_job_number')
+        if isinstance(value, (list, tuple)):    # many2one in Odoo 19
+            value = value[1]
+        return str(value or '').strip()
+
+    def _po_fill_job(self, record, value):
+        """Purchase orders / bills migrated earlier without their job number."""
+        if 'job_number_id' not in record._fields or record.job_number_id:
+            return
+        vals = self._po_job(record._name, value)
+        if vals:
+            record.write(vals)
+            self.created += 1
+            self._note(_('Job number filled on %s', record.display_name))
 
     def _po_job(self, model, value):
         """Job number of a purchase order / bill. Creates a missing one itself: job_number() filters the
@@ -2318,8 +2332,12 @@ class Migrator:
                 continue
             rlines = sorted(rc.read('account.move.line', rids(m.get('invoice_line_ids')), BILL_LINE_READ),
                             key=lambda l: (l.get('sequence') or 0, l['id']))
+            # the bill's own job code, else the one of its purchase order
+            m['x_studio_job_number'] = self._job_value(m) or po.get('x_studio_job_number')
             move = self._mapped('account.move', m['id'])
             if move:
+                self._po_step(_('job number of %s', move.name or m['id']), self._po_fill_job, move,
+                              m['x_studio_job_number'])
                 self._po_link_bill_lines(rlines, line_map)
                 self._po_step(_('accounts of bill %s', move.name or m['id']), self._fix_bill_accounts, rlines, move)
                 self._retry_bill(m, move, order)
@@ -2395,14 +2413,26 @@ class Migrator:
                 post()
             except Exception:  # noqa
                 # Odoo 20 may ask for a job number that is only on the purchase order: use that one and try again.
-                job = order.job_number_id if order and 'job_number_id' in order._fields else False
-                if not job or 'job_number_id' not in move._fields or move.job_number_id:
+                if 'job_number_id' not in move._fields or move.job_number_id:
                     raise
+                job = order.job_number_id if order and 'job_number_id' in order._fields else False
+                temporary = not job
+                if temporary:       # no job number in Odoo 19: needed only to get past the posting check
+                    job = self._temp_job_number()
                 with self.env.cr.savepoint():
                     move.write({'job_number_id': job.id})
                     post()
-                self._note(_('Bill %(n)s had no job number, taken from the purchase order: %(j)s',
-                             n=source_name or move.name, j=job.display_name))
+                if temporary:
+                    try:
+                        with self.env.cr.savepoint():
+                            move.write({'job_number_id': False})
+                        self._note(_('Bill %s had no job number: posted with a temporary one, then cleared',
+                                     source_name or move.name))
+                    except Exception:  # noqa
+                        self._warn(_('Could not clear the temporary Job Number on bill %s.', source_name or move.name))
+                else:
+                    self._note(_('Bill %(n)s had no job number, taken from the purchase order: %(j)s',
+                                 n=source_name or move.name, j=job.display_name))
         except Exception as exc:  # noqa
             self._warn(_('Could not post bill %(n)s: %(e)s. Left as draft.', n=source_name or move.id, e=exc))
             return False
