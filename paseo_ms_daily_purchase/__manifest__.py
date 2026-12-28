@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Paseo MS Daily Purchase',
-    'version': '20.0.1.6.0',
+    'version': '20.0.1.7.0',
     'summary': 'Record and approve daily purchase requests',
     'description': """
 Daily Purchase
@@ -18,6 +18,8 @@ the purchasing list, either complete or one printout per job number.
         # Provides the "Display Order Line Sequence Number" group that drives
         # the visibility of the No. column on the purchase list.
         'paseo_ms_line_seq_number',
+        # Adds the "state" field on analytic accounts (job numbers).
+        'paseo_ms_job_number',
     ],
     'data': [
         'security/security.xml',
