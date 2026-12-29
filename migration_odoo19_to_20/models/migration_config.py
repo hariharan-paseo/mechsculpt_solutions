@@ -157,6 +157,9 @@ class MigrationConfig(models.Model):
     def action_migrate_journals(self):
         return self._start_job('journals')
 
+    def action_migrate_taxes(self):
+        return self._start_job('taxes')
+
     def action_migrate_contacts(self):
         return self._start_job('contacts')
 

@@ -21,6 +21,7 @@ class MigrationJob(models.Model):
     job_type = fields.Selection([
         ('chart_of_accounts', 'Chart of Accounts'),
         ('journals', 'Journals'),
+        ('taxes', 'Taxes'),
         ('contacts', 'Contacts'),
         ('products', 'Products'),
         ('employees', 'Employees'),

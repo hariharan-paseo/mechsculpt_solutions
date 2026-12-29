@@ -257,6 +257,10 @@
                                     string="Migrate Journals" class="btn-warning"
                                     invisible="state != 'connected'"
                                     confirm="Start migrating Journals from Odoo 19 for this company? Run Chart of Accounts first."/>
+                            <button name="action_migrate_taxes" type="object" icon="fa-percent"
+                                    string="Migrate Taxes" class="btn-warning"
+                                    invisible="state != 'connected'"
+                                    confirm="Start migrating Taxes and their child taxes from Odoo 19 for this company? Run Chart of Accounts first."/>
                             <button name="action_migrate_contacts" type="object" icon="fa-users"
                                     string="Migrate Contacts" class="btn-primary"
                                     invisible="state != 'connected'"

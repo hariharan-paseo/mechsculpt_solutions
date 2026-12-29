@@ -66,6 +66,7 @@ BILL_PAY_READ = PAY_READ + ['move_id', 'payment_reference']
 
 
 class Migrator:
+    _taxes_job = False      # True only while the Taxes job runs
 
     def __init__(self, env, cfg):
         self.env = env
@@ -90,6 +91,7 @@ class Migrator:
         return {
             'chart_of_accounts': 'account.account',
             'journals': 'account.journal',
+            'taxes': 'account.tax',
             'contacts': 'res.partner',
             'products': 'product.product',
             'employees': 'hr.employee',
@@ -117,6 +119,9 @@ class Migrator:
             if 'company_id' not in fields_:
                 raise UserError(_('account.journal has no company_id on Odoo 19; check Accounting is installed.'))
             return 'account.journal', [('company_id', '=', self.rcid)], 'type, code, id', False
+        if jtype == 'taxes':
+            # 'group' sorts before 'percent': groups first, so their children can be matched through them
+            return 'account.tax', [('company_id', '=', self.rcid)], 'amount_type, sequence, id', False
         if jtype == 'contacts':
             dom = list(co)
             if self.cfg.partner_scope == 'customers' and 'customer_rank' in self.rc.fields('res.partner'):
@@ -294,62 +299,139 @@ class Migrator:
                 return self.env.ref('uom.product_uom_unit')
         return self._memo(('uom', remote_id), f)
 
-    def tax(self, remote_id):
+    # ------------------------------------------------------------------ taxes
+    _TAX_FIELDS = [
+        'name', 'type_tax_use', 'amount', 'amount_type', 'price_include', 'price_include_override',
+        'include_base_amount', 'description', 'children_tax_ids', 'sequence', 'is_base_affected',
+        'tax_group_id', 'country_id', 'active', 'invoice_label',
+        'invoice_repartition_line_ids', 'refund_repartition_line_ids']
+
+    def _tax_data(self, remote_id):
         def f():
             available = self.rc.fields('account.tax')
-            fields = [
-                'name', 'type_tax_use', 'amount', 'amount_type', 'price_include',
-                'price_include_override', 'include_base_amount', 'description',
-                'children_tax_ids', 'sequence', 'is_base_affected', 'tax_group_id',
-                'country_id', 'active'
-            ]
-            d = self.rc.read_one('account.tax', remote_id, [n for n in fields if n in available])
-            T = self.env['account.tax'].with_context(active_test=False)
+            return self.rc.read_one('account.tax', remote_id, [n for n in self._TAX_FIELDS if n in available])
+        return self._memo(('tax_data', remote_id), f)
 
-            # --- Try to find an existing matching tax first (preferred) ---
-            domain = [
-                ('company_id', '=', self.company.id),
-                ('type_tax_use', '=', d.get('type_tax_use')),
-                ('amount_type', '=', d.get('amount_type')),
-                ('name', '=', d['name']),
-            ]
-            if d.get('amount_type') != 'group':
-                domain.append(('amount', '=', d.get('amount')))
+    def _tax_model(self):
+        return self.env['account.tax'].with_context(active_test=False)
 
-            t = T.search(domain, limit=1)
+    def _own_tax(self, remote_id):
+        t = self._mapped('account.tax', remote_id)
+        return t if t and t.company_id == self.company else None
 
-            # Fallback: try without exact name (common for GST variants)
-            if not t and d.get('amount_type') == 'group':
-                t = T.search([
-                    ('company_id', '=', self.company.id),
-                    ('type_tax_use', '=', d.get('type_tax_use')),
-                    ('amount_type', '=', 'group'),
-                    ('name', 'ilike', '18% GST'),
-                ], limit=1)
+    def _find_tax(self, d):
+        """Existing Odoo 20 tax with the same name, type and rate."""
+        domain = [('company_id', '=', self.company.id), ('type_tax_use', '=', d.get('type_tax_use')),
+                  ('amount_type', '=', d.get('amount_type')), ('name', '=ilike', self._esc_like(d['name']))]
+        if d.get('amount_type') != 'group':
+            domain.append(('amount', '=', d.get('amount')))
+        found = self._tax_model().search(domain)
+        country = self.company.account_fiscal_country_id
+        return (found.filtered(lambda t: t.country_id == country) or found)[:1]
 
-            children = []
-            if d.get('amount_type') == 'group':
-                children = [self.tax(i).id for i in rids(d.get('children_tax_ids'))]
+    @staticmethod
+    def _gst_kind(name):
+        return next((k for k in ('CGST', 'SGST', 'UTGST', 'IGST', 'CESS') if k in (name or '').upper()), '')
+
+    def _child_tax(self, remote_id, parent):
+        """Child of a group: by name, else the child of the existing group with the same GST type and rate."""
+        hit = self._own_tax(remote_id)
+        if hit:
+            return hit
+        d = self._tax_data(remote_id)
+        found = self._find_tax(d)
+        if not found and parent:
+            same = parent.with_context(active_test=False).children_tax_ids.filtered(
+                lambda c: c.amount_type == d.get('amount_type') and abs(c.amount - (d.get('amount') or 0)) < 0.0001
+                and self._gst_kind(c.name) == self._gst_kind(d['name']))
+            if len(same) == 1:
+                found = same
+                self._note(_('Child tax %(a)s mapped to %(b)s', a=d['name'], b=found.name))
+        if found:
+            self._link('account.tax', remote_id, found)
+            return found
+        return self.tax(remote_id)
+
+    def _sync_children(self, tax, children):
+        if not children or set(tax.children_tax_ids.ids) == set(children.ids):
+            return
+        names = lambda recs: ', '.join(recs.mapped('name')) or '-'
+        used = self.env['account.move.line'].sudo().search_count(
+            ['|', ('tax_ids', 'in', tax.ids), ('group_tax_id', '=', tax.id)], limit=1)
+        # an existing, filled group is only changed by the Taxes job, and never once it has entries
+        if tax.children_tax_ids and (used or not self._taxes_job):
+            self._warn(_('Tax group %(g)s has different children (Odoo 20: %(a)s; from Odoo 19: %(b)s)%(u)s',
+                         g=tax.name, a=names(tax.children_tax_ids), b=names(children),
+                         u=_(', already used in entries so not changed') if used else _('; review manually')))
+            return
+        try:
+            with self.env.cr.savepoint():
+                tax.write({'children_tax_ids': [(6, 0, children.ids)]})
+            self.created += 1
+            self._note(_('Child taxes set on %(g)s: %(c)s', g=tax.name, c=names(children)))
+        except Exception as exc:  # noqa
+            self._warn(_('Could not set the child taxes of %(g)s: %(e)s', g=tax.name, e=exc))
+
+    def _repartition_commands(self, d):
+        ids = rids(d.get('invoice_repartition_line_ids')) + rids(d.get('refund_repartition_line_ids'))
+        if not ids:
+            return []
+        rows = self.rc.read('account.tax.repartition.line', ids,
+                            ['document_type', 'repartition_type', 'factor_percent', 'account_id', 'sequence'])
+        commands, missing = [(5, 0, 0)], set()
+        for r in rows:
+            account = self._po_account(rid(r['account_id'])) if rid(r.get('account_id')) else None
+            if rid(r.get('account_id')) and not account:
+                missing.add(r['account_id'][1] if isinstance(r['account_id'], list) else str(r['account_id']))
+            commands.append((0, 0, {
+                'document_type': r['document_type'], 'repartition_type': r['repartition_type'],
+                'factor_percent': r.get('factor_percent') or 0.0, 'sequence': r.get('sequence') or 1,
+                'account_id': account.id if account else False}))
+        if missing:
+            self._warn(_('Tax %(t)s: account(s) not found in Odoo 20, left empty: %(a)s',
+                         t=d['name'], a=', '.join(sorted(missing))))
+        return commands
+
+    def tax(self, remote_id):
+        def f():
+            d = self._tax_data(remote_id)
+            T = self._tax_model()
+            group = d.get('amount_type') == 'group'
+            t = self._own_tax(remote_id) or self._find_tax(d)
+
+            children = T.browse()
+            if group:
+                for child_id in rids(d.get('children_tax_ids')):
+                    children |= self._child_tax(child_id, t)
                 if not children:
                     self._warn(_('Source group tax %s has no child taxes.', d['name']))
+                if not t and children:      # renamed group: the one with exactly these children
+                    same = T.search([('company_id', '=', self.company.id), ('amount_type', '=', 'group'),
+                                     ('type_tax_use', '=', d.get('type_tax_use'))]).filtered(
+                        lambda g: set(g.children_tax_ids.ids) == set(children.ids))
+                    if len(same) == 1:
+                        t = same
+                        self._note(_('Tax group %(a)s mapped to %(b)s', a=d['name'], b=t.name))
 
             if t:
-                # Repair empty group if needed
-                if d.get('amount_type') == 'group' and children:
-                    if not t.children_tax_ids:
-                        t.write({'children_tax_ids': [(6, 0, children)]})
-                        self._note(_('Repaired empty tax group: %s', t.name))
-                    elif set(t.children_tax_ids.ids) != set(children):
-                        self._warn(_('Tax group %s has different children; review manually.', t.name))
+                if group:
+                    self._sync_children(t, children)
+                self._link('account.tax', remote_id, t)
                 return t
 
             # --- Create new tax only if nothing matches ---
-            vals = self.plain('account.tax', d, [n for n in fields if n not in ('children_tax_ids', 'tax_group_id')])
+            names = [n for n in self._TAX_FIELDS if n not in (
+                'children_tax_ids', 'tax_group_id', 'invoice_repartition_line_ids', 'refund_repartition_line_ids')]
+            vals = self.plain('account.tax', d, names)
             vals['company_id'] = self.company.id
+            vals['country_id'] = self.company.account_fiscal_country_id.id
             vals['active'] = True
-
-            if d.get('amount_type') == 'group' and children:
-                vals['children_tax_ids'] = [(6, 0, children)]
+            if children:
+                vals['children_tax_ids'] = [(6, 0, children.ids)]
+            if not group:
+                commands = self._repartition_commands(d)
+                if commands:
+                    vals['repartition_line_ids'] = commands
 
             # tax_group_id is NOT NULL on account.tax in Odoo 20.
             # Prefer the source tax group when it can be mapped; otherwise
@@ -357,34 +439,28 @@ class Migrator:
             if 'tax_group_id' in T._fields:
                 TaxGroup = self.env['account.tax.group'].with_context(active_test=False)
                 tg = False
+                own = [('company_id', 'in', [False, self.company.id]),
+                       ('country_id', 'in', [False, self.company.account_fiscal_country_id.id])]
                 src_tg_id = rid(d.get('tax_group_id'))
                 if src_tg_id:
                     try:
                         src_tg = self.rc.read_one('account.tax.group', src_tg_id, ['name', 'country_id'])
-                        domain = [('name', '=', src_tg.get('name'))]
-                        if src_tg.get('country_id'):
-                            country = self.env['res.country'].browse(rid(src_tg['country_id']))
-                            if country.exists():
-                                domain = ['|', ('country_id', '=', country.id), ('country_id', '=', False)] + domain
-                        tg = TaxGroup.search(domain, limit=1)
+                        tg = TaxGroup.search(own + [('name', '=', src_tg.get('name'))], limit=1)
                         if not tg and src_tg.get('name'):
                             tg_vals = {'name': src_tg['name']}
                             if 'company_id' in TaxGroup._fields:
                                 tg_vals['company_id'] = self.company.id
-                            if src_tg.get('country_id') and 'country_id' in TaxGroup._fields:
-                                country = self.env['res.country'].browse(rid(src_tg['country_id']))
-                                if country.exists():
-                                    tg_vals['country_id'] = country.id
+                            tg_vals['country_id'] = self.company.account_fiscal_country_id.id
                             tg = TaxGroup.create(tg_vals)
                             self._note(_('Tax group created: %s', tg.name))
                     except Exception as exc:  # noqa
                         self._warn(_('Could not map source tax group: %s', exc))
                 if not tg:
                     tg = (
-                        TaxGroup.search([('name', 'ilike', 'GST')], limit=1)
-                        or TaxGroup.search([('name', 'ilike', 'VAT')], limit=1)
-                        or TaxGroup.search([('name', 'ilike', 'Tax')], limit=1)
-                        or TaxGroup.search([], limit=1)
+                        TaxGroup.search(own + [('name', 'ilike', 'GST')], limit=1)
+                        or TaxGroup.search(own + [('name', 'ilike', 'VAT')], limit=1)
+                        or TaxGroup.search(own + [('name', 'ilike', 'Tax')], limit=1)
+                        or TaxGroup.search(own, limit=1)
                     )
                 if not tg:
                     tg_vals = {'name': 'Taxes'}
@@ -398,10 +474,27 @@ class Migrator:
                 vals['tax_group_id'] = tg.id
 
             t = T.create(vals)
-            self._note(_('Tax created: %s (PLEASE CHECK accounts & repartition lines)', t.name))
+            if self._taxes_job and d.get('active') is False:
+                t.active = False
+            self.created += 1
+            self._note(_('Tax created: %s (please check accounts and tax grids)', t.name))
+            self._link('account.tax', remote_id, t)
             return t
 
         return self._memo(('tax', remote_id), f)
+
+    def _one_tax(self, remote_id):
+        self._taxes_job = True
+        try:
+            rec = self.tax(remote_id)
+        finally:
+            self._taxes_job = False
+        self.last_name = rec.display_name
+        if rec.amount_type == 'group':
+            self._note(_('Child taxes: %s', ', '.join(
+                rec.with_context(active_test=False).children_tax_ids.mapped('name')) or '-'))
+        status = 'warning' if self.warnings else 'success' if self.created else 'skipped'
+        return status, rec, '; '.join(self.notes) or _('Matched an existing tax: %s', rec.name)
 
     def job_number(self, value):
         """Resolve the source job number to a company analytic account."""
@@ -1057,6 +1150,9 @@ class Migrator:
             if jtype == 'journals':
                 return self._one_journal(remote_id)
 
+            if jtype == 'taxes':
+                return self._one_tax(remote_id)
+
             if jtype == 'contacts':
                 return self._one_simple(
                     'res.partner', remote_id, self.partner,
@@ -1132,6 +1228,7 @@ class Migrator:
         if hit:
             self.last_name = hit.display_name
             self._repair_expense_amount(remote_id, hit)
+            self._apply_expense_taxes(self.rc.read_one('hr.expense', remote_id, EXPENSE_READ), hit)
             self._expense_attachments(remote_id, hit)
             status = 'warning' if self.warnings else 'success' if self.created else 'skipped'
             return status, hit, '; '.join(self.notes) or _('Already migrated')
@@ -1269,6 +1366,7 @@ class Migrator:
         self._note(_('Expense created: %s', rec.display_name))
         if d.get('state') in ('paid', 'in_payment', 'posted', 'done'):
             self._warn(_('Source expense was %s; approval status was retained where possible, but its journal entry/payment was not recreated.', d.get('state')))
+        self._apply_expense_taxes(d, rec)
         self._expense_attachments(remote_id, rec)
         status = 'warning' if self.warnings else 'success'
         return status, rec, '; '.join(self.notes) or _('Expense migrated')
@@ -1292,6 +1390,28 @@ class Migrator:
         rec.sudo().write(vals)
         self.created += 1
         self._note(_('Total corrected to %(c)s %(a)s', c=currency.name, a=typed))
+
+    def _apply_expense_taxes(self, d, rec):
+        """The expense has exactly the Odoo 19 taxes. 'No tax' must be written too, otherwise
+        Odoo 20 fills in the default purchase tax of the product."""
+        if 'tax_ids' not in d or 'tax_ids' not in rec._fields:
+            return
+        want = self.env['account.tax'].with_context(active_test=False).browse(self.taxes(d['tax_ids'] or []))
+        have = rec.sudo().with_context(active_test=False).tax_ids
+        if set(have.ids) == set(want.ids):
+            return
+        names = lambda recs: ', '.join(recs.mapped('name')) or _('no tax')
+        if rec.sudo().account_move_id:
+            self._warn(_('Expense %(e)s is already posted; tax not changed (Odoo 20: %(a)s, Odoo 19: %(b)s).',
+                         e=rec.display_name, a=names(have), b=names(want)))
+            return
+        try:
+            with self.env.cr.savepoint():
+                rec.sudo().write({'tax_ids': [(6, 0, want.ids)]})
+            self.created += 1
+            self._note(_('Expense tax corrected: %(a)s -> %(b)s', a=names(have), b=names(want)))
+        except Exception as exc:  # noqa
+            self._warn(_('Could not set the tax of %(e)s: %(x)s', e=rec.display_name, x=exc))
 
     def _expense_attachments(self, remote_id, rec):
         if not self.cfg.copy_attachments:
