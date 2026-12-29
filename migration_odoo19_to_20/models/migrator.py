@@ -193,26 +193,56 @@ class Migrator:
         return self.memo[key]
 
     def _mapped(self, rmodel, remote_id):
+        """Return the Odoo 20 record linked to this Odoo 19 id, if it belongs to the
+        current migration company. Map entries for another company are ignored so
+        multi-company runs do not hit record rules (e.g. tax of PRIVATE LIMITED
+        while migrating PTE. LTD.)."""
         key = (rmodel, remote_id)
         rec = self.cache.get(key)
-        if rec is not None and rec.exists():
-            return rec
+        if rec is not None:
+            try:
+                if rec.exists():
+                    return rec
+            except Exception:  # noqa - multi-company access
+                self.cache.pop(key, None)
         m = self.Map.search([('config_id', '=', self.cfg.id), ('remote_model', '=', rmodel),
                              ('remote_id', '=', remote_id)], limit=1)
         if not m:
             return None
-        rec = self.env[m.local_model].with_context(active_test=False).browse(m.local_id).exists()
-        if not rec:
+        # Browse with sudo so a map pointing at another company's record does not
+        # raise "doesn't have 'read' access" under allowed_company_ids.
+        rec = self.env[m.local_model].sudo().with_context(active_test=False).browse(m.local_id)
+        if not rec.exists():
             m.unlink()
             return None
+        if 'company_id' in rec._fields and rec.company_id and rec.company_id != self.company:
+            # Stale / cross-company map — do not use it for this company.
+            return None
+        if 'company_ids' in rec._fields and rec.company_ids and self.company not in rec.company_ids:
+            return None
+        # Re-browse in the job env so further writes respect company rules.
+        rec = self.env[m.local_model].with_context(active_test=False).browse(rec.id)
         self.cache[key] = rec
         return rec
 
     def _link(self, rmodel, remote_id, rec):
-        if not self.Map.search_count([('config_id', '=', self.cfg.id), ('remote_model', '=', rmodel),
-                                      ('remote_id', '=', remote_id)]):
-            self.Map.create({'config_id': self.cfg.id, 'remote_model': rmodel, 'remote_id': remote_id,
-                             'local_model': rec._name, 'local_id': rec.id})
+        existing = self.Map.search([
+            ('config_id', '=', self.cfg.id),
+            ('remote_model', '=', rmodel),
+            ('remote_id', '=', remote_id),
+        ], limit=1)
+        if existing:
+            if existing.local_id != rec.id or existing.local_model != rec._name:
+                # Remap when the previous target was another company or a deleted row.
+                existing.write({'local_model': rec._name, 'local_id': rec.id})
+        else:
+            self.Map.create({
+                'config_id': self.cfg.id,
+                'remote_model': rmodel,
+                'remote_id': remote_id,
+                'local_model': rec._name,
+                'local_id': rec.id,
+            })
         self.cache[(rmodel, remote_id)] = rec
 
     def _sql(self, query, params):
@@ -313,14 +343,21 @@ class Migrator:
         return self._memo(('tax_data', remote_id), f)
 
     def _tax_model(self):
-        return self.env['account.tax'].with_context(active_test=False)
+        return self.env['account.tax'].with_company(self.company).with_context(active_test=False)
 
     def _own_tax(self, remote_id):
+        """Mapped tax only if it belongs to the company being migrated."""
         t = self._mapped('account.tax', remote_id)
-        return t if t and t.company_id == self.company else None
+        if not t:
+            return None
+        # Defensive: company already checked in _mapped via sudo.
+        try:
+            return t if t.company_id == self.company else None
+        except Exception:  # noqa
+            return None
 
     def _find_tax(self, d):
-        """Existing Odoo 20 tax with the same name, type and rate."""
+        """Existing Odoo 20 tax with the same name, type and rate for this company only."""
         domain = [('company_id', '=', self.company.id), ('type_tax_use', '=', d.get('type_tax_use')),
                   ('amount_type', '=', d.get('amount_type')), ('name', '=ilike', self._esc_like(d['name']))]
         if d.get('amount_type') != 'group':
