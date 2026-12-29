@@ -22,3 +22,15 @@ class HrExpense(models.Model):
         related="vendor_id.l10n_in_gstin_verified_status"
     )
 
+
+
+class HrEmployee(models.Model):
+    _inherit = 'hr.employee'
+
+    cross_expense_ids = fields.One2many('hr.expense', 'employee_id', string='Expenses (all companies)')
+
+
+class HrDepartment(models.Model):
+    _inherit = 'hr.department'
+
+    cross_dept_expense_ids = fields.One2many('hr.expense', 'department_id', string='Expenses (all companies)')

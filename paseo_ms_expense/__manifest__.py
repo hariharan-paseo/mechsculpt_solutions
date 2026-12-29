@@ -7,6 +7,7 @@
     "depends": ["hr_expense"],
     "data": [
         'views/hr_expense_views.xml',
+        'data/access.xml'
     ],
     "installable": True,
     "application": False,

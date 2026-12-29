@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- create / write / delete keep the normal company restriction -->
+    <record id="hr.hr_employee_comp_rule" model="ir.access">
+        <field name="operation">cud</field>
+    </record>
+    <record id="hr.hr_dept_comp_rule" model="ir.access">
+        <field name="operation">cud</field>
+    </record>
+
+    <!-- read: own companies, plus whoever has an expense booked in them -->
+    <record id="employee_read_with_expense" model="ir.access">
+        <field name="name">Employee multi company: read</field>
+        <field name="model_id" ref="hr.model_hr_employee"/>
+        <field name="operation">r</field>
+        <field name="domain">['|', ('company_id', 'in', company_ids + [False]), ('cross_expense_ids.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="department_read_with_expense" model="ir.access">
+        <field name="name">Department multi company: read</field>
+        <field name="model_id" ref="hr.model_hr_department"/>
+        <field name="operation">r</field>
+        <field name="domain">['|', ('company_id', 'in', company_ids + [False]), ('cross_dept_expense_ids.company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>
