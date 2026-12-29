@@ -4,7 +4,7 @@ from markupsafe import Markup
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
-from .client import rid, rids
+from .client import RemoteClient, rid, rids
 
 TOL = 0.05
 DOC_TYPES = [
@@ -46,6 +46,13 @@ class MigrationCheck(models.Model):
     config_id = fields.Many2one('migration.config', 'Connection', required=True, ondelete='cascade',
                                 default=lambda s: s.env['migration.config'].search(
                                     [('state', '=', 'connected')], limit=1))
+    all_companies = fields.Boolean('All Companies',
+                                   help='Compare every Odoo 19 company with the Odoo 20 company of the same name.')
+    company_id = fields.Many2one('res.company', 'Odoo 20 Company', compute='_compute_companies',
+                                 store=True, readonly=False)
+    remote_company_id = fields.Many2one('migration.remote.company', 'Odoo 19 Company',
+                                        compute='_compute_companies', store=True, readonly=False,
+                                        domain="[('config_id', '=', config_id)]")
     date_from = fields.Date(required=True, default=lambda s: fields.Date.today().replace(day=1))
     date_to = fields.Date(required=True, default=lambda s: fields.Date.today())
     scope = fields.Selection([('both', 'Sales and Purchase'), ('sales', 'Sales only'),
@@ -59,49 +66,90 @@ class MigrationCheck(models.Model):
     match_rate = fields.Float('Match %', readonly=True, copy=False)
     summary = fields.Html(readonly=True, copy=False, sanitize=False)
 
-    @api.depends('date_from', 'date_to', 'scope')
+    @api.depends('config_id')
+    def _compute_companies(self):
+        for rec in self:
+            rec.company_id = rec.config_id.company_id
+            rec.remote_company_id = rec.config_id.remote_company_id
+
+    def _company_pairs(self):
+        """[(Odoo 20 company, Odoo 19 company)], [Odoo 19 names without a partner]."""
+        cfg = self.config_id
+        if not self.all_companies:
+            if not (self.company_id and self.remote_company_id):
+                raise UserError(_('Select the Odoo 20 company and the Odoo 19 company.'))
+            if self.company_id not in self.env.user.company_ids:
+                raise UserError(_('You have no access to %s.', self.company_id.name))
+            return [(self.company_id, self.remote_company_id)], []
+
+        def key(name):
+            return ' '.join((name or '').lower().split())
+
+        local = {key(c.name): c for c in self.env.user.company_ids}
+        pairs, unmatched = [], []
+        for remote in cfg.remote_company_ids:
+            company = cfg.company_id if remote == cfg.remote_company_id else local.get(key(remote.name))
+            if company and company in self.env.user.company_ids:
+                pairs.append((company, remote))
+            else:
+                unmatched.append(remote.name)
+        return pairs, unmatched
+
+    @api.depends('date_from', 'date_to', 'scope', 'company_id', 'all_companies')
     def _compute_name(self):
         labels = dict(self._fields['scope'].selection)
         for rec in self:
-            rec.name = '%s: %s to %s' % (labels.get(rec.scope), rec.date_from, rec.date_to)
+            company = _('All Companies') if rec.all_companies else rec.company_id.name
+            rec.name = '%s - %s: %s to %s' % (company, labels.get(rec.scope), rec.date_from, rec.date_to)
 
     # ------------------------------------------------------------------ run
     def action_run(self):
         self.ensure_one()
         cfg = self.config_id
-        if cfg.state != 'connected' or not cfg.remote_company_id:
-            raise UserError(_('Test the connection and select the Odoo 19 company first.'))
+        if cfg.state != 'connected':
+            raise UserError(_('Test the connection first.'))
         if self.date_from > self.date_to:
             raise UserError(_('The start date is after the end date.'))
-        company = cfg.company_id
-        env = self.with_context(allowed_company_ids=[company.id], active_test=False).env
-        rc = cfg._client(with_company=True)
+        pairs, unmatched = self._company_pairs()
+        # ID maps of every connection to this same Odoo 19 database (one connection per company is common)
+        configs = self.env['migration.config'].search(
+            [('url', '=', cfg.url), ('database', '=', cfg.database)])
         maps = {(m.remote_model, m.remote_id): m.local_id
-                for m in env['migration.map'].sudo().search([('config_id', '=', cfg.id)])}
-        rows = []
-        for flow in ('sales', 'purchase'):
-            if self.scope in ('both', flow):
-                rows += self._check_flow(env, rc, maps, flow)
+                for m in self.env['migration.map'].sudo().search([('config_id', 'in', configs.ids)])}
+        rows, sections = [], []
+        for company, remote in pairs:
+            env = self.with_context(allowed_company_ids=[company.id], active_test=False).env
+            rc = RemoteClient(cfg.url, cfg.database, cfg.api_key, remote.remote_id)
+            found = []
+            for flow in ('sales', 'purchase'):
+                if self.scope in ('both', flow):
+                    found += self._check_flow(env, rc, maps, flow, remote.remote_id)
+            rows += [dict(r, company_id=company.id) for r in found]
+            sections.append(Markup('<h4 class="mt-3">%s <small class="text-muted">(Odoo 19: %s)</small></h4>')
+                            % (company.name, remote.name) + self._summary(found))
+        if unmatched:
+            sections.append(Markup('<div class="alert alert-warning">Not checked, no Odoo 20 company '
+                                   'with the same name: %s</div>') % ', '.join(unmatched))
         self.line_ids.unlink()
         env['migration.check.line'].create([dict(r, check_id=self.id) for r in rows])
         count = {k: sum(r['result'] == k for r in rows) for k, _label in RESULTS}
         self.write({
-            'run_date': fields.Datetime.now(), 'summary': self._summary(rows),
+            'run_date': fields.Datetime.now(), 'summary': Markup('').join(sections),
             'n_match': count['match'], 'n_mismatch': count['mismatch'],
             'n_missing': count['missing'], 'n_extra': count['extra'],
             'match_rate': 100.0 * count['match'] / len(rows) if rows else 0.0,
         })
         return True
 
-    def _check_flow(self, env, rc, maps, flow):
+    def _check_flow(self, env, rc, maps, flow, remote_company):
         f = FLOWS[flow]
         model = MODELS[f['order']]
         if model not in env:
             raise UserError(_('%s is not installed in Odoo 20.', model))
-        company = self.config_id.company_id
+        company = env.company
         period = [('date_order', '>=', '%s 00:00:00' % self.date_from),
                   ('date_order', '<=', '%s 23:59:59' % self.date_to)]
-        ids = rc.search(model, [('company_id', '=', self.config_id.remote_company_id.remote_id)] + period)
+        ids = rc.search(model, [('company_id', '=', remote_company)] + period)
         orders = rc.read(model, ids, ['name', 'state', 'date_order', 'partner_id', 'currency_id',
                                       'amount_total', 'order_line', 'picking_ids', 'invoice_ids'])
         line_model = model + '.line'
@@ -224,7 +272,7 @@ class MigrationCheck(models.Model):
         local_id = maps.get((MODELS[kind], remote['id']))
         rec = Model.browse(local_id).exists() if local_id else Model
         if not rec and domain:
-            rec = Model.search(domain + [('company_id', '=', self.config_id.company_id.id)], limit=1)
+            rec = Model.search(domain + [('company_id', '=', env.company.id)], limit=1)
         return rec
 
     def _remote_vals(self, d, date_f, amount_f=None):
@@ -309,7 +357,7 @@ class MigrationCheck(models.Model):
         return {'type': 'ir.actions.act_window', 'name': _('Verification Lines'),
                 'res_model': 'migration.check.line', 'view_mode': 'list,pivot,form',
                 'domain': [('check_id', '=', self.id)] + ([('result', '=', result)] if result else []),
-                'context': {'search_default_group_type': 1}}
+                'context': {'search_default_group_company': 1, 'search_default_group_type': 2}}
 
     def action_view_all(self):
         return self._open_lines()
@@ -330,10 +378,11 @@ class MigrationCheck(models.Model):
 class MigrationCheckLine(models.Model):
     _name = 'migration.check.line'
     _description = 'Verification Line'
-    _order = 'doc_type, date, id'
+    _order = 'company_id, doc_type, date, id'
     _rec_name = 'v19_name'
 
     check_id = fields.Many2one('migration.check', required=True, ondelete='cascade', index=True)
+    company_id = fields.Many2one('res.company', 'Company', readonly=True, index=True)
     doc_type = fields.Selection(DOC_TYPES, 'Document', readonly=True)
     result = fields.Selection(RESULTS, readonly=True)
     source = fields.Char('Order / Invoice', readonly=True)
