@@ -1,6 +1,7 @@
 
 import math
-from datetime import datetime
+import re
+from datetime import datetime, timedelta
 
 from odoo import http, fields
 from odoo.http import request
@@ -16,15 +17,35 @@ def _response(success, status_code, data):
     }
 
 
+# "Z", "+05:30", "+0800" or "+08" written after the time
+_OFFSET = re.compile(r'(?<=\d:\d\d)(\.\d+)?\s*(Z|[+-]\d\d(?::?\d\d)?)$', re.IGNORECASE)
+
+
 def _parse_datetime(value):
-    """Accept ISO or common formats from mobile."""
+    """
+    Accept ISO or common formats from mobile and return naive UTC, as Odoo stores it.
+
+    A time without an offset is already UTC. A time with an offset, for example
+    2026-12-29T09:00:00+08:00, is converted to UTC.
+    """
     if not value:
         return False
 
     if isinstance(value, datetime):
         return value
 
-    value = str(value).strip().replace('T', ' ').replace('Z', '')
+    value = str(value).strip()
+    offset = timedelta()
+    match = _OFFSET.search(value)
+    if match:
+        zone = match.group(2).upper()
+        if zone != 'Z':
+            digits = zone[1:].replace(':', '')
+            offset = timedelta(hours=int(digits[:2]), minutes=int(digits[2:] or 0))
+            if zone[0] == '-':
+                offset = -offset
+        value = value[:match.start()]
+    value = value.replace('T', ' ')
 
     for fmt in (
         '%Y-%m-%d %H:%M:%S',
@@ -33,8 +54,8 @@ def _parse_datetime(value):
         '%d/%m/%Y %H:%M:%S',
     ):
         try:
-            return datetime.strptime(value[:19], fmt)
-        except ValueError:
+            return datetime.strptime(value[:19], fmt) - offset
+        except (ValueError, OverflowError):
             continue
 
     return False

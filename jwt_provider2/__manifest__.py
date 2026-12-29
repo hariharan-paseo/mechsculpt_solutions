@@ -38,7 +38,7 @@
     'license': 'LGPL-3',
 
     'category': 'Uncategorized',
-    'version': '20.0.1.27.0',
+    'version': '20.0.1.28.0',
 
     'depends': ['web', 'base_setup', 'auth_signup', 'mail', 'hr', 'hr_attendance', 'hr_expense', 'hr_holidays', 'hr_payroll', 'crm', 'paseo_ms_hrms', 'paseo_ms_target', 'paseo_ms_job_number'],
 
