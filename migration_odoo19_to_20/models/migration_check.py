@@ -23,9 +23,17 @@ FLOWS = {
     'purchase': dict(order='po', pick='receipt', move='bill', pay='vend_pay',
                      types=('in_invoice', 'in_refund'), done='qty_received', qty='product_qty'),
 }
-# payment states that mean the same thing for this comparison
-SAME = {'in_payment': 'paid', 'in_process': 'posted', 'paid': 'paid', 'reconciled': 'posted',
-        'canceled': 'cancel', 'done_order': 'sale'}
+# States that mean the same thing for this comparison (Odoo 19 vs Odoo 20).
+# In Odoo 20, invoice/payment "paid" was renamed to "reconciled" — treat them as equal.
+SAME = {
+    'in_payment': 'paid',
+    'in_process': 'posted',
+    'paid': 'paid',
+    'reconciled': 'paid',   # Odoo 20 equivalent of Odoo 19 "paid"
+    'canceled': 'cancel',
+    'cancel': 'cancel',
+    'done_order': 'sale',
+}
 
 
 def _text(value):
