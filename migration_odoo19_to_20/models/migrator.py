@@ -1630,9 +1630,12 @@ class Migrator:
         if not wrong:
             return
         label = move.name if move.name not in (False, '/') else '#%s' % move.id
+        if move.state == 'posted' and self.cfg.fix_posted_tax:
+            self._fix_posted_tax(move, wrong)
+            return
         if move.state != 'draft':
-            self._warn(_('%(m)s is not in draft: tax differs from Odoo 19 on %(n)s line(s), not changed.',
-                         m=label, n=len(wrong)))
+            self._warn(_('%(m)s is %(s)s: tax differs from Odoo 19 on %(n)s line(s), not changed.',
+                         m=label, s=move.state, n=len(wrong)))
             return
         try:
             with self.env.cr.savepoint():
@@ -1641,6 +1644,51 @@ class Migrator:
             self._note(_('Tax corrected on %(n)s line(s) of %(m)s', n=len(wrong), m=label))
         except Exception as exc:  # noqa
             self._warn(_('Could not correct the tax of %(m)s: %(e)s', m=label, e=exc))
+
+    def _fix_posted_tax(self, move, wrong):
+        """Reset to draft, correct the taxes, post again and restore the reconciliation.
+        All in one savepoint: if any step is refused, the entry stays exactly as it was."""
+        name, date, old_total = move.name, move.date, move.amount_total
+
+        def open_lines():
+            return move.line_ids.filtered(
+                lambda l: l.account_id.account_type in ('asset_receivable', 'liability_payable'))
+
+        try:
+            with self.env.cr.savepoint():
+                lines = open_lines()
+                others = (lines.matched_debit_ids.debit_move_id | lines.matched_credit_ids.credit_move_id) - lines
+                # exchange difference entries are reversed on unreconcile and made again on reconcile
+                others = others.filtered(
+                    lambda l: l.journal_id != self.company.currency_exchange_journal_id)
+                pays = move.matched_payment_ids if 'matched_payment_ids' in move._fields else False
+                move.button_draft()
+                move.write({'invoice_line_ids': wrong})
+                temporary = 'job_number_id' in move._fields and not move.job_number_id
+                try:
+                    with self.env.cr.savepoint():
+                        move.action_post()
+                    temporary = False
+                except Exception:  # noqa
+                    if not temporary:
+                        raise
+                    move.write({'job_number_id': self._temp_job_number().id})
+                    move.action_post()
+                if temporary:
+                    move.write({'job_number_id': False})
+                # never accept a new number or accounting date (locked periods move the date)
+                if move.state != 'posted' or move.name != name or move.date != date:
+                    raise UserError(_('Posting again would change the number or date (locked period?).'))
+                if others:
+                    (open_lines() + others).filtered(lambda l: not l.reconciled).reconcile()
+                if pays:
+                    move.write({'matched_payment_ids': [(6, 0, pays.ids)]})
+            self.created += 1
+            self._note(_('Tax corrected on posted %(m)s: total %(a)s -> %(b)s, payments reconciled again',
+                         m=name, a=old_total, b=move.amount_total))
+        except Exception as exc:  # noqa
+            self.env.invalidate_all()
+            self._warn(_('Tax of posted %(m)s could not be corrected, left unchanged: %(e)s', m=name, e=exc))
 
     def _apply_po_taxes(self, rlines, line_map):
         """Existing purchase order: only the taxes are corrected, never quantity or price."""

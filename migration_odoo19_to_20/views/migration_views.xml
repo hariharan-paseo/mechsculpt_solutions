@@ -237,6 +237,7 @@
                             <field name="partner_scope"/>
                             <field name="create_missing"/>
                             <field name="copy_attachments"/>
+                            <field name="fix_posted_tax"/>
                             <field name="attachment_max_mb" invisible="not copy_attachments"/>
                             <field name="batch_size"/>
                         </group>
