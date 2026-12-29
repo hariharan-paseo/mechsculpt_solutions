@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="migration_check_line_view_list" model="ir.ui.view">
+        <field name="name">migration.check.line.list</field>
+        <field name="model">migration.check.line</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" decoration-success="result == 'match'"
+                  decoration-warning="result == 'mismatch'" decoration-danger="result == 'missing'"
+                  decoration-info="result == 'extra'">
+                <field name="doc_type"/>
+                <field name="source"/>
+                <field name="partner" optional="show"/>
+                <field name="date" optional="show"/>
+                <field name="v19_name"/>
+                <field name="v20_name"/>
+                <field name="v19_state" optional="show"/>
+                <field name="v20_state" optional="show"/>
+                <field name="v19_qty" optional="hide"/>
+                <field name="v20_qty" optional="hide"/>
+                <field name="v19_amount" sum="Total 19"/>
+                <field name="v20_amount" sum="Total 20"/>
+                <field name="difference" sum="Difference"/>
+                <field name="result" widget="badge" decoration-success="result == 'match'"
+                       decoration-warning="result == 'mismatch'" decoration-danger="result == 'missing'"
+                       decoration-info="result == 'extra'"/>
+                <field name="note"/>
+                <field name="res_id" column_invisible="1"/>
+                <button name="action_open_record" type="object" icon="fa-external-link" title="Open in Odoo 20"
+                        invisible="not res_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="migration_check_line_view_search" model="ir.ui.view">
+        <field name="name">migration.check.line.search</field>
+        <field name="model">migration.check.line</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="v19_name"/>
+                <field name="v20_name"/>
+                <field name="source"/>
+                <field name="partner"/>
+                <filter name="problems" string="Problems only" domain="[('result', '!=', 'match')]"/>
+                <filter name="matched" string="Matched" domain="[('result', '=', 'match')]"/>
+                <separator/>
+                <filter name="sales" string="Sales" domain="[('doc_type', 'in', ['so', 'delivery', 'invoice', 'cust_pay'])]"/>
+                <filter name="purchase" string="Purchase" domain="[('doc_type', 'in', ['po', 'receipt', 'bill', 'vend_pay'])]"/>
+                <group>
+                    <filter name="group_type" string="Document" context="{'group_by': 'doc_type'}"/>
+                    <filter name="group_result" string="Result" context="{'group_by': 'result'}"/>
+                    <filter name="group_partner" string="Partner" context="{'group_by': 'partner'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="migration_check_view_list" model="ir.ui.view">
+        <field name="name">migration.check.list</field>
+        <field name="model">migration.check</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="config_id"/>
+                <field name="run_date"/>
+                <field name="n_match"/>
+                <field name="n_mismatch"/>
+                <field name="n_missing"/>
+                <field name="n_extra"/>
+                <field name="match_rate" widget="progressbar"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="migration_check_view_form" model="ir.ui.view">
+        <field name="name">migration.check.form</field>
+        <field name="model">migration.check</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_run" type="object" string="Run Check" class="btn-primary"/>
+                    <button name="action_view_all" type="object" string="View All Lines" invisible="not run_date"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box" invisible="not run_date">
+                        <button name="action_view_match" type="object" class="oe_stat_button" icon="fa-check">
+                            <field name="n_match" widget="statinfo" string="Matched"/>
+                        </button>
+                        <button name="action_view_mismatch" type="object" class="oe_stat_button" icon="fa-exclamation-triangle">
+                            <field name="n_mismatch" widget="statinfo" string="Mismatch"/>
+                        </button>
+                        <button name="action_view_missing" type="object" class="oe_stat_button" icon="fa-times">
+                            <field name="n_missing" widget="statinfo" string="Missing"/>
+                        </button>
+                        <button name="action_view_extra" type="object" class="oe_stat_button" icon="fa-plus">
+                            <field name="n_extra" widget="statinfo" string="Only in 20"/>
+                        </button>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="config_id"/>
+                            <field name="scope"/>
+                        </group>
+                        <group>
+                            <field name="date_from"/>
+                            <field name="date_to"/>
+                            <field name="run_date" invisible="not run_date"/>
+                            <field name="match_rate" widget="progressbar" invisible="not run_date"/>
+                        </group>
+                    </group>
+                    <field name="summary" nolabel="1" readonly="1"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="migration_check_action" model="ir.actions.act_window">
+        <field name="name">Data Verification</field>
+        <field name="res_model">migration.check</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_migration_check" parent="menu_migration_root" name="Data Verification"
+              action="migration_check_action" sequence="40" groups="base.group_system"/>
+</odoo>

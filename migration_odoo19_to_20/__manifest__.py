@@ -1,6 +1,6 @@
 {
     'name': 'Odoo 19 to Odoo 20 Migration',
-    'version': '20.0.2.13.0',
+    'version': '20.0.2.14.0',
     'category': 'Tools',
     'summary': 'Migrate chart of accounts, journals, contacts, products, employees, expenses, sales and purchase from Odoo 19 into Odoo 20',
     'description': """
@@ -19,6 +19,7 @@ Re-runnable: an Odoo 19 -> Odoo 20 ID mapping prevents duplicates.
         'security/ir.access.csv',
         'data/ir_cron.xml',
         'views/migration_views.xml',
+        'views/migration_check_views.xml',
     ],
     'external_dependencies': {'python': ['requests']},
     'application': True,

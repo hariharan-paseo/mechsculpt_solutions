@@ -27,3 +27,7 @@ The tool uses Odoo 19's JSON-2 API (`/json/2/...`) with `Authorization: bearer <
 Expense categories are Odoo products marked `can_be_expensed` (or the legacy `hr_expense_ok` field). Employee records are mapped by source ID; existing employees are matched by work email first, then by a unique name. Departments and job positions are created/matched as employee prerequisites.
 
 Expenses retain the employee, category/product, date, quantity, description, payment mode, vendor, currency, taxes, account where available, amount and approval outcome. The tool does **not** recreate posted journal entries, reimbursements/payments, or expense-sheet/report grouping. Paid/posted source expenses are imported as expense records with approval state retained where supported, and the log warns that accounting settlement was not recreated. Verify amounts, taxes, categories and approval states in Odoo 20 before posting or paying anything.
+
+## Data Verification
+Odoo 19 Migration > Data Verification: pick connection, date range (by order date) and scope, then Run Check.
+It only reads both databases.
