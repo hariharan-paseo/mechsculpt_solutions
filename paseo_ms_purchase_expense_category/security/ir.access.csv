@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,operation
+access_paseo_ms_expense_purchase_report_wizard,paseo.ms.expense.purchase.report.wizard,model_paseo_ms_expense_purchase_report_wizard,hr_expense.group_hr_expense_team_approver,crud
+access_paseo_ms_expense_purchase_report_wizard_purchase,paseo.ms.expense.purchase.report.wizard purchase,model_paseo_ms_expense_purchase_report_wizard,purchase.group_purchase_user,crud

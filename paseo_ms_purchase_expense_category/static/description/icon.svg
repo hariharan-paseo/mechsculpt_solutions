@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3FA7A0"/>
+      <stop offset="1" stop-color="#1E6F6A"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <!-- purchase cart -->
+  <path d="M18 30 h12 l10 44 h48 l10 -32 H36" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M38 42 h60 l-9 30 H45 z" fill="#FFFFFF"/>
+  <circle cx="48" cy="90" r="7" fill="#FFFFFF"/>
+  <circle cx="82" cy="90" r="7" fill="#FFFFFF"/>
+  <!-- category tag badge -->
+  <g transform="translate(78 76) rotate(-20)">
+    <path d="M0 6 a6 6 0 0 1 6 -6 h18 l14 15 l-14 15 h-18 a6 6 0 0 1 -6 -6 z" fill="#FFE3B8" stroke="#1E6F6A" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="25" cy="15" r="3.5" fill="#1E6F6A"/>
+    <path d="M7 11 h11 M7 19 h8" stroke="#1E6F6A" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

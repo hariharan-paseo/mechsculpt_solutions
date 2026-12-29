@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="purchase_order_form_expense_category" model="ir.ui.view">
+        <field name="name">purchase.order.form.expense.category</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_ref']" position="attributes">
+                <attribute name="string">Invoice Number</attribute>
+            </xpath>
+            <xpath expr="//field[@name='partner_ref']" position="after">
+                <field name="gst_status" readonly="state == 'cancel'"/>
+            </xpath>
+            <xpath expr="//field[@name='job_number_id']" position="after">
+                <field name="expense_category_id"
+                       options="{'no_create': True}"
+                       readonly="state == 'cancel'"/>
+            </xpath>
+            <xpath expr="(//field[@name='picking_type_id'])[1]" position="after">
+                <field name="purchase_person_id"
+                       options="{'no_create': True}"
+                       readonly="state == 'cancel'"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
