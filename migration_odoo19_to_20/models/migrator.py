@@ -1606,6 +1606,58 @@ class Migrator:
             self.created += 1
             self._note(_('%(n)s file(s) attached to %(r)s', n=copied, r=rec.display_name))
 
+    # ------------------------------------------- tax repair on a re-run (same rule as expenses)
+    def _apply_move_taxes(self, rlines, move, by_position=False):
+        """Draft invoice / bill: give each migrated line exactly the Odoo 19 taxes. Posted entries are
+        only reported, because changing them would undo posting and payment reconciliation."""
+        product = [l for l in rlines if (l.get('display_type') or 'product') == 'product']
+        pairs = [(l, self._mapped('account.move.line', l['id'])) for l in product]
+        pairs = [(l, ll) for l, ll in pairs if ll and ll.move_id == move]
+        if not pairs and by_position:     # customer invoice lines are not in the ID map
+            local = move.invoice_line_ids.sorted('id')
+            if len(local) == len(rlines):
+                pairs = [(l, ll) for l, ll in zip(rlines, local)
+                         if (l.get('display_type') or 'product') == 'product' and ll.display_type == 'product'
+                         and float_compare(l.get('quantity') or 0.0, ll.quantity, precision_digits=4) == 0
+                         and float_compare(l.get('price_unit') or 0.0, ll.price_unit, precision_digits=4) == 0]
+        wrong = []
+        for l, ll in pairs:
+            if 'tax_ids' not in l:
+                continue
+            want = set(self.taxes(l['tax_ids'] or []))
+            if want != set(ll.with_context(active_test=False).tax_ids.ids):
+                wrong.append((1, ll.id, {'tax_ids': [(6, 0, list(want))]}))
+        if not wrong:
+            return
+        label = move.name if move.name not in (False, '/') else '#%s' % move.id
+        if move.state != 'draft':
+            self._warn(_('%(m)s is not in draft: tax differs from Odoo 19 on %(n)s line(s), not changed.',
+                         m=label, n=len(wrong)))
+            return
+        try:
+            with self.env.cr.savepoint():
+                move.write({'invoice_line_ids': wrong})
+            self.created += 1
+            self._note(_('Tax corrected on %(n)s line(s) of %(m)s', n=len(wrong), m=label))
+        except Exception as exc:  # noqa
+            self._warn(_('Could not correct the tax of %(m)s: %(e)s', m=label, e=exc))
+
+    def _apply_po_taxes(self, rlines, line_map):
+        """Existing purchase order: only the taxes are corrected, never quantity or price."""
+        tax_f = self.lf('purchase.order.line', 'tax_ids', 'taxes_id')
+        fixed = 0
+        for l in rlines:
+            ll = line_map.get(l['id'])
+            if not ll or l.get('display_type') or not ('tax_ids' in l or 'taxes_id' in l):
+                continue
+            want = set(self.taxes(l.get('tax_ids') or l.get('taxes_id')))
+            if want != set(ll.with_context(active_test=False)[tax_f].ids):
+                ll.write({tax_f: [(6, 0, list(want))]})
+                fixed += 1
+        if fixed:
+            self.created += 1
+            self._note(_('Purchase taxes corrected on %s line(s)', fixed))
+
     def _line_tax_ids(self, l):
         return self.taxes(l.get('tax_ids') or l.get('tax_id'))
 
@@ -1816,6 +1868,9 @@ class Migrator:
         move = self._mapped('account.move', m['id'])
         if move:
             self._fill_header(move, m.get('x_studio_job_number'), move.invoice_line_ids)
+            rlines = sorted(self.rc.read('account.move.line', rids(m.get('invoice_line_ids')), AML_READ),
+                            key=lambda l: (l.get('sequence') or 0, l['id']))
+            self._apply_move_taxes(rlines, move, by_position=True)
             if move.state == 'draft' and m.get('state') == 'posted':
                 self._post_draft(m, move)
             self._docs.append(('account.move', m['id'], move))
@@ -2135,6 +2190,8 @@ class Migrator:
                     self._po_step(_('bill preview of %s', rec.display_name), self._po_main_attachment, rec_id, rec)
         if new_order or self.created:      # a plain re-run must not undo receipts made later in Odoo 20
             self._po_step(_('purchase statuses'), self._sync_purchase_status, po, order, rlines, line_map)
+        if not new_order:
+            self._po_step(_('purchase taxes'), self._apply_po_taxes, rlines, line_map)
         status = 'warning' if self.warnings else ('success' if (new_order or self.created) else 'skipped')
         return status, order, '; '.join(self.notes) or _('Already migrated')
 
@@ -2460,6 +2517,7 @@ class Migrator:
                               m['x_studio_job_number'])
                 self._po_link_bill_lines(rlines, line_map)
                 self._po_step(_('accounts of bill %s', move.name or m['id']), self._fix_bill_accounts, rlines, move)
+                self._po_step(_('taxes of bill %s', move.name or m['id']), self._apply_move_taxes, rlines, move)
                 self._retry_bill(m, move, order)
             else:
                 move = self._po_step(_('Bill %s', m.get('name') or m.get('ref') or m['id']),
