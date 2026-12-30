@@ -250,4 +250,50 @@
             </t>
         </t>
     </template>
+
+
+            <!-- Reusable snippet -->
+    <template id="footer_computer_generated_note">
+        <div class="text-center text-muted border-top" style="font-size: 14px;">
+            This is a computer generated document. No signature is required.<br/>
+            http://www.hymechautomation.com.sg
+        </div>
+    </template>
+
+    <!-- Standard layout -->
+    <template id="external_layout_standard_cg" inherit_id="web.external_layout_standard">
+
+        <xpath expr="//t[@t-call='web.external_layout_footer_content']" position="before">
+            <t t-call="paseo_ms_sale.footer_computer_generated_note"/>
+        </xpath>
+
+        <xpath expr="//t[@t-call='web.external_layout_footer_content']" position="attributes">
+            <attribute name="footer_content_classes">'pt-1 text-center'</attribute>
+        </xpath>
+
+    </template>
+
+
+    <!-- Hide company footer text, tagline and document name. Page number stays. -->
+    <template id="external_layout_footer_content_hide_additional"
+              inherit_id="web.external_layout_footer_content">
+
+        <!-- company.report_footer: email + tax ID line -->
+        <xpath expr="//div[@t-field='company.report_footer']" position="attributes">
+            <attribute name="style">display: none !important;</attribute>
+        </xpath>
+
+        <!-- company tagline -->
+        <xpath expr="//t[@t-set='footer_additionnal_content']/strong" position="attributes">
+            <attribute name="style">display: none !important;</attribute>
+        </xpath>
+
+        <!-- document name -->
+        <xpath expr="//t[@t-set='footer_additionnal_content']/div" position="attributes">
+            <attribute name="style">display: none !important;</attribute>
+        </xpath>
+
+    </template>
+
+
 </odoo>

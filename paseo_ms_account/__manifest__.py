@@ -7,7 +7,7 @@
     'version': '20.0.0.0.1',
     'website': 'https://paseo.org.in/',
     'description': """Customisation""",
-    'depends': ['base', 'account','sale','sale_stock', 'paseo_ms_line_seq_number'],
+    'depends': ['base', 'account','l10n_sg', 'sale','sale_stock', 'paseo_ms_line_seq_number'],
     'data': [
         'views/account_move.xml',
         'views/indian_invoice_report.xml',
