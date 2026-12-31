@@ -1878,6 +1878,18 @@ class Migrator:
                 self._sql('UPDATE sale_order_line SET qty_delivered=%s WHERE id=%s', (l['qty_delivered'], ll.id))
         if so.get('invoice_status'):
             self._sql('UPDATE sale_order SET invoice_status=%s WHERE id=%s', (so['invoice_status'], order.id))
+        # Force header state from Odoo 19 (cancel / draft / sent / sale). Direct write is
+        # blocked by workflow; SQL keeps historical status without side effects.
+        src_state = so.get('state') or ''
+        if src_state == 'canceled':
+            src_state = 'cancel'
+        if src_state and order.state != src_state:
+            try:
+                self._sql('UPDATE sale_order SET state=%s WHERE id=%s', (src_state, order.id))
+                order.invalidate_recordset(['state'])
+                self._note(_('SO %s status set to %s (was %s)', order.name, src_state, order.state))
+            except Exception as exc:  # noqa
+                self._warn(_('Could not set SO %s status to %s: %s', order.name, src_state, exc))
 
     # ------------------------------------------------------- delivery orders
     def _picking_type(self, code, warehouse):
@@ -1931,13 +1943,33 @@ class Migrator:
         mv_f = self.lf('stock.picking', 'move_ids', 'move_ids_without_package')
         uom_f = self.lf('stock.move', 'product_uom', 'product_uom_id')
         for p in rc.read('stock.picking', ids, PICK_READ):
+            # Resolve delivery partner from source (prefer picking partner, then SO shipping).
+            src_partner = False
+            if rid(p.get('partner_id')):
+                src_partner = self.partner(rid(p['partner_id']), create=True)
+            if not src_partner:
+                src_partner = order.partner_shipping_id or order.partner_id
+
             hit = self._mapped('stock.picking', p['id'])
             if hit:
+                # Correct partner on already-migrated deliveries.
+                if src_partner and hit.partner_id != src_partner:
+                    try:
+                        hit.write({'partner_id': src_partner.id})
+                        self._note(_('Delivery %s partner set to %s', hit.name, src_partner.display_name))
+                    except Exception as exc:  # noqa
+                        self._warn(_('Could not set partner on delivery %s: %s', hit.name, exc))
                 self._docs.append(('stock.picking', p['id'], hit))
                 continue
             dup = Picking.search([('name', '=', p['name']), ('company_id', '=', self.company.id)], limit=1)
             if dup:
                 self._link('stock.picking', p['id'], dup)
+                if src_partner and dup.partner_id != src_partner:
+                    try:
+                        dup.write({'partner_id': src_partner.id})
+                        self._note(_('Delivery %s partner set to %s', dup.name, src_partner.display_name))
+                    except Exception as exc:  # noqa
+                        self._warn(_('Could not set partner on delivery %s: %s', dup.name, exc))
                 self._docs.append(('stock.picking', p['id'], dup))
                 self._note(_('Delivery %s already exists, linked', p['name']))
                 continue
@@ -1959,7 +1991,7 @@ class Migrator:
                 mv = {k: v for k, v in mv.items() if k in self.env['stock.move']._fields}
                 mvals.append(mv)
             vals = {'name': p['name'], 'picking_type_id': ptype.id, 'origin': order.name,
-                    'partner_id': self.partner(rid(p.get('partner_id')), create=True).id or order.partner_shipping_id.id,
+                    'partner_id': src_partner.id if src_partner else False,
                     'location_id': ptype.default_location_src_id.id,
                     'location_dest_id': ptype.default_location_dest_id.id,
                     'scheduled_date': p.get('scheduled_date'), 'company_id': self.company.id,
@@ -2014,8 +2046,11 @@ class Migrator:
             if move.state == 'draft' and m.get('state') == 'posted':
                 self._post_draft(m, move)
             self._docs.append(('account.move', m['id'], move))
-            with self.env.cr.savepoint():
-                self._payments(m, move)
+            try:
+                with self.env.cr.savepoint():
+                    self._payments(m, move)
+            except Exception as exc:  # noqa
+                self._warn(_('Payments of %(n)s not migrated: %(e)s', n=move.name, e=exc))
             return
         if m.get('state') == 'posted' and m.get('name'):
             dup = Move.search([('name', '=', m['name']), ('company_id', '=', self.company.id),
@@ -2024,6 +2059,12 @@ class Migrator:
                 self._link('account.move', m['id'], dup)
                 self._docs.append(('account.move', m['id'], dup))
                 self._note(_('Invoice %s already exists, linked', m['name']))
+                # Still migrate payments / reconciliation on re-run.
+                try:
+                    with self.env.cr.savepoint():
+                        self._payments(m, dup)
+                except Exception as exc:  # noqa
+                    self._warn(_('Payments of %(n)s not migrated: %(e)s', n=dup.name, e=exc))
                 return
         move = self._create_invoice(m, line_map)
         self._docs.append(('account.move', m['id'], move))
@@ -2223,9 +2264,11 @@ class Migrator:
         return move
     # --------------------------------------------------------------- payments
     def _payments(self, rmove, move):
-        if move.state != 'posted' or move.payment_state in ('paid', 'in_payment', 'reversed'):
+        # Odoo 20 may use 'reconciled' instead of 'paid'.
+        local_paid = move.payment_state in ('paid', 'in_payment', 'reversed', 'reconciled')
+        if move.state != 'posted' or local_paid:
             return
-        if rmove.get('payment_state') not in ('paid', 'in_payment', 'partial'):
+        if rmove.get('payment_state') not in ('paid', 'in_payment', 'partial', 'reconciled'):
             return
         rc = self.rc
         rec_ids = rc.search('account.partial.reconcile', [
