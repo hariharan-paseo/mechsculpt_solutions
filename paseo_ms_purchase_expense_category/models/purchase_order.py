@@ -28,8 +28,6 @@ class PurchaseOrder(models.Model):
     purchase_person_id = fields.Many2one(
         'hr.employee',
         string='Purchase Person',
-        default=lambda self: self.env.user.employee_id,
-        domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]",
         check_company=True,
         tracking=True,
         index='btree_not_null',

@@ -1,26 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <record id="purchase_order_form_expense_category" model="ir.ui.view">
-        <field name="name">purchase.order.form.expense.category</field>
+        <!-- RFQ menu list -->
+    <record id="purchase_order_kpis_tree_purchase_person" model="ir.ui.view">
+        <field name="name">purchase.order.kpis.list.purchase.person</field>
         <field name="model">purchase.order</field>
-        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="inherit_id" ref="purchase.purchase_order_kpis_tree"/>
         <field name="priority">20</field>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='partner_ref']" position="attributes">
-                <attribute name="string">Invoice Number</attribute>
+            <xpath expr="//field[@name='user_id']" position="attributes">
+                <attribute name="string">Created by</attribute>
             </xpath>
-            <xpath expr="//field[@name='partner_ref']" position="after">
-                <field name="gst_status" readonly="state == 'cancel'"/>
+            <xpath expr="//field[@name='user_id']" position="after">
+                <field name="purchase_person_id" readonly="1" optional="show"/>
             </xpath>
-            <xpath expr="//field[@name='job_number_id']" position="after">
-                <field name="expense_category_id"
-                       options="{'no_create': True}"
-                       readonly="state == 'cancel'"/>
+        </field>
+    </record>
+
+    <!-- Purchase Orders menu list -->
+    <record id="purchase_order_view_tree_purchase_person" model="ir.ui.view">
+        <field name="name">purchase.order.view.list.purchase.person</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_view_tree"/>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='user_id']" position="attributes">
+                <attribute name="string">Created by</attribute>
             </xpath>
-            <xpath expr="(//field[@name='picking_type_id'])[1]" position="after">
+            <xpath expr="//field[@name='user_id']" position="after">
+               <field name="purchase_person_id" readonly="1" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Default list (smart buttons, other actions) -->
+    <record id="purchase_order_tree_purchase_person" model="ir.ui.view">
+        <field name="name">purchase.order.list.purchase.person</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_tree"/>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='user_id']" position="attributes">
+                <attribute name="string">Created by</attribute>
+            </xpath>
+            <xpath expr="//field[@name='user_id']" position="after">
                 <field name="purchase_person_id"
                        options="{'no_create': True}"
-                       readonly="state == 'cancel'"/>
+                       readonly="state == 'cancel'"
+                       optional="show"/>
             </xpath>
         </field>
     </record>
