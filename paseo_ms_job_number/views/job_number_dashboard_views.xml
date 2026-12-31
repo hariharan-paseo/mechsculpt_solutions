@@ -96,20 +96,12 @@
                         </button>
                     </div>
 
-                    <!-- ===== Where the money comes from and goes ===== -->
-                    <div class="o_jnd_grid">
-                        <div class="o_jnd_card">
-                            <div class="o_jnd_card_head">
-                                <span><i class="oi" data-icon="bar_chart" title="Breakdown"/> Income and cost</span>
-                                <button name="action_open_invoices" type="object" class="btn btn-link btn-sm"
-                                        string="Invoices" icon="arrow_forward"/>
-                            </div>
-                            <field name="html_breakdown" nolabel="1" readonly="1"/>
+                    <!-- ===== Documents ===== -->
+                    <div class="o_jnd_card">
+                        <div class="o_jnd_card_head">
+                            <span><i class="oi" data-icon="receipt_long" title="Documents"/> Documents under the job numbers</span>
                         </div>
-                        <div class="o_jnd_card">
-                            <div class="o_jnd_card_head">
-                                <span><i class="oi" data-icon="receipt_long" title="Documents"/> Documents under the job numbers</span>
-                            </div>
+                        <div class="o_jnd_docs_row">
                             <div class="o_jnd_docs_group">
                                 <div class="o_jnd_docs_title o_jnd_docs_title_booked">
                                     <i class="oi" data-icon="check_circle" title="Booked"/> Booked · included in gross margin
@@ -201,19 +193,10 @@
                                 </button>
                                 </div>
                             </div>
-                            <div class="o_jnd_note">
-                                Commitments become part of the gross margin once they are invoiced or billed.
-                            </div>
                         </div>
-                    </div>
-
-                    <!-- ===== Month by month ===== -->
-                    <div class="o_jnd_card">
-                        <div class="o_jnd_card_head">
-                            <span><i class="oi" data-icon="stacked_bar_chart" title="Trend"/> Income and cost per month
-                                <span class="o_jnd_count"><field name="trend_label" class="d-inline"/></span></span>
+                        <div class="o_jnd_note">
+                            Commitments become part of the gross margin once they are invoiced or billed.
                         </div>
-                        <field name="html_trend" nolabel="1" readonly="1"/>
                     </div>
 
                     <!-- ===== Job-wise summary ===== -->
@@ -227,12 +210,24 @@
                         <field name="html_jobs" nolabel="1" readonly="1"/>
                     </div>
 
-                    <!-- ===== Companies overview (managers, several companies) ===== -->
-                    <div class="o_jnd_card" invisible="not show_companies">
-                        <div class="o_jnd_card_head">
-                            <span><i class="oi" data-icon="domain" title="Companies"/> All allowed companies</span>
+                    <!-- One row; the chart fills it when the companies card is hidden. -->
+                    <div class="o_jnd_row">
+                        <!-- ===== Month by month ===== -->
+                        <div class="o_jnd_card">
+                            <div class="o_jnd_card_head">
+                                <span><i class="oi" data-icon="stacked_bar_chart" title="Trend"/> Income and cost per month
+                                    <span class="o_jnd_count"><field name="trend_label" class="d-inline"/></span></span>
+                            </div>
+                            <field name="html_trend" nolabel="1" readonly="1"/>
                         </div>
-                        <field name="html_companies" nolabel="1" readonly="1"/>
+
+                        <!-- ===== Companies overview (managers, several companies) ===== -->
+                        <div class="o_jnd_card" invisible="not show_companies">
+                            <div class="o_jnd_card_head">
+                                <span><i class="oi" data-icon="domain" title="Companies"/> All allowed companies</span>
+                            </div>
+                            <field name="html_companies" nolabel="1" readonly="1"/>
+                        </div>
                     </div>
 
                 </div>

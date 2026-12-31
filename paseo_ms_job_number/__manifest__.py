@@ -4,9 +4,19 @@
     'author': 'Paseo',
     'summary': 'Track all income and expenses under a single entity: the Job Number',
     'category': 'Account',
-    'version': '20.0.2.2.1',
+    'version': '20.0.2.3.2',
     'website': 'https://paseo.org.in/',
     'description': """Customisation
+
+2.3.0
+-----
+* Dashboard: "Cancel" added to the Status filter; cancelled job numbers are
+  labelled Cancel in the job-wise summary (they were labelled Done).
+* Dashboard: "Income and cost per month" sits below the job-wise summary,
+  in one row with "All allowed companies";
+  the "Income and cost" section is removed.
+* Job Numbers list: rows with a negative balance are shown in red.
+* Company: the Job Number Prefix accepts hyphens, e.g. JB-HYM.
 
 2.2.1
 -----

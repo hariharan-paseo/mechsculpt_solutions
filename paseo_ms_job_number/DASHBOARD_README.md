@@ -1,7 +1,16 @@
 # Job Number Dashboard
 
-Added to `paseo_ms_job_number` in `20.0.2.0.0`, current version `20.0.2.1.0`.
+Added to `paseo_ms_job_number` in `20.0.2.0.0`, current version `20.0.2.3.2`.
 Built for **Odoo 20**.
+
+## 2.3.0
+
+* **Status filter:** *Cancel* added; cancelled job numbers are labelled
+  *Cancel* in the job-wise summary (they were labelled *Done*).
+* **Layout:** *Income and cost per month* is below the *Job-wise summary*, in one row with *All allowed companies*;
+  the *Income and cost* section is removed.
+* **Job Numbers list:** rows with a negative balance are red.
+* **Company:** the Job Number Prefix accepts hyphens (`JB-HYM`).
 
 ## 2.2.0
 
@@ -154,7 +163,7 @@ its own currency**, never added together.
 
 ## Filters (requirement 3)
 
-Year, **Quarter**, Month, Status (In use / Done) and a Job Numbers multi-select.
+Year, **Quarter**, Month, Status (In use / Done / Cancel) and a Job Numbers multi-select.
 Month wins over quarter when both are set. Everything is remembered per user.
 
 ## How the figures are built (requirements 4 and 5)

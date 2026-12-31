@@ -52,6 +52,18 @@
         </field>
     </record>
 
+    <!-- Standard list: rows with a negative balance are shown in red. -->
+    <record id="view_account_analytic_account_list_job_number" model="ir.ui.view">
+        <field name="name">account.analytic.account.list.job.number</field>
+        <field name="model">account.analytic.account</field>
+        <field name="inherit_id" ref="analytic.view_account_analytic_account_list"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="attributes">
+                <attribute name="decoration-danger">balance &lt; 0</attribute>
+            </xpath>
+        </field>
+    </record>
+
     <!-- Base list action. The menu goes through the server action below, which
          adds the "Own Documents" restriction to the domain. -->
     <record id="action_job_number_analytic_account" model="ir.actions.act_window">

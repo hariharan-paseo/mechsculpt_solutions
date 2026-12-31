@@ -88,7 +88,7 @@ class JobNumberDashboard(models.Model):
                " + ([] if is_manager else ['|', ('user_id', '=', uid), ('create_uid', '=', uid)])",
         help="Leave empty to include every job number of the company.")
     state_filter = fields.Selection(
-        [('all', 'All'), ('draft', 'In use'), ('done', 'Done')],
+        [('all', 'All'), ('draft', 'In use'), ('done', 'Done'), ('cancel', 'Cancel')],
         string="Status", required=True, default='all')
 
     date_from = fields.Date(compute='_compute_dates')
@@ -124,7 +124,6 @@ class JobNumberDashboard(models.Model):
     kpi_cost_split = fields.Char(compute='_compute_dashboard')
     trend_label = fields.Char(compute='_compute_dashboard')
 
-    html_breakdown = fields.Html(compute='_compute_dashboard', sanitize=False)
     html_trend = fields.Html(compute='_compute_dashboard', sanitize=False)
     html_jobs = fields.Html(compute='_compute_dashboard', sanitize=False)
     html_companies = fields.Html(compute='_compute_dashboard', sanitize=False)
@@ -400,7 +399,6 @@ class JobNumberDashboard(models.Model):
         for key in ('kpi_income', 'kpi_cost', 'kpi_margin', 'kpi_invoiced', 'kpi_bills',
                     'kpi_expense', 'kpi_labour', 'kpi_sale_order', 'kpi_purchase_order'):
             vals[key] = round(vals[key])
-        vals['html_breakdown'] = self._render_breakdown(vals)
         vals['html_trend'] = self._render_trend(jobs)
         vals['html_jobs'] = self._render_jobs(rows)
         vals['html_companies'], vals['show_companies'] = self._render_companies()
@@ -457,30 +455,6 @@ class JobNumberDashboard(models.Model):
     def _empty(self, text, icon='inbox'):
         return Markup('<div class="o_jnd_empty"><i class="oi" data-icon="%s"></i><span>%s</span></div>') % (
             icon, text)
-
-    def _render_breakdown(self, v):
-        """Income on the left, the three cost components on the right."""
-        groups = [
-            (self.env._("Income"), 'in', [
-                (self.env._("Customer Invoices"), v['kpi_invoiced'], v['kpi_invoice_count']),
-            ]),
-            (self.env._("Cost"), 'out', [
-                (self.env._("Vendor Bills"), v['kpi_bills'], v['kpi_bill_count']),
-                (self.env._("Expenses"), v['kpi_expense'], v['kpi_expense_count']),
-                (self.env._("Employee Cost"), v['kpi_labour'], 0),
-            ]),
-        ]
-        top = max([abs(a) for _t, _k, items in groups for _l, a, _c in items] + [1.0])
-        blocks = []
-        for title, kind, items in groups:
-            bars = Markup('').join(Markup(
-                '<div class="o_jnd_bar"><span class="o_jnd_bar_label" title="%s">%s</span>'
-                '<span class="o_jnd_bar_track"><i class="o_jnd_bar_fill o_jnd_%s" style="width:%.1f%%"></i></span>'
-                '<span class="o_jnd_bar_value">%s</span></div>') % (
-                label, label, kind, min(100.0, abs(amount) / top * 100.0), self._money(amount, compact=True))
-                for label, amount, _count in items)
-            blocks.append(Markup('<div class="o_jnd_bargroup"><h5>%s</h5>%s</div>') % (title, bars))
-        return Markup('').join(blocks)
 
     def _render_trend(self, jobs):
         """Income vs cost per month over the selected period (or last 12 months)."""
@@ -550,12 +524,14 @@ class JobNumberDashboard(models.Model):
     def _render_jobs(self, rows):
         if not rows:
             return self._empty(self.env._("No job number matches these filters."), 'folder_open')
+        state_labels = dict(self.env['account.analytic.account']._fields['state']
+                            ._description_selection(self.env))
         body = []
         for r in rows[:40]:
             job, margin = r['job'], r['margin']
             state = Markup('<span class="o_jnd_tag o_jnd_tag_%s">%s</span>') % (
                 job.state or 'draft',
-                self.env._("In use") if job.state == 'draft' else self.env._("Done"))
+                state_labels.get(job.state or 'draft', ''))
             body.append(Markup(
                 '<tr class="%s"><td><a class="o_jnd_job_link" href="/odoo/account.analytic.account/%d" '
                 'title="%s"><b>%s</b></a>%s<div class="text-muted small">%s</div></td>'
@@ -577,10 +553,10 @@ class JobNumberDashboard(models.Model):
                 "Showing 40 of %(total)s job numbers: loss-making ones first, then by "
                 "income. Use the Job Numbers filter above to narrow the list.", total=len(rows))
         return Markup(
-            '<table class="o_jnd_table"><thead><tr><th>%s</th><th>%s</th>'
+            '<div class="o_jnd_table_scroll"><table class="o_jnd_table"><thead><tr><th>%s</th><th>%s</th>'
             '<th class="text-center">%s</th><th class="text-end">%s</th><th class="text-end">%s</th>'
             '<th class="text-end">%s</th><th class="text-end">%s</th></tr></thead>'
-            '<tbody>%s</tbody></table>%s') % (
+            '<tbody>%s</tbody></table></div>%s') % (
             self.env._("Job Number"), self.env._("Responsible"), self.env._("Documents"),
             self.env._("Income"), self.env._("Cost"), self.env._("Gross Margin"),
             self.env._("Margin %"), Markup('').join(body), more)
@@ -619,10 +595,10 @@ class JobNumberDashboard(models.Model):
                 'neg' if margin < 0 else 'pos',
                 self._money(margin, company.currency_id)))
         html = Markup(
-            '<table class="o_jnd_table"><thead><tr><th>%s</th><th class="text-center">%s</th>'
+            '<div class="o_jnd_table_scroll"><table class="o_jnd_table"><thead><tr><th>%s</th><th class="text-center">%s</th>'
             '<th class="text-center">%s</th><th class="text-end">%s</th>'
             '<th class="text-end">%s</th><th class="text-end">%s</th></tr></thead><tbody>%s</tbody>'
-            '</table><div class="o_jnd_note">%s</div>') % (
+            '</table></div><div class="o_jnd_note">%s</div>') % (
             self.env._("Company"), self.env._("Currency"), self.env._("Job Numbers"),
             self.env._("Income"), self.env._("Cost"), self.env._("Gross Margin"),
             Markup('').join(rows),

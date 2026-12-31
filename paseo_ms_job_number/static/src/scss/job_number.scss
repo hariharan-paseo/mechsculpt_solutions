@@ -141,12 +141,6 @@ $jn-red: #d9480f;     // negative margin
 .o_jnd_kpi.o_jnd_kpi_blue   { --jnd-a: #{$jn-brand-grey};              --jnd-b: #{darken($jn-brand-grey, 12%)}; }
 
 // Cards
-.o_jnd_grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
-    gap: 16px;
-    @media (max-width: 768px) { grid-template-columns: 1fr; }
-}
 .o_jnd_card {
     @extend %jn-surface;
     border-top: 3px solid $jn-brand-blue;
@@ -176,7 +170,10 @@ $jn-red: #d9480f;     // negative margin
 // Document tiles - two labelled groups:
 //   Booked (income green / cost orange) and Commitments (blue).
 // Label and icon share one row, so a long label can never run under the icon.
-.o_jnd_docs_group + .o_jnd_docs_group { margin-top: 14px; }
+.o_jnd_docs_row {
+    display: grid; gap: 14px 20px;
+    @media (min-width: 1200px) { grid-template-columns: 4fr 3fr; }
+}
 .o_jnd_docs_title {
     display: flex; align-items: center; gap: 6px; margin-bottom: 8px;
     font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
@@ -187,7 +184,7 @@ $jn-red: #d9480f;     // negative margin
 .o_jnd_docs_title_commit .oi { color: $jn-brand-blue; }
 .o_jnd_docs {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
     gap: 10px;
 }
 button.o_jnd_doc {
@@ -237,29 +234,6 @@ button.o_jnd_doc:has(.o_jnd_doc_empty_mark) {
     &:hover { opacity: .85; }
 }
 
-// Horizontal bars (income / cost breakdown)
-.o_jnd_bargroup {
-    + .o_jnd_bargroup { margin-top: 14px; }
-    h5 {
-        font-size: .75rem; text-transform: uppercase; letter-spacing: .05em;
-        color: var(--bs-secondary-color, #6c757d); margin: 0 0 6px;
-    }
-}
-.o_jnd_bar {
-    display: grid;
-    grid-template-columns: minmax(110px, 1.1fr) 3fr minmax(90px, auto);
-    align-items: center; gap: 10px; padding: 3px 0; font-size: .875rem;
-}
-.o_jnd_bar_label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.o_jnd_bar_track {
-    position: relative; height: 14px; border-radius: 7px;
-    background: var(--bs-tertiary-bg, #eef0f3); overflow: hidden;
-}
-.o_jnd_bar_fill { display: block; height: 100%; border-radius: 7px; }
-.o_jnd_bar_fill.o_jnd_in { background: $jn-green; }
-.o_jnd_bar_fill.o_jnd_out { background: $jn-brand-orange; }
-.o_jnd_bar_value { text-align: right; font-weight: 600; white-space: nowrap; }
-
 // Month columns
 .o_jnd_cols {
     display: flex; align-items: flex-end; gap: 12px;
@@ -287,7 +261,24 @@ button.o_jnd_doc:has(.o_jnd_doc_empty_mark) {
     .o_jnd_note { margin: 0; }
 }
 
+// Month chart and companies in one row (stacked below 1200px).
+.o_jnd_row {
+    display: flex; flex-direction: column; gap: 16px;
+    @media (min-width: 1200px) {
+        flex-direction: row;
+        > .o_jnd_card { flex: 11 1 0; }
+        > .o_jnd_card:first-child { flex-grow: 13; }
+        .o_jnd_cols { gap: 4px; }
+        .o_jnd_col { flex: 1 0 auto; min-width: 46px; b { font-size: .66rem; } }
+        .o_jnd_table { font-size: .8rem; }
+        .o_jnd_table th { white-space: normal; font-size: .68rem; vertical-align: bottom; }
+        .o_jnd_table th, .o_jnd_table td { padding-left: 5px; padding-right: 5px; }
+        .o_jnd_table td.text-end { white-space: nowrap; }
+    }
+}
+
 // Tables
+.o_jnd_table_scroll { overflow-x: auto; }
 .o_jnd_table {
     width: 100%; border-collapse: collapse; font-size: .875rem;
     th {
@@ -305,6 +296,7 @@ button.o_jnd_doc:has(.o_jnd_doc_empty_mark) {
     td:first-child { box-shadow: inset 3px 0 0 $jn-red; }
 }
 .o_jnd_job_link {
+    white-space: nowrap;
     color: inherit; text-decoration: none;
     &:hover { color: $jn-brand-blue; text-decoration: underline; }
 }
@@ -321,4 +313,7 @@ button.o_jnd_doc:has(.o_jnd_doc_empty_mark) {
 }
 .o_jnd_tag.o_jnd_tag_done {
     background: var(--bs-secondary-bg, #e9ecef); color: var(--bs-secondary-color, #6c757d);
+}
+.o_jnd_tag.o_jnd_tag_cancel {
+    background: color-mix(in srgb, #{$jn-red} 15%, transparent); color: $jn-red;
 }
