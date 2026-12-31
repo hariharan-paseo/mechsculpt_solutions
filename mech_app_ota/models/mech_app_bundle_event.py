@@ -26,7 +26,12 @@ class MechAppBundleEvent(models.Model):
     def _record(self, bundle, device_id, status, error=None, employee=None):
         event = self.sudo().search([('bundle_id', '=', bundle.id), ('device_id', '=', device_id),
                                     ('status', '=', status)], limit=1)
-        values = {'error': error or False}
+        # a repeat report without a message must not erase the one already saved
+        values = {'error': error} if error else {}
+        if not employee and not event.employee_id:
+            # no valid token: use the employee last seen on this device (best guess)
+            employee = self.sudo().search(
+                [('device_id', '=', device_id), ('employee_id', '!=', False)], limit=1).employee_id
         if employee:
             values['employee_id'] = employee.id
         if event:

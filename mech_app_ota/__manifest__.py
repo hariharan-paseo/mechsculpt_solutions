@@ -11,7 +11,7 @@ Native code changes still go through the stores (Mobile App Versions).
     'author': 'qnts',
     'license': 'LGPL-3',
     'category': 'Human Resources',
-    'version': '20.0.1.2.0',
+    'version': '20.0.1.2.2',
     'depends': ['jwt_provider2'],
     'data': [
         'security/ota_security.xml',

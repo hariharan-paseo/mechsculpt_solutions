@@ -102,8 +102,10 @@ class TestOta(HttpCase):
         for _i in range(2):
             self.assertEqual(self._report(bundleId=two.id, deviceId='device-1', status='rolled_back',
                                           error='crash on start').status_code, 200)
+        self._report(bundleId=two.id, deviceId='device-1', status='rolled_back')
         event = two.event_ids
-        self.assertEqual((len(event), event.report_count, two.rolled_back_count), (1, 2, 1))
+        self.assertEqual(event.error, 'crash on start')     # kept when a repeat has no message
+        self.assertEqual((len(event), event.report_count, two.rolled_back_count), (1, 3, 1))
         self.assertEqual(self._check()['bundle']['id'], one.id)          # not offered again
         self.assertEqual(self._check(device='other')['bundle']['id'], two.id)
         for _i in range(3):
@@ -114,6 +116,14 @@ class TestOta(HttpCase):
         self.assertEqual(self._report(bundleId=999999999, deviceId='d', status='applied').status_code, 404)
         self.assertEqual(self.url_open('/api/mech/app/ota/check?platform=web&build=1').status_code, 400)
         self.assertEqual(self.url_open('/api/mech/app/ota/check?platform=ios').status_code, 400)
+
+    def test_employee_from_earlier_report(self):
+        bundle = self._bundle()
+        employee = self.env['hr.employee'].create({'name': 'OTA tester'})
+        Event = self.env['mech.app.bundle.event']
+        Event._record(bundle, 'phone-1', 'downloaded', employee=employee)
+        self.assertEqual(Event._record(bundle, 'phone-1', 'applied').employee_id, employee)
+        self.assertFalse(Event._record(bundle, 'phone-2', 'applied').employee_id)
 
     def test_company_limit(self):
         company = self.env['res.company'].create({'name': 'OTA other company'})
