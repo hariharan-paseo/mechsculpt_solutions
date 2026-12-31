@@ -1,4 +1,7 @@
 """Read-only verification of Odoo 19 against Odoo 20. Nothing is changed in either database."""
+import calendar
+from datetime import date
+
 from markupsafe import Markup
 
 from odoo import _, api, fields, models
@@ -10,13 +13,14 @@ TOL = 0.05
 DOC_TYPES = [
     ('so', '1. Sales Order'), ('delivery', '2. Delivery'), ('invoice', '3. Customer Invoice'),
     ('cust_pay', '4. Customer Payment'), ('po', '5. Purchase Order'), ('receipt', '6. Receipt'),
-    ('bill', '7. Vendor Bill'), ('vend_pay', '8. Vendor Payment'),
+    ('bill', '7. Vendor Bill'), ('vend_pay', '8. Vendor Payment'), ('expense', '9. Expense'),
 ]
+MONTHS = [(str(i), calendar.month_name[i]) for i in range(1, 13)]
 RESULTS = [('match', 'Matched'), ('mismatch', 'Mismatch'),
            ('missing', 'Missing in Odoo 20'), ('extra', 'Only in Odoo 20')]
 MODELS = {'so': 'sale.order', 'po': 'purchase.order', 'delivery': 'stock.picking',
           'receipt': 'stock.picking', 'invoice': 'account.move', 'bill': 'account.move',
-          'cust_pay': 'account.payment', 'vend_pay': 'account.payment'}
+          'cust_pay': 'account.payment', 'vend_pay': 'account.payment', 'expense': 'hr.expense'}
 FLOWS = {
     'sales': dict(order='so', pick='delivery', move='invoice', pay='cust_pay',
                   types=('out_invoice', 'out_refund'), done='qty_delivered', qty='product_uom_qty'),
@@ -63,8 +67,21 @@ class MigrationCheck(models.Model):
                                         domain="[('config_id', '=', config_id)]")
     date_from = fields.Date(required=True, default=lambda s: fields.Date.today().replace(day=1))
     date_to = fields.Date(required=True, default=lambda s: fields.Date.today())
-    scope = fields.Selection([('both', 'Sales and Purchase'), ('sales', 'Sales only'),
-                              ('purchase', 'Purchase only')], required=True, default='both')
+    scope = fields.Selection([('both', 'All (Sales, Purchase, Expenses)'), ('sales', 'Sales only'),
+                              ('purchase', 'Purchase only'), ('expense', 'Expenses only')],
+                             required=True, default='both')
+    period_type = fields.Selection([('custom', 'Custom dates'), ('month', 'Month'), ('quarter', 'Quarter'),
+                                    ('year', 'Whole year')], 'Period', required=True, default='custom')
+    year = fields.Integer(required=True, default=lambda s: fields.Date.today().year)
+    month = fields.Selection(MONTHS, default=lambda s: str(fields.Date.today().month))
+    quarter = fields.Selection([('1', 'Q1'), ('2', 'Q2'), ('3', 'Q3'), ('4', 'Q4')], default='1')
+    fy_start = fields.Selection([('1', 'January (Jan - Dec)'), ('4', 'April (Apr - Mar)')], 'Year starts in',
+                                required=True, default='1')
+    breakdown = fields.Selection([('none', 'No breakdown'), ('quarter', 'Quarter wise (Q1 - Q4)'),
+                                  ('month', 'Month wise')], 'Show', required=True, default='none')
+    check_files = fields.Boolean('Check attachments', default=True)
+    check_employee = fields.Boolean('Compare employee names',
+                                    help='Leave off if employees were renamed or re-assigned in Odoo 20.')
     run_date = fields.Datetime('Last Run', readonly=True, copy=False)
     line_ids = fields.One2many('migration.check.line', 'check_id', copy=False)
     n_match = fields.Integer('Matched', readonly=True, copy=False)
@@ -79,6 +96,51 @@ class MigrationCheck(models.Model):
         for rec in self:
             rec.company_id = rec.config_id.company_id
             rec.remote_company_id = rec.config_id.remote_company_id
+
+    # ------------------------------------------------------------------ period
+    def _period_dates(self):
+        """(first day, last day) of the chosen month / quarter / year."""
+        start = int(self.fy_start or 1)
+        if self.period_type == 'month':
+            first, count = int(self.month or 1), 1
+            year = self.year
+        else:
+            count = 3 if self.period_type == 'quarter' else 12
+            offset = 3 * (int(self.quarter or 1) - 1) if self.period_type == 'quarter' else 0
+            year = self.year + (start - 1 + offset) // 12
+            first = (start - 1 + offset) % 12 + 1
+        last = first + count - 1
+        end_year, end_month = year + (last - 1) // 12, (last - 1) % 12 + 1
+        return date(year, first, 1), date(end_year, end_month, calendar.monthrange(end_year, end_month)[1])
+
+    @api.onchange('period_type', 'year', 'month', 'quarter', 'fy_start')
+    def _onchange_period(self):
+        if self.period_type != 'custom' and 1900 < self.year < 2200:
+            self.date_from, self.date_to = self._period_dates()
+
+    @api.onchange('period_type')
+    def _onchange_period_type(self):
+        if self.period_type == 'year' and self.breakdown == 'none':
+            self.breakdown = 'quarter'
+
+    def _periods_of(self, day):
+        """(quarter label, month label) of a date, following the chosen year start."""
+        day = fields.Date.to_date(day)
+        start = int(self.fy_start or 1)
+        year = day.year if day.month >= start else day.year - 1
+        label = str(year) if start == 1 else 'FY%s-%02d' % (year, (year + 1) % 100)
+        return ('%s Q%s' % (label, (day.month - start) % 12 // 3 + 1),
+                '%s-%02d %s' % (day.year, day.month, calendar.month_abbr[day.month]))
+
+    def _all_periods(self):
+        index = 0 if self.breakdown == 'quarter' else 1
+        day, out = self.date_from.replace(day=1), []
+        while day <= self.date_to:
+            label = self._periods_of(day)[index]
+            if label not in out:
+                out.append(label)
+            day = date(day.year + day.month // 12, day.month % 12 + 1, 1)
+        return out
 
     def _company_pairs(self):
         """[(Odoo 20 company, Odoo 19 company)], [Odoo 19 names without a partner]."""
@@ -116,6 +178,8 @@ class MigrationCheck(models.Model):
         cfg = self.config_id
         if cfg.state != 'connected':
             raise UserError(_('Test the connection first.'))
+        if self.period_type != 'custom':
+            self.date_from, self.date_to = self._period_dates()
         if self.date_from > self.date_to:
             raise UserError(_('The start date is after the end date.'))
         pairs, unmatched = self._company_pairs()
@@ -132,9 +196,18 @@ class MigrationCheck(models.Model):
             for flow in ('sales', 'purchase'):
                 if self.scope in ('both', flow):
                     found += self._check_flow(env, rc, maps, flow, remote.remote_id)
+            if self.scope in ('both', 'expense'):
+                found += self._check_expenses(env, rc, maps, remote.remote_id)
+            if self.check_files:
+                self._check_attachments(env, rc, found)
+            for r in found:
+                day = r.pop('period_date', None) or r['date']
+                r.pop('remote_id', None)
+                if day:
+                    r['quarter'], r['month'] = self._periods_of(day)
             rows += [dict(r, company_id=company.id) for r in found]
             sections.append(Markup('<h4 class="mt-3">%s <small class="text-muted">(Odoo 19: %s)</small></h4>')
-                            % (company.name, remote.name) + self._summary(found))
+                            % (company.name, remote.name) + self._summary(found) + self._period_summary(found))
         if unmatched:
             sections.append(Markup('<div class="alert alert-warning">Not checked, no Odoo 20 company '
                                    'with the same name: %s</div>') % ', '.join(unmatched))
@@ -182,8 +255,10 @@ class MigrationCheck(models.Model):
 
         rows, seen = [], {k: set() for k in (f['order'], f['pick'], f['move'], f['pay'])}
 
-        def add(kind, remote, rec, source, r_vals, l_vals):
-            rows.append(self._row(kind, remote, rec, source, r_vals, l_vals))
+        def add(kind, remote, rec, source, r_vals, l_vals, day=None):
+            row = self._row(kind, remote, rec, source, r_vals, l_vals)
+            row.update(remote_id=remote['id'], period_date=str(day or '')[:10])
+            rows.append(row)
             if rec:
                 seen[kind].add(rec.id)
 
@@ -199,7 +274,7 @@ class MigrationCheck(models.Model):
                 ll = rec.order_line.filtered(lambda x: not x.display_type)
                 l_vals = self._local_vals(rec, 'date_order', 'amount_total')
                 l_vals.update(lines=len(ll), qty=sum(ll.mapped(f['qty'])), done=sum(ll.mapped(f['done'])))
-            add(f['order'], o, rec, o.get('name'), r_vals, l_vals)
+            add(f['order'], o, rec, o.get('name'), r_vals, l_vals, o.get('date_order'))
 
             for p in (picks[i] for i in rids(o.get('picking_ids')) if i in picks):
                 lp = self._find(env, maps, f['pick'], p, [('name', '=', p.get('name'))])
@@ -212,9 +287,10 @@ class MigrationCheck(models.Model):
                     lv = self._local_vals(lp, 'scheduled_date')
                     lv.update(lines=len(lp.move_ids), qty=sum(lp.move_ids.mapped('product_uom_qty')),
                               done=sum(lp.move_ids.filtered(lambda x: x.state == 'done').mapped('quantity')))
-                add(f['pick'], p, lp, o.get('name'), rv, lv)
+                add(f['pick'], p, lp, o.get('name'), rv, lv, o.get('date_order'))
 
         order_of = {i: o.get('name') for o in orders for i in rids(o.get('invoice_ids'))}
+        day_of = {i: o.get('date_order') for o in orders for i in rids(o.get('invoice_ids'))}
         for m in invs.values():
             domain = [('move_type', '=', m['move_type']), ('name', '=', m.get('name'))]
             lm = self._find(env, maps, f['move'], m, domain if m.get('name') not in (False, None, '/') else None)
@@ -224,7 +300,7 @@ class MigrationCheck(models.Model):
             if lm:
                 lv = self._local_vals(lm, 'invoice_date', 'amount_total')
                 lv.update(residual=lm.amount_residual, payment=lm.payment_state or '')
-            add(f['move'], m, lm, order_of.get(m['id']), rv, lv)
+            add(f['move'], m, lm, order_of.get(m['id']), rv, lv, day_of.get(m['id']))
 
         for p in pays.values():
             # payments created by the migration keep the Odoo 19 number in the memo
@@ -233,7 +309,8 @@ class MigrationCheck(models.Model):
             lp = self._find(env, maps, f['pay'], p, domain)
             source = ', '.join(invs[i].get('name') or '' for i, s in inv_pays.items() if p['id'] in s)
             add(f['pay'], p, lp, source, self._remote_vals(p, 'date', 'amount'),
-                self._local_vals(lp, 'date', 'amount') if lp else None)
+                self._local_vals(lp, 'date', 'amount') if lp else None,
+                next((day_of.get(i) for i, s in inv_pays.items() if p['id'] in s), None))
 
         # ---------- records that exist only in Odoo 20
         local = env[model].search([('company_id', '=', company.id)] + period)
@@ -250,8 +327,120 @@ class MigrationCheck(models.Model):
         ]
         for kind, recs, date_f, amount_f in extras:
             for rec in recs.filtered(lambda x: x.id not in seen[kind]):
-                rows.append(self._row(kind, None, rec, '', None, self._local_vals(rec, date_f, amount_f)))
+                row = self._row(kind, None, rec, '', None, self._local_vals(rec, date_f, amount_f))
+                linked = all_orders.filtered(
+                    lambda o: rec in (o.picking_ids if 'picking_ids' in o._fields else rec.browse())
+                    if rec._name == 'stock.picking' else
+                    rec in o.invoice_ids if rec._name == 'account.move' else False)[:1]
+                row['period_date'] = str((linked.date_order if linked else rec[date_f]) or '')[:10]
+                rows.append(row)
         return rows
+
+    # ------------------------------------------------------------------ expenses
+    def _check_expenses(self, env, rc, maps, remote_company):
+        Expense = env['hr.expense']
+        period = [('date', '>=', str(self.date_from)), ('date', '<=', str(self.date_to))]
+        ids = rc.search('hr.expense', [('company_id', '=', remote_company)] + period)
+        remote = rc.read('hr.expense', ids, ['name', 'state', 'date', 'employee_id', 'currency_id',
+                                             'total_amount_currency', 'tax_amount_currency'])
+
+        def vals(name, state, day, employee, amount, tax, currency):
+            return {'name': name or '', 'state': state or '', 'date': str(day or '')[:10], 'partner': employee or '',
+                    'amount': amount or 0.0, 'tax': tax or 0.0, 'currency': currency or ''}
+
+        def local(rec):
+            # sudo: the employee may belong to another company
+            return vals(rec.name, rec.state, rec.date, rec.sudo().employee_id.name, rec.total_amount_currency,
+                        rec.tax_amount_currency, rec.currency_id.name)
+
+        rows, seen, later = [], set(), []
+
+        def add(e, rec):
+            r = vals(e.get('name'), e.get('state'), e.get('date'), _text(e.get('employee_id')),
+                     e.get('total_amount_currency'), e.get('tax_amount_currency'), _text(e.get('currency_id')))
+            r['skip_partner'] = not self.check_employee
+            row = self._row('expense', e, rec, '', r, local(rec) if rec else None)
+            row.update(remote_id=e['id'], period_date=r['date'])
+            rows.append(row)
+
+        for e in remote:            # first the ones linked by the migration
+            local_id = maps.get(('hr.expense', e['id']))
+            rec = Expense.browse(local_id).exists() if local_id else Expense
+            if rec:
+                seen.add(rec.id)
+                add(e, rec)
+            else:
+                later.append(e)
+        for e in later:             # then same description, date and amount, each used once
+            rec = Expense.search([('company_id', '=', env.company.id), ('name', '=', e.get('name')),
+                                  ('date', '=', e.get('date')), ('id', 'not in', list(seen))]).filtered(
+                lambda x: abs(x.total_amount_currency - (e.get('total_amount_currency') or 0)) <= TOL)[:1]
+            seen.update(rec.ids)
+            add(e, rec)
+        for rec in Expense.search([('company_id', '=', env.company.id), ('id', 'not in', list(seen))] + period):
+            row = self._row('expense', None, rec, '', None, local(rec))
+            row['period_date'] = str(rec.date or '')
+            rows.append(row)
+        return rows
+
+    # ------------------------------------------------------------------ attachments
+    def _check_attachments(self, env, rc, rows):
+        """A record with fewer files in Odoo 20 than in Odoo 19 is a mismatch."""
+        by_model = {}
+        for r in rows:
+            if r.get('remote_id') and r.get('res_id'):
+                by_model.setdefault(r['res_model'], []).append(r)
+        for model, group in by_model.items():
+            theirs, ours = {}, {}
+            ids = [r['remote_id'] for r in group]
+            for i in range(0, len(ids), 500):
+                found = rc.search('ir.attachment', [('res_model', '=', model), ('res_id', 'in', ids[i:i + 500]),
+                                                    ('type', '=', 'binary')])
+                for a in rc.read('ir.attachment', found, ['res_id']):
+                    theirs[a['res_id']] = theirs.get(a['res_id'], 0) + 1
+            for a in env['ir.attachment'].sudo().search([
+                    ('res_model', '=', model), ('res_id', 'in', [r['res_id'] for r in group]),
+                    ('res_field', '=', False), ('type', '=', 'binary')]):
+                ours[a.res_id] = ours.get(a.res_id, 0) + 1
+            for r in group:
+                r['v19_files'], r['v20_files'] = theirs.get(r['remote_id'], 0), ours.get(r['res_id'], 0)
+                if r['v20_files'] < r['v19_files']:
+                    note = _('Attachments %(a)s / %(b)s', a=r['v19_files'], b=r['v20_files'])
+                    r['note'] = '%s; %s' % (r['note'], note) if r['note'] else _('Odoo 19 / Odoo 20: ') + note
+                    r['result'] = 'mismatch'
+
+    def _period_summary(self, rows):
+        """Documents against periods, all quarters (or months) side by side."""
+        if self.breakdown == 'none' or not rows:
+            return Markup('')
+        key = 'quarter' if self.breakdown == 'quarter' else 'month'
+        periods = self._all_periods()
+        outside = any(r.get(key) not in periods for r in rows)
+        columns = periods + (['Other dates'] if outside else []) + ['Total']
+        out = Markup('<div style="overflow-x:auto"><table class="table table-sm table-bordered text-center">'
+                     '<thead class="table-light"><tr><th class="text-start">Document</th>%s</tr></thead><tbody>') % (
+            Markup('').join(Markup('<th>%s</th>') % c for c in columns))
+        for kind, label in DOC_TYPES:
+            sub = [r for r in rows if r['doc_type'] == kind]
+            if not sub:
+                continue
+            out += Markup('<tr><td class="text-start">%s</td>') % label
+            for column in columns:
+                part = sub if column == 'Total' else [
+                    r for r in sub if (r.get(key) == column if column != 'Other dates' else r.get(key) not in periods)]
+                if not part:
+                    out += Markup('<td class="text-muted">-</td>')
+                    continue
+                bad = sum(r['result'] != 'match' for r in part)
+                out += Markup('<td class="%s"><b>%s / %s</b><br/><small>%s / %s</small><br/><small>%s</small></td>') % (
+                    'table-warning' if bad else 'table-success',
+                    sum(r['result'] != 'extra' for r in part), sum(r['result'] != 'missing' for r in part),
+                    '{:,.2f}'.format(sum(r.get('v19_amount', 0.0) for r in part)),
+                    '{:,.2f}'.format(sum(r.get('v20_amount', 0.0) for r in part)),
+                    _('%s to check', bad) if bad else _('matched'))
+            out += Markup('</tr>')
+        return out + Markup('</tbody></table></div><p class="text-muted">Each cell: count in Odoo 19 / Odoo 20, '
+                            'then amount in Odoo 19 / Odoo 20.</p>')
 
     def _remote_payments(self, rc, invs):
         """{odoo19 invoice id: set of odoo19 payment ids}."""
@@ -322,7 +511,7 @@ class MigrationCheck(models.Model):
         if norm(r['state']) != norm(l['state']):
             notes.append(_('Status %(a)s / %(b)s', a=r['state'], b=l['state']))
         for key, label in (('amount', _('Amount')), ('residual', _('Open balance')), ('lines', _('Line count')),
-                           ('qty', _('Quantity')), ('done', _('Delivered / received / done qty'))):
+                           ('tax', _('Tax amount')), ('qty', _('Quantity')), ('done', _('Delivered / received / done qty'))):
             if key in r and abs((r[key] or 0) - (l.get(key) or 0)) > TOL:
                 notes.append(_('%(k)s %(a)s / %(b)s', k=label, a=round(r[key], 2), b=round(l.get(key) or 0, 2)))
         if 'payment' in r and norm(r['payment']) != norm(l.get('payment')):
@@ -331,7 +520,7 @@ class MigrationCheck(models.Model):
             notes.append(_('Date %(a)s / %(b)s', a=r['date'], b=l['date']))
         if r.get('currency') and r['currency'] != l.get('currency'):
             notes.append(_('Currency %(a)s / %(b)s', a=r['currency'], b=l.get('currency')))
-        if r['partner'] and r['partner'].strip().lower() != l['partner'].strip().lower():
+        if not r.get('skip_partner') and r['partner'] and r['partner'].strip().lower() != l['partner'].strip().lower():
             notes.append(_('Partner %(a)s / %(b)s', a=r['partner'], b=l['partner']))
         return dict(row, result='mismatch' if notes else 'match',
                     note=(_('Odoo 19 / Odoo 20: ') + '; '.join(notes)) if notes else '')
@@ -356,7 +545,7 @@ class MigrationCheck(models.Model):
             out += Markup('').join(Markup('<td>%s</td>') % c for c in cells) + Markup('</tr>')
         out += Markup('</tbody></table>')
         if not rows:
-            return Markup('<p>No orders found in this date range.</p>')
+            return Markup('<p>No records found in this date range.</p>')
         return out + Markup('<p class="text-muted">Amounts are in document currencies and are added as they are.</p>')
 
     # ------------------------------------------------------------------ buttons
@@ -406,6 +595,10 @@ class MigrationCheckLine(models.Model):
     v19_qty = fields.Float('19 Qty', readonly=True)
     v20_qty = fields.Float('20 Qty', readonly=True)
     note = fields.Char('What differs', readonly=True)
+    quarter = fields.Char(readonly=True, index=True)
+    month = fields.Char(readonly=True, index=True)
+    v19_files = fields.Integer('19 Files', readonly=True)
+    v20_files = fields.Integer('20 Files', readonly=True)
     res_model = fields.Char(readonly=True)
     res_id = fields.Integer(readonly=True)
 

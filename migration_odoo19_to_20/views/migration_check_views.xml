@@ -8,6 +8,8 @@
                   decoration-warning="result == 'mismatch'" decoration-danger="result == 'missing'"
                   decoration-info="result == 'extra'">
                 <field name="company_id"/>
+                <field name="quarter" optional="show"/>
+                <field name="month" optional="hide"/>
                 <field name="doc_type"/>
                 <field name="source"/>
                 <field name="partner" optional="show"/>
@@ -21,6 +23,8 @@
                 <field name="v19_amount" sum="Total 19"/>
                 <field name="v20_amount" sum="Total 20"/>
                 <field name="difference" sum="Difference"/>
+                <field name="v19_files" optional="show"/>
+                <field name="v20_files" optional="show"/>
                 <field name="result" widget="badge" decoration-success="result == 'match'"
                        decoration-warning="result == 'mismatch'" decoration-danger="result == 'missing'"
                        decoration-info="result == 'extra'"/>
@@ -45,10 +49,13 @@
                 <filter name="problems" string="Problems only" domain="[('result', '!=', 'match')]"/>
                 <filter name="matched" string="Matched" domain="[('result', '=', 'match')]"/>
                 <separator/>
+                <filter name="expenses" string="Expenses" domain="[('doc_type', '=', 'expense')]"/>
                 <filter name="sales" string="Sales" domain="[('doc_type', 'in', ['so', 'delivery', 'invoice', 'cust_pay'])]"/>
                 <filter name="purchase" string="Purchase" domain="[('doc_type', 'in', ['po', 'receipt', 'bill', 'vend_pay'])]"/>
                 <group>
                     <filter name="group_company" string="Company" context="{'group_by': 'company_id'}"/>
+                    <filter name="group_quarter" string="Quarter" context="{'group_by': 'quarter'}"/>
+                    <filter name="group_month" string="Month" context="{'group_by': 'month'}"/>
                     <filter name="group_type" string="Document" context="{'group_by': 'doc_type'}"/>
                     <filter name="group_result" string="Result" context="{'group_by': 'result'}"/>
                     <filter name="group_partner" string="Partner" context="{'group_by': 'partner'}"/>
@@ -108,10 +115,19 @@
                             <field name="remote_company_id" invisible="all_companies" required="not all_companies"
                                    options="{'no_create': True}"/>
                             <field name="scope"/>
+                            <field name="check_files"/>
+                            <field name="check_employee" invisible="scope not in ('both', 'expense')"/>
                         </group>
                         <group>
-                            <field name="date_from"/>
-                            <field name="date_to"/>
+                            <field name="period_type"/>
+                            <field name="fy_start"/>
+                            <field name="year" options="{'format': false}" invisible="period_type == 'custom'"/>
+                            <field name="month" invisible="period_type != 'month'" required="period_type == 'month'"/>
+                            <field name="quarter" widget="radio" options="{'horizontal': true}"
+                                   invisible="period_type != 'quarter'" required="period_type == 'quarter'"/>
+                            <field name="date_from" readonly="period_type != 'custom'" force_save="1"/>
+                            <field name="date_to" readonly="period_type != 'custom'" force_save="1"/>
+                            <field name="breakdown"/>
                             <field name="run_date" invisible="not run_date"/>
                             <field name="match_rate" widget="progressbar" invisible="not run_date"/>
                         </group>
