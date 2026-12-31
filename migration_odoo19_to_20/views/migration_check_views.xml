@@ -89,6 +89,9 @@
             <form>
                 <header>
                     <button name="action_run" type="object" string="Run Check" class="btn-primary"/>
+                    <button name="action_fix" type="object" string="Fix Status &amp; Tax" class="btn-warning"
+                            invisible="not run_date or not n_mismatch"
+                            confirm="Change status and tax of existing Odoo 20 records to match Odoo 19? Nothing new is created. Posted / paid expenses get the status only, without a journal entry. Take a backup first."/>
                     <button name="action_view_all" type="object" string="View All Lines" invisible="not run_date"/>
                 </header>
                 <sheet>
@@ -133,6 +136,9 @@
                         </group>
                     </group>
                     <field name="summary" nolabel="1" readonly="1"/>
+                    <group string="Result of the last fix" invisible="not fix_log">
+                        <field name="fix_log" nolabel="1" colspan="2"/>
+                    </group>
                 </sheet>
             </form>
         </field>

@@ -90,6 +90,7 @@ class MigrationCheck(models.Model):
     n_extra = fields.Integer('Only in 20', readonly=True, copy=False)
     match_rate = fields.Float('Match %', readonly=True, copy=False)
     summary = fields.Html(readonly=True, copy=False, sanitize=False)
+    fix_log = fields.Text('Last Fix', readonly=True, copy=False)
 
     @api.depends('config_id')
     def _compute_companies(self):
@@ -202,7 +203,6 @@ class MigrationCheck(models.Model):
                 self._check_attachments(env, rc, found)
             for r in found:
                 day = r.pop('period_date', None) or r['date']
-                r.pop('remote_id', None)
                 if day:
                     r['quarter'], r['month'] = self._periods_of(day)
             rows += [dict(r, company_id=company.id) for r in found]
@@ -548,6 +548,197 @@ class MigrationCheck(models.Model):
             return Markup('<p>No records found in this date range.</p>')
         return out + Markup('<p class="text-muted">Amounts are in document currencies and are added as they are.</p>')
 
+    # ------------------------------------------------------------------ fix
+    def action_fix(self):
+        """Make status and tax of EXISTING Odoo 20 records equal to Odoo 19. Nothing is created."""
+        self.ensure_one()
+        cfg = self.config_id
+        todo = self.line_ids.filtered(lambda x: x.result == 'mismatch' and x.res_id and x.remote_id)
+        if not todo:
+            raise UserError(_('Nothing to fix. Click "Run Check" first.'))
+        configs = self.env['migration.config'].search([('url', '=', cfg.url), ('database', '=', cfg.database)])
+        maps = {(m.remote_model, m.remote_id): m.local_id
+                for m in self.env['migration.map'].sudo().search([('config_id', 'in', configs.ids)])}
+        pairs, _unmatched = self._company_pairs()
+        done, problems = [], []
+        for company, remote in pairs:
+            env = self.with_context(allowed_company_ids=[company.id], active_test=False,
+                                    tracking_disable=True, mail_notrack=True).env
+            rc = RemoteClient(cfg.url, cfg.database, cfg.api_key, remote.remote_id)
+            for line in todo.filtered(lambda x: x.company_id == company):
+                rec = env[line.res_model].browse(line.res_id).exists()
+                if not rec:
+                    continue
+                label = '%s (%s)' % (line.v20_name, company.name)
+                try:
+                    with env.cr.savepoint():
+                        changed, issues = self._fix_record(env, rc, maps, line.remote_id, rec)
+                except Exception as exc:  # noqa
+                    changed, issues = [], [str(exc)]
+                    env.invalidate_all()
+                done += ['%s: %s' % (label, c) for c in changed]
+                problems += ['%s: %s' % (label, i) for i in issues]
+        self.action_run()
+        text = [_('%s change(s) made.', len(done))] + done[:300]
+        if problems:
+            text += ['', _('%s item(s) not changed:', len(problems))] + problems[:300]
+        self.fix_log = '\n'.join(text)
+        return True
+
+    def _local_taxes(self, env, rc, maps, ids):
+        """The existing Odoo 20 taxes for these Odoo 19 taxes, or None. Taxes are never created here."""
+        out = env['account.tax']
+        for data in rc.read('account.tax', ids, ['name', 'type_tax_use', 'amount', 'amount_type']):
+            tax = out.browse(maps.get(('account.tax', data['id']))).exists()
+            if tax.company_id != env.company:
+                tax = out.search([('company_id', '=', env.company.id), ('name', '=ilike', data['name']),
+                                  ('type_tax_use', '=', data['type_tax_use']),
+                                  ('amount_type', '=', data['amount_type']), ('amount', '=', data['amount'])], limit=1)
+            if not tax:
+                return None
+            out |= tax
+        return out if len(out) == len(set(ids)) else None
+
+    def _set_sql(self, records, **values):
+        """Write a status as history: no procurement, stock move or journal entry is triggered."""
+        if not records:
+            return
+        records.env.flush_all()
+        columns = ', '.join('%s=%%s' % name for name in values)
+        records.env.cr.execute('UPDATE %s SET %s WHERE id IN %%s' % (records._table, columns),
+                               [*values.values(), tuple(records.ids)])
+        records.env.invalidate_all()
+
+    def _fix_record(self, env, rc, maps, remote_id, rec):
+        fields_of = {
+            'hr.expense': ['state', 'tax_ids'],
+            'sale.order': ['state', 'order_line'], 'purchase.order': ['state', 'order_line'],
+            'stock.picking': ['state', 'move_ids'],
+            'account.move': ['state', 'invoice_line_ids', 'payment_state'],
+            'account.payment': ['state'],
+        }
+        data = rc.read(rec._name, [remote_id], fields_of[rec._name])
+        if not data:
+            return [], [_('not found in Odoo 19')]
+        data = data[0]
+        state = data.get('state')
+        if rec._name == 'hr.expense':
+            return self._fix_expense(env, rc, maps, data, rec.sudo())
+        if rec._name in ('sale.order', 'purchase.order'):
+            return self._fix_order(env, rc, maps, data, rec)
+        if rec._name == 'stock.picking':
+            return self._fix_picking(rc, data, rec)
+        if rec._name == 'account.move':
+            return self._fix_move(env, rc, maps, data, rec)
+        if SAME.get(state, state) != SAME.get(rec.state, rec.state):
+            return [], [_('payment status %(a)s / %(b)s: check this payment by hand', a=state, b=rec.state)]
+        return [], []
+
+    def _fix_expense(self, env, rc, maps, data, rec):
+        changed, issues = [], []
+        want = self._local_taxes(env, rc, maps, data.get('tax_ids') or [])
+        if want is None:
+            issues.append(_('tax does not exist in Odoo 20; run "Migrate Taxes" first'))
+        elif set(rec.tax_ids.ids) != set(want.ids):
+            if rec.account_move_id:
+                issues.append(_('already has a journal entry, tax not changed'))
+            else:
+                old = ', '.join(rec.tax_ids.mapped('name')) or _('no tax')
+                rec.write({'tax_ids': [(6, 0, want.ids)]})
+                changed.append(_('tax %(a)s -> %(b)s', a=old, b=', '.join(want.mapped('name')) or _('no tax')))
+        state = data.get('state')
+        if SAME.get(state, state) != SAME.get(rec.state, rec.state):
+            approval = {'draft': None, 'submitted': 'submitted', 'approved': 'approved', 'refused': 'refused',
+                        'posted': 'approved', 'in_payment': 'approved', 'paid': 'approved'}
+            if rec.account_move_id:
+                issues.append(_('status follows its journal entry, not changed'))
+            elif state not in approval or state not in dict(rec._fields['state'].selection):
+                issues.append(_('status %s is not available in Odoo 20', state))
+            else:
+                old = rec.state
+                self._set_sql(rec, state=state, approval_state=approval[state])
+                extra = _(' (status only, no journal entry)') if state in ('posted', 'in_payment', 'paid') else ''
+                changed.append(_('status %(a)s -> %(b)s', a=old, b=state) + extra)
+        return changed, issues
+
+    def _fix_line_taxes(self, env, rc, maps, model, remote_ids, lines, locked):
+        changed, issues = [], []
+        data = sorted(rc.read(model, remote_ids, ['sequence', 'tax_ids', 'display_type']),
+                      key=lambda x: (x.get('sequence') or 0, x['id']))
+        data = [d for d in data if d.get('display_type') in (False, None, 'product')]
+        lines = lines.filtered(lambda x: not x.display_type or x.display_type == 'product').sorted(
+            lambda x: (x.sequence, x.id))
+        for index, source in enumerate(data):
+            line = lines.browse(maps.get((model, source['id']))) & lines
+            if not line and len(data) == len(lines):
+                line = lines[index]
+            if not line:
+                issues.append(_('a line could not be matched, tax not checked'))
+                continue
+            want = self._local_taxes(env, rc, maps, source.get('tax_ids') or [])
+            if want is None:
+                issues.append(_('tax does not exist in Odoo 20; run "Migrate Taxes" first'))
+            elif set(line.tax_ids.ids) != set(want.ids):
+                if locked:
+                    issues.append(_('tax differs but the entry is posted, not changed'))
+                else:
+                    line.write({'tax_ids': [(6, 0, want.ids)]})
+                    changed.append(_('line tax set to %s', ', '.join(want.mapped('name')) or _('no tax')))
+        return changed, issues
+
+    def _fix_order(self, env, rc, maps, data, rec):
+        changed, issues = self._fix_line_taxes(env, rc, maps, rec._name + '.line', rids(data.get('order_line')),
+                                               rec.order_line, False)
+        state = data.get('state')
+        if state != rec.state and state in dict(rec._fields['state'].selection):
+            old = rec.state
+            self._set_sql(rec, state=state)
+            changed.append(_('status %(a)s -> %(b)s', a=old, b=state))
+        return changed, issues
+
+    def _fix_picking(self, rc, data, rec):
+        state = data.get('state')
+        if state == rec.state:
+            return [], []
+        if rec.state == 'done':
+            return [], [_('is done in Odoo 20 but %s in Odoo 19, not reversed', state)]
+        old, moves = rec.state, rec.move_ids
+        if state == 'done':
+            source = rc.read('stock.move', rids(data.get('move_ids')), ['product_uom_qty', 'quantity'])
+            full = all(abs((m.get('product_uom_qty') or 0) - (m.get('quantity') or 0)) <= TOL for m in source)
+            if not full:
+                return [], [_('was delivered / received only in part in Odoo 19, check by hand')]
+            for move in moves:
+                self._set_sql(move, state='done', quantity=move.product_uom_qty, picked=True)
+        else:
+            self._set_sql(moves, state=state)
+        self._set_sql(rec, state=state)
+        return [_('status %(a)s -> %(b)s (no stock impact)', a=old, b=state)], []
+
+    def _fix_move(self, env, rc, maps, data, rec):
+        state = data.get('state')
+        changed, issues = self._fix_line_taxes(env, rc, maps, 'account.move.line', rids(data.get('invoice_line_ids')),
+                                               rec.invoice_line_ids, rec.state != 'draft')
+        if state != rec.state:
+            if state == 'posted' and rec.state == 'draft':
+                try:
+                    with env.cr.savepoint():
+                        rec.action_post()
+                    changed.append(_('posted'))
+                except Exception as exc:  # noqa
+                    env.invalidate_all()
+                    issues.append(_('could not be posted: %s', exc))
+            elif state == 'cancel' and rec.state == 'draft':
+                rec.button_cancel()
+                changed.append(_('cancelled'))
+            else:
+                issues.append(_('status %(a)s / %(b)s, not reversed', a=state, b=rec.state))
+        paid, ours = data.get('payment_state'), rec.payment_state
+        if rec.state == 'posted' and SAME.get(paid, paid) != SAME.get(ours, ours):
+            issues.append(_('payment status %(a)s / %(b)s: run the Sales / Purchase job to add the payment',
+                            a=paid, b=ours))
+        return changed, issues
+
     # ------------------------------------------------------------------ buttons
     def _open_lines(self, result=None):
         self.ensure_one()
@@ -595,6 +786,7 @@ class MigrationCheckLine(models.Model):
     v19_qty = fields.Float('19 Qty', readonly=True)
     v20_qty = fields.Float('20 Qty', readonly=True)
     note = fields.Char('What differs', readonly=True)
+    remote_id = fields.Integer(readonly=True)
     quarter = fields.Char(readonly=True, index=True)
     month = fields.Char(readonly=True, index=True)
     v19_files = fields.Integer('19 Files', readonly=True)
