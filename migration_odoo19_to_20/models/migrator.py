@@ -642,17 +642,27 @@ class Migrator:
     #     return self._memo(('user', remote_id), f)
 
     def pricelist(self, remote_id):
+        """Map pricelist by name + currency for this company. Name-only match can pick an
+        INR list while the Odoo 19 order is SGD (multi-company shared names)."""
         def f():
             d = self.rc.read_one('product.pricelist', remote_id, ['name', 'currency_id'])
             P = self.env['product.pricelist'].with_context(active_test=False)
-            p = P.search([('name', '=', d['name']), ('company_id', 'in', [False, self.company.id])], limit=1)
-            if p:
-                return p
+            currency = self.currency(rid(d['currency_id'])) if rid(d.get('currency_id')) else False
+            domain = [('name', '=', d['name']), ('company_id', 'in', [False, self.company.id])]
+            candidates = P.search(domain)
+            # Prefer same currency
+            if currency:
+                same_cur = candidates.filtered(lambda p: p.currency_id == currency)
+                if same_cur:
+                    return same_cur[0]
+            elif candidates:
+                return candidates[0]
+            # Create company-specific list with the source currency
             vals = {'name': d['name'], 'company_id': self.company.id}
-            if d.get('currency_id'):
-                vals['currency_id'] = self.currency(rid(d['currency_id'])).id
+            if currency:
+                vals['currency_id'] = currency.id
             p = P.create(vals)
-            self._note(_('Pricelist created: %s (prices rules not copied)', p.name))
+            self._note(_('Pricelist created: %s (%s)', p.name, currency.name if currency else 'default'))
             return p
         return self._memo(('pricelist', remote_id), f)
 
@@ -1484,6 +1494,27 @@ class Migrator:
             new_order = True
         line_map = {l['id']: self._mapped('sale.order.line', l['id']) for l in rlines}
         self._fill_header(order, so.get('x_studio_job_number'), order.order_line)
+        # Fix currency on re-run when a wrong pricelist left INR on an SGD order (or similar).
+        if rid(so.get('currency_id')):
+            src_cur = self.currency(rid(so['currency_id']))
+            if src_cur and order.currency_id != src_cur:
+                try:
+                    with self.env.cr.savepoint():
+                        fix = {'currency_id': src_cur.id}
+                        if 'pricelist_id' in order._fields and order.pricelist_id \
+                                and order.pricelist_id.currency_id != src_cur:
+                            P = self.env['product.pricelist'].with_context(active_test=False)
+                            alt = P.search([
+                                ('currency_id', '=', src_cur.id),
+                                ('company_id', 'in', [False, self.company.id]),
+                            ], limit=1)
+                            if alt:
+                                fix['pricelist_id'] = alt.id
+                        order.write(fix)
+                        self.created += 1
+                        self._note(_('SO %s currency corrected to %s', order.name, src_cur.name))
+                except Exception as exc:  # noqa
+                    self._warn(_('Could not fix currency on SO %s: %s', order.name, exc))
         if not new_order:
             try:
                 with self.env.cr.savepoint():
@@ -1522,10 +1553,29 @@ class Migrator:
             vals['user_id'] = self.user(rid(so['user_id'])).id
         if rid(so.get('payment_term_id')):
             vals['payment_term_id'] = self.payment_term(rid(so['payment_term_id'])).id
-        if rid(so.get('pricelist_id')) and 'pricelist_id' in self.env['sale.order']._fields:
-            vals['pricelist_id'] = self.pricelist(rid(so['pricelist_id'])).id
+        source_currency = False
         if rid(so.get('currency_id')):
-            vals['currency_id'] = self.currency(rid(so['currency_id'])).id
+            source_currency = self.currency(rid(so['currency_id']))
+            vals['currency_id'] = source_currency.id
+        if rid(so.get('pricelist_id')) and 'pricelist_id' in self.env['sale.order']._fields:
+            pl = self.pricelist(rid(so['pricelist_id']))
+            vals['pricelist_id'] = pl.id
+            # If mapped pricelist currency still differs, prefer a list in the SO currency.
+            if source_currency and pl.currency_id != source_currency:
+                P = self.env['product.pricelist'].with_context(active_test=False)
+                alt = P.search([
+                    ('currency_id', '=', source_currency.id),
+                    ('company_id', 'in', [False, self.company.id]),
+                ], limit=1)
+                if alt:
+                    vals['pricelist_id'] = alt.id
+                    self._note(_('Pricelist %(a)s has %(c1)s; using %(b)s (%(c2)s) for SO %(n)s',
+                                 a=pl.name, c1=pl.currency_id.name, b=alt.name,
+                                 c2=source_currency.name, n=so.get('name')))
+                else:
+                    self._warn(_('SO %(n)s: pricelist %(p)s is %(c1)s but order is %(c2)s',
+                                 n=so.get('name'), p=pl.name,
+                                 c1=pl.currency_id.name, c2=source_currency.name))
         wh = self.warehouse(rid(so.get('warehouse_id')))
         if wh:
             vals['warehouse_id'] = wh.id
@@ -1543,6 +1593,11 @@ class Migrator:
         write = {'state': so['state']}
         if so.get('locked') is not None and 'locked' in order._fields:
             write['locked'] = so['locked']
+        # Force source currency again: pricelist related/compute can overwrite on create.
+        if source_currency and order.currency_id != source_currency:
+            write['currency_id'] = source_currency.id
+            self._note(_('SO %s currency forced to %s (was %s)',
+                         order.name, source_currency.name, order.currency_id.name))
         order.write(write)
         self.created += 1
         self._note(_('Sale order created %(n)s (state %(s)s)', n=order.name, s=order.state))
