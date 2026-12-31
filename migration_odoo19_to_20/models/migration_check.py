@@ -520,8 +520,13 @@ class MigrationCheck(models.Model):
             notes.append(_('Date %(a)s / %(b)s', a=r['date'], b=l['date']))
         if r.get('currency') and r['currency'] != l.get('currency'):
             notes.append(_('Currency %(a)s / %(b)s', a=r['currency'], b=l.get('currency')))
-        if not r.get('skip_partner') and r['partner'] and r['partner'].strip().lower() != l['partner'].strip().lower():
-            notes.append(_('Partner %(a)s / %(b)s', a=r['partner'], b=l['partner']))
+        if not r.get('skip_partner') and r['partner'] and l.get('partner'):
+            a = r['partner'].strip().lower()
+            b = l['partner'].strip().lower()
+            # Delivery/receipt: treat as match when one name contains the other
+            # (child delivery address vs commercial partner naming differences).
+            if a != b and a not in b and b not in a:
+                notes.append(_('Partner %(a)s / %(b)s', a=r['partner'], b=l['partner']))
         return dict(row, result='mismatch' if notes else 'match',
                     note=(_('Odoo 19 / Odoo 20: ') + '; '.join(notes)) if notes else '')
 

@@ -7,7 +7,7 @@ import base64
 import hashlib
 import logging
 from dateutil.relativedelta import relativedelta
-from odoo import _
+from odoo import _, fields
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import float_compare
 
@@ -44,7 +44,8 @@ MOVE_READ = ['name', 'description_picking', 'product_id', 'product_uom_qty', 'qu
              'state', 'sale_line_id', 'date']
 INV_READ = ['name', 'move_type', 'state', 'partner_id', 'invoice_date', 'invoice_date_due', 'date', 'ref',
             'payment_reference', 'invoice_origin', 'invoice_payment_term_id', 'journal_id', 'currency_id',
-            'invoice_user_id', 'narration', 'invoice_line_ids', 'payment_state', 'amount_total', 'x_studio_job_number']
+            'invoice_user_id', 'narration', 'invoice_line_ids', 'payment_state', 'amount_total',
+            'amount_residual', 'matched_payment_ids', 'x_studio_job_number']
 AML_READ = ['sequence', 'display_type', 'name', 'product_id', 'quantity', 'price_unit', 'discount',
             'tax_ids', 'product_uom_id', 'account_id', 'sale_line_ids']
 PAY_READ = ['name', 'amount', 'date', 'payment_type', 'partner_type', 'partner_id', 'journal_id',
@@ -1583,10 +1584,17 @@ class Migrator:
         vals['order_line'] = [(0, 0, self._sol_vals(l)) for l in rlines]
         vals.update(self._header_vals('sale.order', so.get('x_studio_job_number'), vals['order_line']))
         order = self.env['sale.order'].create(vals)
-        for rl, ll in zip(rlines, order.order_line.sorted('id')):
+        # Pair by sequence (stable), not by DB id order — id sort often mis-pairs lines
+        # and leaves maps empty → false "missing / exists only in Odoo 20" warnings.
+        remote_sorted = sorted(rlines, key=lambda x: (x.get('sequence') or 0, x['id']))
+        local_sorted = order.order_line.sorted(lambda l: (l.sequence, l.id))
+        line_map_new = {}
+        for rl, ll in zip(remote_sorted, local_sorted):
             self._link('sale.order.line', rl['id'], ll)
+            line_map_new[rl['id']] = ll
+        if len(remote_sorted) != len(local_sorted):
+            self._relink_sol(rlines, order, line_map_new)
         self._link('sale.order', so['id'], order)
-        line_map_new = {rl['id']: ll for rl, ll in zip(rlines, order.order_line.sorted('id'))}
         self._apply_line_taxes(rlines, line_map_new)
         self._check_lines(order, rlines, line_map_new)
         # keep the original state, WITHOUT running confirmation (no auto delivery/invoice)
@@ -1820,13 +1828,53 @@ class Migrator:
             self._note(_('Taxes: %s', ', '.join(sorted(names))))
         return fixed
 
+    def _relink_sol(self, rlines, order, line_map):
+        """When map is incomplete (wrong zip on create, or order already existed), match
+        Odoo 19 lines to Odoo 20 lines by sequence + product + name and write the map."""
+        used = self.env['sale.order.line']
+        for rid_key, line in list(line_map.items()):
+            if line:
+                used |= line
+        free = order.order_line.sorted(lambda l: (l.sequence, l.id))
+        for l in sorted(rlines, key=lambda x: (x.get('sequence') or 0, x['id'])):
+            if line_map.get(l['id']):
+                continue
+            label = (l.get('name') or '').strip()
+            seq = l.get('sequence') or 10
+            prod = self.product(rid(l.get('product_id')), create=False) if rid(l.get('product_id')) else False
+            candidates = free - used
+            # 1) same sequence + product
+            pick = candidates.filtered(
+                lambda x, s=seq, p=prod: x.sequence == s and (not p or x.product_id == p))
+            # 2) same product + similar name
+            if not pick and prod:
+                pick = candidates.filtered(lambda x, p=prod: x.product_id == p)
+            # 3) same name (first line of description)
+            if not pick and label:
+                first = label.split('\n')[0][:60]
+                pick = candidates.filtered(
+                    lambda x, n=first: ((x.name or '').split('\n')[0][:60] == n))
+            # 4) same sequence only
+            if not pick:
+                pick = candidates.filtered(lambda x, s=seq: x.sequence == s and not x.display_type)
+            if pick:
+                line = pick[0]
+                self._link('sale.order.line', l['id'], line)
+                line_map[l['id']] = line
+                used |= line
+                self._note(_('Line mapped: "%s" (seq %s)', (label or '/')[:40], seq))
+
     def _check_lines(self, order, rlines, line_map):
         """Put back the Odoo 19 price / discount, then name the lines that still differ."""
+        # Repair missing line maps before comparing (avoids false "missing / only in 20").
+        if any(not line_map.get(l['id']) for l in rlines if not l.get('display_type')):
+            self._relink_sol(rlines, order, line_map)
         differs, matched = [], self.env['sale.order.line']
         for l in rlines:
             line = line_map.get(l['id'])
             if l.get('display_type'):
-                matched |= line or matched
+                if line:
+                    matched |= line
                 continue
             label = (l.get('name') or '/').split('\n')[0][:40]
             if not line:
@@ -2263,53 +2311,126 @@ class Migrator:
                          n=move.name, a=m.get('amount_total'), b=move.amount_total))
         return move
     # --------------------------------------------------------------- payments
+    def _payment_journal(self, remote_journal_id=None):
+        """Bank/cash journal for customer payments. Prefer mapped source journal, else any bank/cash."""
+        Journal = self.env['account.journal']
+        if remote_journal_id:
+            try:
+                return self.journal(remote_journal_id)
+            except Exception:  # noqa
+                pass
+        j = Journal.search([
+            ('company_id', '=', self.company.id),
+            ('type', 'in', ('bank', 'cash')),
+        ], limit=1)
+        if not j:
+            raise UserError(_('No bank/cash journal in Odoo 20 for company %s (needed for payments).',
+                              self.company.name))
+        return j
+
+    def _create_and_reconcile_payment(self, move, amount, date, partner, journal, currency=None,
+                                      payment_type=None, partner_type=None, memo='', remote_pay_id=None):
+        Pay = self.env['account.payment']
+        if remote_pay_id:
+            existing = self._mapped('account.payment', remote_pay_id)
+            if existing:
+                pay = existing
+            else:
+                pay = False
+        else:
+            pay = False
+        if not pay:
+            ptype = payment_type or ('inbound' if move.move_type in ('out_invoice', 'out_refund') else 'outbound')
+            if move.move_type in ('out_refund', 'in_refund'):
+                ptype = 'outbound' if move.move_type == 'out_refund' else 'inbound'
+            pvals = {
+                'payment_type': ptype,
+                'partner_type': partner_type or (
+                    'customer' if move.move_type in ('out_invoice', 'out_refund') else 'supplier'),
+                'partner_id': partner.id,
+                'amount': abs(amount),
+                'date': date or fields.Date.context_today(self.env.user),
+                'company_id': self.company.id,
+                'journal_id': journal.id,
+            }
+            memo_f = self.lf('account.payment', 'memo', 'ref')
+            pvals[memo_f] = memo or ('Migration payment for %s' % move.name)
+            if currency:
+                pvals['currency_id'] = currency.id
+            pay = Pay.create(pvals)
+            pay.action_post()
+            if remote_pay_id:
+                self._link('account.payment', remote_pay_id, pay)
+            self.created += 1
+            self._note(_('Payment created %(n)s for %(a)s on %(i)s', n=pay.name, a=amount, i=move.name))
+        recv = (move.line_ids + pay.move_id.line_ids).filtered(
+            lambda l: l.account_id.account_type in ('asset_receivable', 'liability_payable')
+            and not l.reconciled and l.parent_state == 'posted')
+        if len(recv.mapped('move_id')) == 2:
+            recv.reconcile()
+            self._note(_('Reconciled %(i)s with %(p)s', i=move.name, p=pay.name))
+        return pay
+
     def _payments(self, rmove, move):
         # Odoo 20 may use 'reconciled' instead of 'paid'.
         local_paid = move.payment_state in ('paid', 'in_payment', 'reversed', 'reconciled')
         if move.state != 'posted' or local_paid:
             return
-        if rmove.get('payment_state') not in ('paid', 'in_payment', 'partial', 'reconciled'):
+        src_paid = rmove.get('payment_state') in ('paid', 'in_payment', 'partial', 'reconciled')
+        if not src_paid:
             return
         rc = self.rc
-        rec_ids = rc.search('account.partial.reconcile', [
-            '|', ('debit_move_id.move_id', '=', rmove['id']), ('credit_move_id.move_id', '=', rmove['id'])])
-        if not rec_ids:
-            return
-        recs = rc.read('account.partial.reconcile', rec_ids, ['debit_move_id', 'credit_move_id'])
-        line_ids = {rid(r['debit_move_id']) for r in recs} | {rid(r['credit_move_id']) for r in recs}
-        counter = [l for l in rc.read('account.move.line', list(line_ids), ['move_id', 'payment_id'])
-                   if rid(l.get('move_id')) != rmove['id']]
-        pay_ids = sorted({rid(l.get('payment_id')) for l in counter if rid(l.get('payment_id'))})
-        if len(pay_ids) < len({rid(l.get('move_id')) for l in counter}):
-            self._warn(_('Invoice %s is also reconciled with non-payment entries (e.g. credit notes); those links were not migrated.', move.name))
-        Pay = self.env['account.payment']
-        for pid in pay_ids:
-            pay = self._mapped('account.payment', pid)
-            if not pay:
-                p = rc.read_one('account.payment', pid, PAY_READ)
-                if p.get('state') in ('draft', 'canceled', 'cancel', 'rejected'):
-                    continue
-                memo_f = self.lf('account.payment', 'memo', 'ref')
-                pvals = {
-                    'payment_type': p['payment_type'], 'partner_type': p['partner_type'],
-                    'partner_id': self.partner(rid(p.get('partner_id')), create=True).id or move.partner_id.id,
-                    'amount': p['amount'], 'date': p['date'], 'company_id': self.company.id,
-                    'journal_id': self.journal(rid(p['journal_id'])).id,
-                    memo_f: '%s [%s]' % (p.get('memo') or p.get('ref') or '', p['name']),
-                }
-                if rid(p.get('currency_id')):
-                    pvals['currency_id'] = self.currency(rid(p['currency_id'])).id
-                pay = Pay.create(pvals)
-                pay.action_post()
-                self._link('account.payment', pid, pay)
-                self.created += 1
-                self._note(_('Payment created %(n)s for %(a)s', n=pay.name, a=p['amount']))
-            recv = (move.line_ids + pay.move_id.line_ids).filtered(
-                lambda l: l.account_id.account_type in ('asset_receivable', 'liability_payable')
-                and not l.reconciled and l.parent_state == 'posted')
-            if len(recv.mapped('move_id')) == 2:
-                recv.reconcile()
-                self._note(_('Reconciled %(i)s with %(p)s', i=move.name, p=pay.name))
+        pay_ids = set(rids(rmove.get('matched_payment_ids')))
+        # Fallback: partial reconciles → payment_id on counter lines
+        if not pay_ids:
+            try:
+                rec_ids = rc.search('account.partial.reconcile', [
+                    '|', ('debit_move_id.move_id', '=', rmove['id']),
+                    ('credit_move_id.move_id', '=', rmove['id'])])
+            except Exception:  # noqa
+                rec_ids = []
+            if rec_ids:
+                recs = rc.read('account.partial.reconcile', rec_ids, ['debit_move_id', 'credit_move_id'])
+                line_ids = {rid(r['debit_move_id']) for r in recs} | {rid(r['credit_move_id']) for r in recs}
+                counter = [l for l in rc.read('account.move.line', list(line_ids), ['move_id', 'payment_id'])
+                           if rid(l.get('move_id')) != rmove['id']]
+                pay_ids = {rid(l.get('payment_id')) for l in counter if rid(l.get('payment_id'))}
+                if len(pay_ids) < len({rid(l.get('move_id')) for l in counter}):
+                    self._warn(_(
+                        'Invoice %s is also reconciled with non-payment entries (e.g. credit notes); '
+                        'those links were not migrated.', move.name))
+
+        for pid in sorted(pay_ids):
+            try:
+                with self.env.cr.savepoint():
+                    p = rc.read_one('account.payment', pid, PAY_READ)
+                    if p.get('state') in ('draft', 'canceled', 'cancel', 'rejected'):
+                        continue
+                    journal = self._payment_journal(rid(p.get('journal_id')))
+                    currency = self.currency(rid(p['currency_id'])) if rid(p.get('currency_id')) else move.currency_id
+                    partner = self.partner(rid(p.get('partner_id')), create=True) or move.partner_id
+                    memo = '%s [%s]' % (p.get('memo') or p.get('ref') or '', p['name'])
+                    self._create_and_reconcile_payment(
+                        move, p['amount'], p.get('date'), partner, journal, currency,
+                        payment_type=p.get('payment_type'), partner_type=p.get('partner_type'),
+                        memo=memo, remote_pay_id=pid)
+            except Exception as exc:  # noqa
+                self._warn(_('Payment %s for invoice %s failed: %s', pid, move.name, exc))
+
+        # Source is paid/partial but residual still open → create one payment for the residual
+        move.invalidate_recordset(['amount_residual', 'payment_state'])
+        if move.amount_residual and abs(move.amount_residual) > 0.05 and \
+                rmove.get('payment_state') in ('paid', 'in_payment', 'reconciled'):
+            try:
+                with self.env.cr.savepoint():
+                    journal = self._payment_journal()
+                    self._create_and_reconcile_payment(
+                        move, move.amount_residual,
+                        rmove.get('invoice_date') or move.invoice_date,
+                        move.partner_id, journal, move.currency_id,
+                        memo='Migration residual for %s' % (rmove.get('name') or move.name))
+            except Exception as exc:  # noqa
+                self._warn(_('Residual payment for %s failed: %s', move.name, exc))
 
     # ======================================================================
     # PURCHASE: order + lines -> receipts / returns -> bills / refunds -> payments -> attachments
