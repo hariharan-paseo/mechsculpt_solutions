@@ -1511,7 +1511,10 @@ class Migrator:
                             ], limit=1)
                             if alt:
                                 fix['pricelist_id'] = alt.id
-                        order.write(fix)
+                        if order.state in ('draft', 'sent'):
+                            order.write(fix)
+                        else:
+                            self._set_confirmed_currency(so, order, src_cur, fix.get('pricelist_id'))
                         self.created += 1
                         self._note(_('SO %s currency corrected to %s', order.name, src_cur.name))
                 except Exception as exc:  # noqa
@@ -1653,6 +1656,25 @@ class Migrator:
         return vals
 
     # ------------------------------------------------------------ attachments
+    def _set_confirmed_currency(self, so, order, currency, pricelist_id):
+        """Odoo does not allow a pricelist change on a confirmed order. The unit prices are already the
+        Odoo 19 figures, so only the currency they are expressed in has to be corrected."""
+        if rid(so.get('pricelist_id')):
+            pricelist = self.pricelist(rid(so['pricelist_id']))
+            if pricelist.currency_id == currency:
+                pricelist_id = pricelist.id
+        self.env.flush_all()
+        self._sql('UPDATE sale_order SET currency_id=%s, pricelist_id=%s WHERE id=%s',
+                  (currency.id, pricelist_id or None, order.id))
+        self._sql('UPDATE sale_order_line SET currency_id=%s WHERE order_id=%s', (currency.id, order.id))
+        self.env.invalidate_all()
+        if 'currency_rate' in order._fields and order._fields['currency_rate'].store:
+            self.env.add_to_compute(order._fields['currency_rate'], order)
+        # totals are rounded with the currency, so work them out again
+        self.env.add_to_compute(order.order_line._fields['price_subtotal'], order.order_line)
+        self.env.add_to_compute(order._fields['amount_total'], order)
+        self.env.flush_all()
+
     def _attachments_step(self, so, order, line_map):
         if not self.cfg.copy_attachments:
             return
