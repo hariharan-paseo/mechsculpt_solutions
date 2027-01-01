@@ -1663,6 +1663,22 @@ class Migrator:
             except Exception as exc:  # noqa
                 self._warn(_('Attachments of %(n)s not fully copied: %(e)s', n=rec.display_name, e=exc))
 
+    def _file_owners(self, att_id):
+        """Odoo 19 attachment ids linked to this Odoo 20 attachment."""
+        return self.Map.search([('config_id', '=', self.cfg.id), ('remote_model', '=', 'ir.attachment'),
+                                ('local_id', '=', att_id)]).mapped('remote_id')
+
+    def _file_done(self, remote_att_id, rec):
+        """True only if this Odoo 19 file has its own copy on this record."""
+        att = self._mapped('ir.attachment', remote_att_id)
+        if not att or att.sudo().res_model != rec._name or att.sudo().res_id != rec.id:
+            return False
+        return remote_att_id == min(self._file_owners(att.id))   # twins sharing one copy: redo the others
+
+    def _free_file(self, found, remote_att_id):
+        """An existing identical file not already standing for another Odoo 19 file."""
+        return found.filtered(lambda a: not set(self._file_owners(a.id)) - {remote_att_id})[:1]
+
     def _copy_attachments(self, rmodel, remote_id, rec):
         rc = self.rc
         dom = [('res_model', '=', rmodel), ('res_id', '=', remote_id), ('type', '=', 'binary')]
@@ -1681,19 +1697,19 @@ class Migrator:
             Att = Att.sudo()
         copied = 0
         for a in rc.read('ir.attachment', ids, ['name', 'mimetype', 'file_size', 'description']):
-            if self._mapped('ir.attachment', a['id']):
+            if self._file_done(a['id'], rec):
                 continue
             if (a.get('file_size') or 0) > limit:
                 self._warn(_('File %(f)s skipped: larger than %(m)s MB', f=a['name'], m=self.cfg.attachment_max_mb))
                 continue
-            datas = rc.read_one('ir.attachment', a['id'], ['datas']).get('datas')
-            if not datas:
-                self._warn(_('File %s is empty in Odoo 19, not copied', a['name']))
+            datas = rc.read_one('ir.attachment', a['id'], ['datas']).get('datas') or ''
+            if not datas and a.get('file_size'):
+                self._warn(_('File %s cannot be read from Odoo 19, not copied', a['name']))
                 continue
             content = base64.b64decode(datas)
-            there = Att.search([('res_model', '=', rec._name), ('res_id', '=', rec.id), ('res_field', '=', False),
-                                ('name', '=', a['name']),
-                                ('checksum', '=', hashlib.sha1(content).hexdigest())], limit=1)
+            there = self._free_file(Att.search([
+                ('res_model', '=', rec._name), ('res_id', '=', rec.id), ('res_field', '=', False),
+                ('name', '=', a['name']), ('checksum', '=', hashlib.sha1(content).hexdigest())]), a['id'])
             if there:
                 self._link('ir.attachment', a['id'], there)
                 continue
@@ -2178,7 +2194,7 @@ class Migrator:
             if not job:
                 job = self._temp_job_number()
                 clear_job_after_post = True
-                self._warn(_(
+                self._note(_(
                     'Missing source Job Number on invoice %s; posted with temporary job %s then cleared.',
                     m.get('name'), job.display_name if job else ''))
             if job:
@@ -2251,7 +2267,7 @@ class Migrator:
                 if job:
                     vals['job_number_id'] = job.id
                     clear_job_after_post = True
-                    self._warn(_(
+                    self._note(_(
                         'Missing source Job Number on invoice %s; posting with temporary job %s then clearing it.',
                         m.get('name'), job.display_name))
                 else:
@@ -2358,11 +2374,20 @@ class Migrator:
             if currency:
                 pvals['currency_id'] = currency.id
             pay = Pay.create(pvals)
+            # without an outstanding account there is no journal entry and nothing can be reconciled
+            if not pay.outstanding_account_id:
+                pay.outstanding_account_id = pay._get_outstanding_account(pay.payment_type)
             pay.action_post()
             if remote_pay_id:
                 self._link('account.payment', remote_pay_id, pay)
             self.created += 1
             self._note(_('Payment created %(n)s for %(a)s on %(i)s', n=pay.name, a=amount, i=move.name))
+        if not pay.move_id:     # created by an earlier run without a journal entry: post it again with one
+            pay.action_draft()
+            pay.outstanding_account_id = pay._get_outstanding_account(pay.payment_type)
+            pay.action_post()
+            self.created += 1
+            self._note(_('Journal entry added to payment %s', pay.name))
         recv = (move.line_ids + pay.move_id.line_ids).filtered(
             lambda l: l.account_id.account_type in ('asset_receivable', 'liability_payable')
             and not l.reconciled and l.parent_state == 'posted')
@@ -2400,6 +2425,8 @@ class Migrator:
                         'Invoice %s is also reconciled with non-payment entries (e.g. credit notes); '
                         'those links were not migrated.', move.name))
 
+        if pay_ids:
+            self._cancel_extra_payments(rmove, move)
         for pid in sorted(pay_ids):
             try:
                 with self.env.cr.savepoint():
@@ -2419,7 +2446,8 @@ class Migrator:
 
         # Source is paid/partial but residual still open → create one payment for the residual
         move.invalidate_recordset(['amount_residual', 'payment_state'])
-        if move.amount_residual and abs(move.amount_residual) > 0.05 and \
+        # only when Odoo 19 has no payment record at all, otherwise this would pay the invoice twice
+        if not pay_ids and move.amount_residual and abs(move.amount_residual) > 0.05 and \
                 rmove.get('payment_state') in ('paid', 'in_payment', 'reconciled'):
             try:
                 with self.env.cr.savepoint():
@@ -2431,6 +2459,33 @@ class Migrator:
                         memo='Migration residual for %s' % (rmove.get('name') or move.name))
             except Exception as exc:  # noqa
                 self._warn(_('Residual payment for %s failed: %s', move.name, exc))
+
+        move.invalidate_recordset(['amount_residual', 'payment_state'])
+        if rmove.get('amount_residual') is not None and \
+                abs(abs(rmove['amount_residual']) - abs(move.amount_residual)) > 0.05:
+            self._warn(_('Invoice %(n)s open balance differs: Odoo 19 %(a)s vs Odoo 20 %(b)s',
+                         n=move.name, a=rmove['amount_residual'], b=move.amount_residual))
+
+    def _cancel_extra_payments(self, rmove, move):
+        """Earlier runs added a second 'residual' payment next to the real one. Cancel those."""
+        memo_f = self.lf('account.payment', 'memo', 'ref')
+        extra = self.env['account.payment'].search([
+            ('company_id', '=', self.company.id),
+            (memo_f, '=', 'Migration residual for %s' % (rmove.get('name') or move.name)),
+            ('state', 'not in', ('canceled', 'cancel'))])
+        for pay in extra:
+            lines = pay.move_id.line_ids
+            if lines.matched_debit_ids or lines.matched_credit_ids:
+                continue    # it is settling something: leave it
+            try:
+                with self.env.cr.savepoint():
+                    if pay.state != 'draft':
+                        pay.action_draft()
+                    pay.action_cancel()
+                self.created += 1
+                self._note(_('Duplicate payment %s cancelled', pay.name))
+            except Exception as exc:  # noqa
+                self._warn(_('Could not cancel duplicate payment %(p)s: %(e)s', p=pay.name, e=exc))
 
     # ======================================================================
     # PURCHASE: order + lines -> receipts / returns -> bills / refunds -> payments -> attachments
@@ -3178,19 +3233,20 @@ class Migrator:
         limit, copied = (self.cfg.attachment_max_mb or 10) * 1024 * 1024, 0
         for a in rc.read('ir.attachment', rc.search('ir.attachment', dom),
                          ['name', 'mimetype', 'file_size', 'description']):
-            if self._mapped('ir.attachment', a['id']):
+            if self._file_done(a['id'], rec):
                 continue
             if (a.get('file_size') or 0) > limit:
                 self._warn(_('File %(f)s skipped: larger than %(m)s MB', f=a['name'], m=limit // (1024 * 1024)))
                 continue
-            there = Att.search([('res_model', '=', rec._name), ('res_id', '=', rec.id), ('res_field', '=', False),
-                                ('name', '=', a['name']), ('file_size', '=', a.get('file_size') or 0)], limit=1)
+            there = self._free_file(Att.search([
+                ('res_model', '=', rec._name), ('res_id', '=', rec.id), ('res_field', '=', False),
+                ('name', '=', a['name']), ('file_size', '=', a.get('file_size') or 0)]), a['id'])
             if there:
                 self._link('ir.attachment', a['id'], there)
                 continue
-            datas = rc.read_one('ir.attachment', a['id'], ['datas']).get('datas')
-            if not datas:
-                self._warn(_('File %s is empty in Odoo 19, not copied', a['name']))
+            datas = rc.read_one('ir.attachment', a['id'], ['datas']).get('datas') or ''
+            if not datas and a.get('file_size'):
+                self._warn(_('File %s cannot be read from Odoo 19, not copied', a['name']))
                 continue
             vals = {'name': a['name'], 'mimetype': a.get('mimetype') or False, 'type': 'binary',
                     'description': a.get('description') or False, 'res_model': rec._name, 'res_id': rec.id}
@@ -4612,7 +4668,7 @@ class Migrator:
 #             if job:
 #                 vals['job_number_id'] = job.id
 #             elif m.get('state') == 'posted':
-#                 self._warn(_('Missing source Job Number on invoice %s; keeping draft.', m.get('name')))
+#                 self._note(_('Missing source Job Number on invoice %s; keeping draft.', m.get('name')))
 #         else:
 #             raise UserError(_('Destination field job_number_id is missing.'))
 #         move = self.env['account.move'].create(vals)

@@ -405,6 +405,13 @@ class MigrationCheck(models.Model):
             for r in group:
                 r['v19_files'], r['v20_files'] = theirs.get(r['remote_id'], 0), ours.get(r['res_id'], 0)
                 if r['v20_files'] < r['v19_files']:
+                    # files Odoo 19 itself can no longer read cannot be migrated: do not count them
+                    ids_19 = rc.search('ir.attachment', [('res_model', '=', model), ('res_id', '=', r['remote_id']),
+                                                         ('type', '=', 'binary')])
+                    for f in rc.read('ir.attachment', ids_19, ['file_size']):
+                        if f.get('file_size') and not rc.read_one('ir.attachment', f['id'], ['datas']).get('datas'):
+                            r['v19_files'] -= 1
+                if r['v20_files'] < r['v19_files']:
                     note = _('Attachments %(a)s / %(b)s', a=r['v19_files'], b=r['v20_files'])
                     r['note'] = '%s; %s' % (r['note'], note) if r['note'] else _('Odoo 19 / Odoo 20: ') + note
                     r['result'] = 'mismatch'

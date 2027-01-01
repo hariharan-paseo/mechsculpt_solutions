@@ -1,6 +1,6 @@
 {
     'name': 'Odoo 19 to Odoo 20 Migration',
-    'version': '20.0.2.19.0',
+    'version': '20.0.2.20.0',
     'category': 'Tools',
     'summary': 'Migrate chart of accounts, journals, contacts, products, employees, expenses, sales and purchase from Odoo 19 into Odoo 20',
     'description': """
