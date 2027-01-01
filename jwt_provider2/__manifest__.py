@@ -51,6 +51,7 @@
         'data/schedule_reminder_data.xml',
         'data/mobile_credentials_mail.xml',
         'views/user_view.xml',
+        'views/res_company_views.xml',
         'views/mobile_request_views.xml',
         'views/mobile_password_wizard_views.xml',
         'views/mobile_app_version_views.xml',

@@ -162,6 +162,10 @@ def _claim_info(exp):
         'job_name': job.name if job else None,
         'job_partner_name': job.partner_id.name if job and job.partner_id else None,
         'claim_number': exp.mobile_claim_number or None,
+        'payment_mode': exp.payment_mode,
+        'paid_by': dict(PAYMENT_MODES).get(exp.payment_mode),
+        'payment_method': _payment_method_data(exp.payment_method_line_id)
+        if exp.payment_mode == 'company_account' and exp.payment_method_line_id else None,
         'company': {'id': company.id, 'name': company.name,
                     'currency': {'code': company.currency_id.name, 'symbol': company.currency_id.symbol}},
         'purchase_person': _person(exp.mobile_purchase_person_id or exp.employee_id, with_code=True),
@@ -213,6 +217,20 @@ def _find_person(employee, company, value):
     person_id = _to_id(value)
     return request.env['hr.employee'].sudo().search(
         [('id', '=', person_id or 0), ('company_id', 'in', [employee.company_id.id, company.id])], limit=1)
+
+
+PAYMENT_MODES = (('own_account', "Employee"), ('company_account', "Company"))
+
+
+def _payment_methods(company):
+    '''Payment methods of company-paid expenses, the same list as the Odoo expense form.'''
+    expense = request.env['hr.expense'].sudo().with_company(company).new({'company_id': company.id})
+    return expense.selectable_payment_method_line_ids._origin
+
+
+def _payment_method_data(line):
+    return {'id': line.id, 'name': line.name,
+            'journal_id': line.journal_id.id, 'journal_name': line.journal_id.name}
 
 
 def _find_vendor(company, value):

@@ -4,9 +4,13 @@
     'author': 'Paseo',
     'summary': 'Track all income and expenses under a single entity: the Job Number',
     'category': 'Account',
-    'version': '20.0.2.8.0',
+    'version': '20.0.2.8.1',
     'website': 'https://paseo.org.in/',
     'description': """Customisation
+
+2.8.1
+-----
+* Upgrade: job number types saved by an earlier 2.8.0 build are carried over.
 
 2.8.0
 -----

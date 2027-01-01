@@ -16,6 +16,9 @@ _MOBILE_CONTENT_STAMPS = {
 class ResCompany(models.Model):
     _inherit = 'res.company'
 
+    code = fields.Char(string='Company Code', copy=False,
+                       help="Short code of the company, returned by the mobile companies API.")
+
     mobile_request_project_id = fields.Many2one(
         'project.project', string='Permission / Break Project',
         domain="[('allow_timesheets', '=', True), ('company_id', 'in', [id, False])]",

@@ -1354,3 +1354,30 @@ An expired token answers `401` without a code. `city` needs a GeoIP database on 
 * `POST /api/mech/overtime/request` accepts `employee_id` from app admins only (`403` otherwise).
   For another employee of the admin's company it is approved at once.
 * The request object adds `decision {byName, on, note}` (null until decided).
+
+---
+
+## Added in 20.0.1.29.0
+
+All but the companies list need `Authorization: Bearer <accessToken>`.
+
+### Contact persons of a customer
+`GET /api/mech/partners/<partner_id>/contacts?page=1&limit=20&q=&company_id=`
+
+`POST /api/mech/partners/<partner_id>/contacts`
+```json
+{ "name": "Vignesh R", "phone": "98400 12345", "email": "v@example.com", "function": "Engineer" }
+```
+`name` and a phone or e-mail are required. 409 (with the existing contact) when the customer
+already has a contact of that name.
+
+CRM create / update: send `partner_id` (customer) and `contact_id` (contact person).
+
+### Expense paid by
+`GET /api/mech/expense/payment-methods?company_id=`
+
+Expense create / update / resubmit also take `payment_mode` (`own_account`, default, or
+`company_account`) and `payment_method_line_id` (company-paid; default: the first method).
+
+### Companies
+`GET /api/mech/companies` now returns `code` for each company (null when not set).

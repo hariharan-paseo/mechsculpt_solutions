@@ -1,6 +1,6 @@
 # Job Number Dashboard
 
-Added to `paseo_ms_job_number` in `20.0.2.0.0`, current version `20.0.2.8.0`.
+Added to `paseo_ms_job_number` in `20.0.2.0.0`, current version `20.0.2.8.1`.
 Built for **Odoo 20**.
 
 ## 2.7.1

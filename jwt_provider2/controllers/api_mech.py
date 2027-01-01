@@ -155,6 +155,7 @@ class MechLoginController(http.Controller):
             'companies': [{
                 'id': company.id,
                 'name': company.name,
+                'code': company.code or None,
                 'logoUrl': '%s/web/binary/company_logo?company=%d' % (base_url, company.id),
                 'email': company.email or None,
                 'phone': company.phone or None,

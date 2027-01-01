@@ -197,6 +197,13 @@ class HrAttendance(models.Model):
         default='office',
     )
 
+    @api.model
+    def _cron_auto_check_out(self):
+        """Automatic check-out is switched off: an attendance is closed only by the
+        employee (or by HR), never after the scheduled hours by Odoo's scheduled action.
+        This replaces hr_attendance's method, whatever the company settings say."""
+        return
+
 
 
 class HrExpense(models.Model):

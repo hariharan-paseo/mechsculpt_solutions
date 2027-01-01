@@ -85,7 +85,7 @@ from odoo.tools.mimetypes import guess_mimetype
 from .. import util
 from .api_mech import _response, _body, _json_api, _pagination, _page_info, _search_term
 from .api_employee import _current_employee, _iso, _to_bool, _input
-from .api_contact import _find_contact, _partner_phone
+from .api_contact import _find_contact, _partner_phone, _valid_phone
 from .api_ess_common import _local_today, _to_local, _to_utc
 
 _logger = logging.getLogger(__name__)
@@ -267,7 +267,8 @@ def _partner_defaults(partner):
 
 def _read_partner(body, kw, company):
     '''
-    "partner_id" from the request.
+    "partner_id" from the request. When "contact_id" is sent with it, that contact person
+    is used, and it must be a contact of the partner.
 
     Returns (sent, partner, error_response). sent=False when it wasn't in the
     request; partner is an empty recordset when it was sent empty (unlink).
@@ -277,7 +278,18 @@ def _read_partner(body, kw, company):
     if not sent or value.lower() in ('', '0', 'null', 'false'):
         return sent, empty, None
     partner, error = _find_contact(value, company)
-    return sent, partner, error
+    if error:
+        return sent, partner, error
+    _sent, contact_value = _present(body, kw, ('contact_id', 'contactId'))
+    if contact_value and contact_value.lower() not in ('0', 'null', 'false') and contact_value != value:
+        contact, error = _find_contact(contact_value, company)
+        if error:
+            return sent, contact, error
+        if contact.parent_id != partner:
+            return sent, empty, _response(False, 400, {
+                'message': "This contact does not belong to the selected customer"})
+        partner = contact
+    return sent, partner, None
 
 
 def _lead_vals(values):
@@ -288,12 +300,6 @@ def _lead_vals(values):
     if 'remarks' in values:
         vals['description'] = plaintext2html(values['remarks']) if values['remarks'] else False
     return vals
-
-
-def _valid_phone(phone):
-    if not re.fullmatch(r'[0-9+\-() ]+', phone):
-        return False
-    return 6 <= len(re.sub(r'\D', '', phone)) <= 15
 
 
 def _id_list(body, kw, *names):
