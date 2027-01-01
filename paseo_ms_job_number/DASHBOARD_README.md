@@ -1,7 +1,12 @@
 # Job Number Dashboard
 
-Added to `paseo_ms_job_number` in `20.0.2.0.0`, current version `20.0.2.7.0`.
+Added to `paseo_ms_job_number` in `20.0.2.0.0`, current version `20.0.2.8.0`.
 Built for **Odoo 20**.
+
+## 2.7.1
+
+* The current company name is back under the title.
+* *All selected companies* is shown above *Income and cost per month*.
 
 ## 2.6.0
 

@@ -4,9 +4,23 @@
     'author': 'Paseo',
     'summary': 'Track all income and expenses under a single entity: the Job Number',
     'category': 'Account',
-    'version': '20.0.2.7.0',
+    'version': '20.0.2.8.0',
     'website': 'https://paseo.org.in/',
     'description': """Customisation
+
+2.8.0
+-----
+* Work locations: new location type "Onsite".
+* "Job Number Type" accepts several work locations (many2many) of the job
+  number's company. Existing values are kept on upgrade.
+* Confirming a sales order fills it with the Onsite location of the company
+  (location type Onsite, name Onsite; the first one if there are several).
+* Every company gets its own Onsite, Home, Office, Home and Office locations.
+
+2.7.1
+-----
+* Dashboard: current company name back under the title; "All selected
+  companies" is shown above "Income and cost per month".
 
 2.7.0
 -----

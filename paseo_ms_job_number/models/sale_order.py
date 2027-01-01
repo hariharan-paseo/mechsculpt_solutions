@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Paseo. See LICENSE file for full copyright and licensing details.
 
-from odoo import models, fields, api, _
+from odoo import Command, models, fields, api, _
 from odoo.exceptions import UserError, ValidationError
 from .job_number_tools import job_number_enforced
 
@@ -82,6 +82,8 @@ class SaleOrder(models.Model):
             'partner_id': self.partner_id.id,
             'plan_id': plan.id,
             'user_id': (self.user_id or self.env.user).id,
+            'job_number_type': [Command.set(
+                self.env['hr.work.location']._get_onsite_location(self.company_id).ids)],
         })
         self.job_number_id = analytic_account
 

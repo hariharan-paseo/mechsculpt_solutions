@@ -16,6 +16,12 @@ class ResCompany(models.Model):
         'The Job Number Prefix must be unique across companies!',
     )
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        companies = super().create(vals_list)
+        self.env['hr.work.location']._create_job_number_types(companies)
+        return companies
+
     @api.constrains('job_number_prefix')
     def _check_job_number_prefix(self):
         for company in self:

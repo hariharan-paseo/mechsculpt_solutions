@@ -13,7 +13,6 @@
         <field name="arch" type="xml">
             <form string="Job Number Dashboard" create="0" delete="0" duplicate="0" class="o_jnd">
                 <field name="user_id" invisible="1"/>
-                <field name="company_id" invisible="1"/>
                 <field name="currency_id" invisible="1"/>
                 <field name="is_manager" invisible="1"/>
                 <field name="job_plan_ref" invisible="1"/>
@@ -30,6 +29,9 @@
                             <span class="o_jnd_logo"><i class="oi" data-icon="workspaces" title="Job number"/></span>
                             <div>
                                 <h2>Job Number</h2>
+                                <div class="o_jnd_sub">
+                                    <field name="company_id" readonly="1" class="d-inline" options="{'no_open': True}"/>
+                                </div>
                             </div>
                         </div>
                         <div class="o_jnd_actions">
@@ -217,6 +219,14 @@
                         <field name="html_jobs" nolabel="1" readonly="1"/>
                     </div>
 
+                    <!-- ===== Companies overview (managers, several companies) ===== -->
+                    <div class="o_jnd_card" invisible="not show_companies">
+                        <div class="o_jnd_card_head">
+                            <span><i class="oi" data-icon="domain" title="Companies"/> All selected companies</span>
+                        </div>
+                        <field name="html_companies" nolabel="1" readonly="1"/>
+                    </div>
+
                     <!-- ===== Month by month ===== -->
                     <div class="o_jnd_card">
                         <div class="o_jnd_card_head">
@@ -224,14 +234,6 @@
                                 <span class="o_jnd_count"><field name="trend_label" class="d-inline"/></span></span>
                         </div>
                         <field name="html_trend" nolabel="1" readonly="1"/>
-                    </div>
-
-                    <!-- ===== Companies overview (managers, several companies) ===== -->
-                    <div class="o_jnd_card" invisible="not show_companies">
-                        <div class="o_jnd_card_head">
-                            <span><i class="oi" data-icon="domain" title="Companies"/> All selected companies</span>
-                        </div>
-                        <field name="html_companies" nolabel="1" readonly="1"/>
                     </div>
 
                 </div>

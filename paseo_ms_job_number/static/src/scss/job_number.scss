@@ -46,6 +46,10 @@ $jn-red: #d9480f;     // negative margin
     display: flex; align-items: center; gap: 12px;
     h2 { margin: 0; font-weight: 700; }
 }
+.o_jnd_sub {
+    color: var(--bs-secondary-color, #6c757d); font-size: .875rem;
+    .o_field_widget { width: auto; margin: 0; }
+}
 .o_jnd_logo {
     width: 46px; height: 46px; border-radius: 12px;
     display: inline-flex; align-items: center; justify-content: center;

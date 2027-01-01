@@ -14,11 +14,10 @@ class AccountAnalyticAccount(models.Model):
             ('cancel','Cancel'),
         ], default="draft", string="state", copy=False)
 
-    # No company check: the locations are shared by the job numbers of every
-    # company.
-    job_number_type = fields.Many2one(
-        'hr.work.location', string='Job Number Type', tracking=True,
-        ondelete='restrict', index='btree_not_null',
+    job_number_type = fields.Many2many(
+        'hr.work.location', relation='job_number_work_location_rel',
+        column1='analytic_account_id', column2='work_location_id',
+        string='Job Number Type', tracking=True, ondelete='restrict',
         default=lambda self: self._default_job_number_type())
 
     user_id = fields.Many2one(
@@ -32,8 +31,8 @@ class AccountAnalyticAccount(models.Model):
 
     @api.model
     def _default_job_number_type(self):
-        """Onsite; also applies to job numbers created from a sales order."""
-        return self.env.ref('paseo_ms_job_number.work_location_onsite', raise_if_not_found=False)
+        """Onsite location of the current company."""
+        return self.env['hr.work.location']._get_onsite_location(self.env.company)
 
     def action_set_done(self):
         self.write({'state': 'done'})
