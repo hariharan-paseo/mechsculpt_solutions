@@ -52,7 +52,7 @@ class MigrationConfig(models.Model):
                                       help='Copy files attached to sale orders, deliveries and invoices '
                                            '(including the invoice PDF).')
     fix_posted_tax = fields.Boolean(
-        'Correct tax on posted invoices / bills',
+        'Correct posted invoices / bills to match Odoo 19',
         help='On a re-run: reset to draft, apply the Odoo 19 taxes, post again and reconcile the payments again.')
     attachment_max_mb = fields.Integer('Max file size (MB)', default=10)
     extra_order_fields = fields.Char('Extra sale order fields',

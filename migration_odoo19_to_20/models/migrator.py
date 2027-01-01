@@ -1747,7 +1747,10 @@ class Migrator:
             return
         label = move.name if move.name not in (False, '/') else '#%s' % move.id
         if move.state == 'posted' and self.cfg.fix_posted_tax:
-            self._fix_posted_tax(move, wrong)
+            self._fix_posted_tax(move, {'invoice_line_ids': wrong})
+            return
+        if move.state == 'cancel':
+            self._note(_('%s is cancelled: tax left as it is', label))
             return
         if move.state != 'draft':
             self._warn(_('%(m)s is %(s)s: tax differs from Odoo 19 on %(n)s line(s), not changed.',
@@ -1761,7 +1764,7 @@ class Migrator:
         except Exception as exc:  # noqa
             self._warn(_('Could not correct the tax of %(m)s: %(e)s', m=label, e=exc))
 
-    def _fix_posted_tax(self, move, wrong):
+    def _fix_posted_tax(self, move, vals):
         """Reset to draft, correct the taxes, post again and restore the reconciliation.
         All in one savepoint: if any step is refused, the entry stays exactly as it was."""
         name, date, old_total = move.name, move.date, move.amount_total
@@ -1779,7 +1782,7 @@ class Migrator:
                     lambda l: l.journal_id != self.company.currency_exchange_journal_id)
                 pays = move.matched_payment_ids if 'matched_payment_ids' in move._fields else False
                 move.button_draft()
-                move.write({'invoice_line_ids': wrong})
+                move.write(vals)
                 temporary = 'job_number_id' in move._fields and not move.job_number_id
                 try:
                     with self.env.cr.savepoint():
@@ -1805,6 +1808,36 @@ class Migrator:
         except Exception as exc:  # noqa
             self.env.invalidate_all()
             self._warn(_('Tax of posted %(m)s could not be corrected, left unchanged: %(e)s', m=name, e=exc))
+
+    def _match_total(self, m, move):
+        """Small rounding difference (up to 1.00): make the total equal to Odoo 19."""
+        if m.get('state') != 'posted' or move.state == 'cancel':
+            return
+        diff = move.currency_id.round((m.get('amount_total') or 0.0) - move.amount_total)
+        if move.currency_id.is_zero(diff) or abs(diff) > 1.0:
+            return      # bigger differences are real ones and stay reported
+        sign = move.direction_sign
+        ids = self.rc.search('account.move.line', [('move_id', '=', m['id']), ('display_type', '=', 'tax')])
+        remote_tax = sign * sum(l.get('amount_currency') or 0.0 for l in
+                                self.rc.read('account.move.line', ids, ['amount_currency']))
+        tax_lines = move.line_ids.filtered(lambda l: l.display_type == 'tax')
+        if tax_lines and move.currency_id.is_zero(remote_tax - sign * sum(tax_lines.mapped('amount_currency')) - diff):
+            line = max(tax_lines, key=lambda l: abs(l.amount_currency))     # the tax itself was rounded
+            vals = {'line_ids': [(1, line.id, {'amount_currency': line.amount_currency + sign * diff})]}
+        else:                                                              # total was rounded
+            vals = {'invoice_line_ids': [(0, 0, {'name': 'Rounding', 'quantity': 1.0, 'price_unit': diff,
+                                                  'tax_ids': [(6, 0, [])]})]}
+        if move.state == 'posted':
+            if self.cfg.fix_posted_tax:
+                self._fix_posted_tax(move, vals)
+            return
+        try:
+            with self.env.cr.savepoint():
+                move.write(vals)
+            self.created += 1
+            self._note(_('Rounding %(d)s applied to %(m)s', d=diff, m=move.name))
+        except Exception as exc:  # noqa
+            self._warn(_('Could not apply the rounding of %(m)s: %(e)s', m=move.name, e=exc))
 
     def _apply_po_taxes(self, rlines, line_map):
         """Existing purchase order: only the taxes are corrected, never quantity or price."""
@@ -2106,9 +2139,18 @@ class Migrator:
             self._fill_header(move, m.get('x_studio_job_number'), move.invoice_line_ids)
             rlines = sorted(self.rc.read('account.move.line', rids(m.get('invoice_line_ids')), AML_READ),
                             key=lambda l: (l.get('sequence') or 0, l['id']))
+            if move.state == 'cancel' and m.get('state') == 'posted' and self.cfg.fix_posted_tax:
+                try:
+                    with self.env.cr.savepoint():
+                        move.button_draft()
+                    self.created += 1
+                    self._note(_('%s is posted in Odoo 19: reopened', move.name))
+                except Exception as exc:  # noqa
+                    self._warn(_('Could not reopen %(n)s: %(e)s', n=move.name, e=exc))
             self._apply_move_taxes(rlines, move, by_position=True)
             if move.state == 'draft' and m.get('state') == 'posted':
                 self._post_draft(m, move)
+            self._match_total(m, move)
             self._docs.append(('account.move', m['id'], move))
             try:
                 with self.env.cr.savepoint():
@@ -2131,6 +2173,7 @@ class Migrator:
                     self._warn(_('Payments of %(n)s not migrated: %(e)s', n=dup.name, e=exc))
                 return
         move = self._create_invoice(m, line_map)
+        self._match_total(m, move)
         self._docs.append(('account.move', m['id'], move))
         try:
             with self.env.cr.savepoint():
