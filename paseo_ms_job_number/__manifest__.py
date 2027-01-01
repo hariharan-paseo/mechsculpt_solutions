@@ -4,9 +4,15 @@
     'author': 'Paseo',
     'summary': 'Track all income and expenses under a single entity: the Job Number',
     'category': 'Account',
-    'version': '20.0.2.6.0',
+    'version': '20.0.2.7.0',
     'website': 'https://paseo.org.in/',
     'description': """Customisation
+
+2.7.0
+-----
+* "Job Number Type" is now a work location (hr.work.location): Onsite, Home,
+  Office, Home and Office. Default Onsite, also for job numbers created from a
+  sales order. Existing values are converted on upgrade.
 
 2.6.0
 -----
@@ -86,6 +92,7 @@
     ],
     'data': [
         'security/job_number_security.xml',
+        'data/hr_work_location_data.xml',
         'report/job_card_report.xml',
         'report/job_card_template.xml',
         'views/res_company_views.xml',

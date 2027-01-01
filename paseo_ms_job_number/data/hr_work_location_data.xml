@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Job number types. "Home" and "Office" are standard Odoo work locations
+         (hr module: hr.home_work_location, hr.home_work_office). -->
+    <data noupdate="1">
+        <record id="work_location_onsite" model="hr.work.location">
+            <field name="name">Onsite</field>
+            <field name="location_type">other</field>
+            <field name="address_id" ref="base.main_partner"/>
+        </record>
+
+        <record id="work_location_home_office" model="hr.work.location">
+            <field name="name">Home and Office</field>
+            <field name="location_type">other</field>
+            <field name="address_id" ref="base.main_partner"/>
+        </record>
+    </data>
+</odoo>

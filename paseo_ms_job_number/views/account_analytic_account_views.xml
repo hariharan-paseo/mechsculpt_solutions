@@ -23,7 +23,7 @@
             <xpath expr="//sheet" position="inside">
                 <group name="job_number_group" string="Job Number">
                     <field name="user_id" options="{'no_create': True}"/>
-                    <field name="job_number_type"/>
+                    <field name="job_number_type" options="{'no_create': True, 'no_open': True}"/>
                 </group>
             </xpath>
         </field>
