@@ -547,12 +547,12 @@ class Migrator:
             accounts = A.search([
                 ('name', '=', value),
                 ('company_id', 'in', [False, self.company.id])
-            ], limit=2)
-
-            if len(accounts) > 1:
-                raise UserError(_('Multiple analytic accounts match job number %s', value))
+            ])
             if accounts:
-                return accounts
+                own = accounts.filtered(lambda a: a.company_id == self.company) or accounts
+                if len(own) > 1:
+                    self._note(_('%(n)s analytic accounts are named %(v)s: the oldest one is used', n=len(own), v=value))
+                return own.sorted('id')[:1]
 
             vals = {
                 'name': value,
@@ -1522,6 +1522,7 @@ class Migrator:
         if not new_order:
             try:
                 with self.env.cr.savepoint():
+                    self._add_missing_lines(order, rlines, line_map)
                     if self._apply_line_taxes(rlines, line_map):
                         self.created += 1
                     self._check_lines(order, rlines, line_map)
@@ -1972,6 +1973,26 @@ class Migrator:
         if differs:
             self._warn(_('Lines of %(o)s that differ: %(l)s', o=order.name, l='; '.join(differs[:6])))
 
+    def _add_missing_lines(self, order, rlines, line_map):
+        if any(not line_map.get(l['id']) for l in rlines):
+            self._relink_sol(rlines, order, line_map)    # first pair what is already there
+        for l in rlines:
+            if line_map.get(l['id']):
+                continue
+            label = (l.get('name') or '/').split('\n')[0][:40]
+            try:
+                with self.env.cr.savepoint():
+                    # no procurement: the Odoo 19 deliveries are migrated separately
+                    line = self.env['sale.order.line'].with_context(skip_procurement=True).create(
+                        dict(self._sol_vals(l), order_id=order.id))
+                    self._link('sale.order.line', l['id'], line)
+                line_map[l['id']] = line
+                self.created += 1
+                self._note(_('Missing line added: %s', label))
+            except Exception as exc:  # noqa
+                self.cache.pop(('sale.order.line', l['id']), None)
+                self._warn(_('Could not add line "%(l)s": %(e)s', l=label, e=exc))
+
     def _sol_vals(self, l):
         vals = {'sequence': l.get('sequence') or 10, 'name': l.get('name') or '/',
                 'display_type': l.get('display_type') or False}
@@ -2002,11 +2023,17 @@ class Migrator:
         src_state = so.get('state') or ''
         if src_state == 'canceled':
             src_state = 'cancel'
+        if so.get('date_order') and str(order.date_order or '')[:19] != so['date_order'][:19]:
+            self._sql('UPDATE sale_order SET date_order=%s WHERE id=%s', (so['date_order'], order.id))
+            self.created += 1
+            self._note(_('SO %(n)s order date set to %(d)s', n=order.name, d=so['date_order'][:10]))
         if src_state and order.state != src_state:
+            old_state = order.state
             try:
                 self._sql('UPDATE sale_order SET state=%s WHERE id=%s', (src_state, order.id))
                 order.invalidate_recordset(['state'])
-                self._note(_('SO %s status set to %s (was %s)', order.name, src_state, order.state))
+                self.created += 1
+                self._note(_('SO %s status set to %s (was %s)', order.name, src_state, old_state))
             except Exception as exc:  # noqa
                 self._warn(_('Could not set SO %s status to %s: %s', order.name, src_state, exc))
 
