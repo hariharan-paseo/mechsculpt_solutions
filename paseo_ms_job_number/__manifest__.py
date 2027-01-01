@@ -4,9 +4,22 @@
     'author': 'Paseo',
     'summary': 'Track all income and expenses under a single entity: the Job Number',
     'category': 'Account',
-    'version': '20.0.2.3.2',
+    'version': '20.0.2.5.0',
     'website': 'https://paseo.org.in/',
     'description': """Customisation
+
+2.5.0
+-----
+* Job number form: new "Job Number Type" field (Onsite, Home, Office, Home and
+  Office), default Onsite.
+
+2.4.0
+-----
+* Dashboard: company / period line, company chip, tile group titles and the
+  commitments note removed.
+* Dashboard: every filter has a label (Year, Quarter, Month, State, Job number).
+* "All allowed companies" renamed "All selected companies" and shown below
+  "Income and cost per month", both full width.
 
 2.3.0
 -----
