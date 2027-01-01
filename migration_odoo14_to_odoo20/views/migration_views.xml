@@ -31,6 +31,7 @@
                         </group>
                         <group string="Options">
                             <field name="copy_attachments"/>
+                            <field name="fix_posted"/>
                             <field name="attachment_max_mb"/>
                             <field name="include_bills"/>
                             <field name="create_users"/>

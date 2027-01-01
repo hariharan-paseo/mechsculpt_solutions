@@ -42,3 +42,6 @@ become one record.
 ## Updating from an earlier copy
 Replace the folder, restart Odoo and **Upgrade** the module (do not uninstall). Then run **Invoices**:
 drafts that were posted in Odoo 14 get their job number, are posted, and payments are reconciled.
+
+## Data Verification (1.4)
+Odoo 14 Migration > Data Verification: pick a setup, date range, Run Check. Read-only.

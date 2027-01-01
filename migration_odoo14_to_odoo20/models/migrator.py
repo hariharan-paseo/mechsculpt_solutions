@@ -367,26 +367,40 @@ class Migrator:
         limit = (self.cfg.attachment_max_mb or 25) * 1024 * 1024
         Att = self.env['ir.attachment']
         for a in self.rc.read('ir.attachment', ids, ['name', 'mimetype', 'file_size', 'description']):
-            if self.mapped('ir.attachment', a['id']):
+            if self._file_done(a['id'], rec):
                 continue
             if (a.get('file_size') or 0) > limit:
                 self.warn(_('File %(f)s skipped: larger than %(m)s MB', f=a['name'], m=self.cfg.attachment_max_mb))
                 continue
-            datas = self.rc.read_one('ir.attachment', a['id'], ['datas']).get('datas')
-            if not datas:
+            datas = self.rc.read_one('ir.attachment', a['id'], ['datas']).get('datas') or ''
+            if not datas and a.get('file_size'):
                 self.warn(_('File %s has no content in Odoo 14 (check the filestore).', a['name']))
                 continue
             content = base64.b64decode(datas)
             same = Att.search([('res_model', '=', rec._name), ('res_id', '=', rec.id), ('res_field', '=', False),
                                ('name', '=', a['name']),
-                               ('checksum', '=', hashlib.sha1(content).hexdigest())], limit=1)
+                               ('checksum', '=', hashlib.sha1(content).hexdigest())])
+            same = same.filtered(lambda x: not set(self._file_owners(x.id)) - {a['id']})[:1]
             if not same:
                 same = Att.create({'name': a['name'], 'raw': BinaryBytes(content), 'type': 'binary',
                                    'mimetype': a.get('mimetype') or False,
                                    'description': a.get('description') or False,
                                    'res_model': rec._name, 'res_id': rec.id})
                 self.new(_('File attached: %s', a['name']))
+            row = self._map_row('ir.attachment', a['id'])
+            if row:
+                row.local_id = same.id
             self.link('ir.attachment', a['id'], same)
+
+    def _file_owners(self, att_id):
+        return self.Map.search([('source', '=', self.source), ('remote_model', '=', 'ir.attachment'),
+                                ('local_id', '=', att_id)]).mapped('remote_id')
+
+    def _file_done(self, remote_att_id, rec):
+        att = self.mapped('ir.attachment', remote_att_id)
+        if not att or att.sudo().res_model != rec._name or att.sudo().res_id != rec.id:
+            return False
+        return remote_att_id == min(self._file_owners(att.id))
 
     def docs(self, rmodel, remote_id, rec):
         self.safe(_('Attachments of %s', rec.display_name), self.attachments, rmodel, remote_id, rec)
@@ -655,6 +669,8 @@ class Migrator:
         if not self._map_row('sale.order', remote_id).adopted:
             first = order.order_line.filtered('product_id').sorted(lambda l: (l.sequence, l.id))[:1]
             self.fill_header(order, self._code(so), first.product_id)
+        if not self._map_row('sale.order', remote_id).adopted:
+            self.safe(_('Order update'), self.sync_order, order, so)
         self.docs('sale.order', remote_id, order)
         for pid in sorted(so.get('picking_ids') or []):
             self.safe(_('Delivery'), self.picking, pid)
@@ -669,6 +685,47 @@ class Migrator:
             if so.get('invoice_status'):
                 self.sql('UPDATE sale_order SET invoice_status=%s WHERE id=%s', (so['invoice_status'], order.id))
         return order
+
+    def sync_order(self, order, so):
+        """Missing lines, prices, taxes, currency, date and status as they are in Odoo 14."""
+        lines = self._order_lines(so)
+        for l in lines:
+            line = self.mapped('sale.order.line', l['id'])
+            if not line:
+                # no procurement: Odoo 14 deliveries are migrated separately
+                line = self.env['sale.order.line'].with_context(skip_procurement=True).create(
+                    dict(self._sol_vals(l), order_id=order.id))
+                row = self._map_row('sale.order.line', l['id'])
+                if row:
+                    row.local_id = line.id
+                self.link('sale.order.line', l['id'], line)
+                self.new(_('Missing line added: %s', (l.get('name') or '/')[:40]))
+            if l.get('display_type'):
+                continue
+            vals = {f: l.get(f) or 0.0 for f in ('price_unit', 'discount')
+                    if abs(line[f] - (l.get(f) or 0.0)) > 0.0001}
+            taxes = self.taxes(l.get('tax_id'))
+            if set(taxes) != set(line.with_context(active_test=False).tax_ids.ids):
+                vals['tax_ids'] = [(6, 0, taxes)]
+            if vals:
+                line.write(vals)
+                self.new(_('Price / tax updated on %s', (l.get('name') or '/')[:40]))
+        if rid(so.get('currency_id')):
+            cur = self.currency(rid(so['currency_id']))
+            if order.currency_id != cur:
+                self.sql('UPDATE sale_order SET currency_id=%s WHERE id=%s', (cur.id, order.id))
+                self.sql('UPDATE sale_order_line SET currency_id=%s WHERE order_id=%s', (cur.id, order.id))
+                self.env.add_to_compute(order.order_line._fields['price_subtotal'], order.order_line)
+                self.env.add_to_compute(order._fields['amount_total'], order)
+                self.env.flush_all()
+                self.new(_('Currency of %(o)s set to %(c)s', o=order.name, c=cur.name))
+        if so.get('date_order') and str(order.date_order or '')[:19] != so['date_order'][:19]:
+            self.sql('UPDATE sale_order SET date_order=%s WHERE id=%s', (so['date_order'], order.id))
+            self.new(_('Order date of %s updated', order.name))
+        state = {'done': 'sale'}.get(so['state'], so['state'])
+        if order.state != state:
+            self.sql('UPDATE sale_order SET state=%s, locked=%s WHERE id=%s', (state, so['state'] == 'done', order.id))
+            self.new(_('Status of %(o)s set to %(s)s', o=order.name, s=state))
 
     # -------------------------------------------------------------- deliveries
     def picking(self, remote_id):
@@ -760,8 +817,17 @@ class Migrator:
             return None
         if not move:
             move = self._new_invoice(remote_id, m)
-        elif move.state == 'draft' and m['state'] == 'posted':
-            self.repair_draft(move, remote_id, m)
+        else:
+            own = not self._map_row('account.move', remote_id).adopted
+            if own and move.state == 'cancel' and m['state'] == 'posted' and self.cfg.fix_posted:
+                move.button_draft()
+                self.new(_('%s is posted in Odoo 14: reopened', move.name))
+            if own and move.state != 'cancel':
+                self.safe(_('Tax correction'), self.fix_taxes, move, m)
+            if move.state == 'draft' and m['state'] == 'posted':
+                self.repair_draft(move, remote_id, m)
+        if move and not self._map_row('account.move', remote_id).adopted:
+            self.safe(_('Rounding'), self.match_total, move, m)
         if move:
             self.docs('account.move', remote_id, move)
             self.safe(_('Payments of %s', move.name), self._invoice_payments, remote_id, m, move)
@@ -877,6 +943,71 @@ class Migrator:
         if name and move.name != name:
             self._rename(move, name)
 
+    def fix_taxes(self, move, m):
+        rlines = self.rc.read('account.move.line', m.get('invoice_line_ids') or [], AML_FIELDS)
+        rlines.sort(key=lambda l: (l.get('sequence') or 0, l['id']))
+        local = move.invoice_line_ids.sorted('id')
+        if len(rlines) != len(local):
+            return
+        commands = []
+        for l, line in zip(rlines, local):
+            if line.display_type != 'product' or abs((l.get('quantity') or 0) - line.quantity) > 0.0001 \
+                    or abs((l.get('price_unit') or 0) - line.price_unit) > 0.0001:
+                continue
+            want = set(self.taxes(l.get('tax_ids')))
+            if want != set(line.with_context(active_test=False).tax_ids.ids):
+                commands.append((1, line.id, {'tax_ids': [(6, 0, list(want))]}))
+        if commands:
+            self.change_move(move, {'invoice_line_ids': commands}, _('Tax'))
+
+    def match_total(self, move, m):
+        """Rounding difference up to 1.00: make the total equal to Odoo 14."""
+        if m.get('state') != 'posted' or move.state == 'cancel':
+            return
+        diff = move.currency_id.round((m.get('amount_total') or 0.0) - move.amount_total)
+        if move.currency_id.is_zero(diff) or abs(diff) > 1.0:
+            return
+        sign = move.direction_sign
+        ids = self.rc.search('account.move.line', [('move_id', '=', m['id']), ('tax_line_id', '!=', False)])
+        remote_tax = sign * sum(l['amount_currency'] for l in
+                                self.rc.read('account.move.line', ids, ['amount_currency']))
+        taxes = move.line_ids.filtered(lambda l: l.display_type == 'tax')
+        if taxes and move.currency_id.is_zero(remote_tax - sign * sum(taxes.mapped('amount_currency')) - diff):
+            line = max(taxes, key=lambda l: abs(l.amount_currency))
+            vals = {'line_ids': [(1, line.id, {'amount_currency': line.amount_currency + sign * diff})]}
+        else:
+            vals = {'invoice_line_ids': [(0, 0, {'name': 'Rounding', 'quantity': 1.0, 'price_unit': diff,
+                                                  'tax_ids': [(6, 0, [])]})]}
+        self.change_move(move, vals, _('Rounding'))
+
+    def change_move(self, move, vals, label):
+        """Draft: write. Posted: only with the option, reset / write / post / reconcile in one savepoint."""
+        if move.state == 'draft':
+            move.write(vals)
+            self.new(_('%(l)s corrected on %(m)s', l=label, m=move.name))
+            return
+        if not self.cfg.fix_posted:
+            self.warn(_('%(l)s of %(m)s differs from Odoo 14 (posted, not changed).', l=label, m=move.name))
+            return
+
+        def open_lines():
+            return move.line_ids.filtered(
+                lambda l: l.account_id.account_type in ('asset_receivable', 'liability_payable'))
+
+        name, date = move.name, move.date
+        with self.env.cr.savepoint():
+            lines = open_lines()
+            others = (lines.matched_debit_ids.debit_move_id | lines.matched_credit_ids.credit_move_id) - lines
+            others = others.filtered(lambda l: l.journal_id != self.company.currency_exchange_journal_id)
+            move.button_draft()
+            move.write(vals)
+            move.action_post()
+            if move.name != name or move.date != date:
+                raise UserError(_('Posting again would change the number or date (locked period?).'))
+            if others:
+                (open_lines() + others).filtered(lambda l: not l.reconciled).reconcile()
+        self.new(_('%(l)s corrected on posted %(m)s', l=label, m=name))
+
     def _invoice_payments(self, remote_id, m, move):
         if move.state != 'posted' or m.get('payment_state') not in ('paid', 'in_payment', 'partial', 'reversed'):
             return
@@ -911,6 +1042,11 @@ class Migrator:
     def payment(self, remote_id):
         hit = self.mapped('account.payment', remote_id)
         if hit:
+            if not hit.move_id and hit.state != 'draft' and not self._map_row('account.payment', remote_id).adopted:
+                hit.action_draft()
+                self._outstanding(hit)
+                hit.action_post()
+                self.new(_('Journal entry added to payment %s', hit.name))
             self.docs('account.payment', remote_id, hit)
             return hit
         p = self.rc.read_one('account.payment', remote_id, PAY_FIELDS)
@@ -945,6 +1081,7 @@ class Migrator:
                 ctx['default_job_number_id'] = move.job_number_id.id
                 break
         pay = self.env['account.payment'].with_context(**ctx).create(vals)
+        self._outstanding(pay)
         pay.action_post()
         if number and number != '/':
             self.sql('UPDATE account_payment SET name=%s WHERE id=%s', (number, pay.id))
@@ -954,6 +1091,10 @@ class Migrator:
         self.new(_('Payment created: %(n)s %(a)s', n=number, a=p['amount']))
         self.docs('account.payment', remote_id, pay)
         return pay
+
+    def _outstanding(self, pay):
+        if not pay.outstanding_account_id:
+            pay.outstanding_account_id = pay._get_outstanding_account(pay.payment_type)
 
     def payment_with_invoices(self, remote_id):
         pay = self.payment(remote_id)

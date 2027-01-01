@@ -78,6 +78,8 @@ class Mig14Config(models.Model):
     include_bills = fields.Boolean('Also vendor bills and vendor payments')
     create_users = fields.Boolean('Create missing salespersons (archived)', default=True)
     copy_attachments = fields.Boolean('Copy attachments', default=True)
+    fix_posted = fields.Boolean('Correct posted invoices to match Odoo 14',
+                                help='On a re-run: reset to draft, correct tax / rounding, post and reconcile again.')
     attachment_max_mb = fields.Integer('Max file size (MB)', default=25)
     job_field = fields.Char('Odoo 14 job number field', default='job_code')
     header_product_field = fields.Char('Odoo 20 header product field',
