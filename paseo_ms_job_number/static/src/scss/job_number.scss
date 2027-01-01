@@ -52,10 +52,6 @@ $jn-red: #d9480f;     // negative margin
     background: linear-gradient(135deg, $jn-brand-orange, $jn-brand-blue);
     color: #fff; font-size: 26px;
 }
-.o_jnd_sub {
-    color: var(--bs-secondary-color, #6c757d); font-size: .875rem;
-    .o_field_widget { width: auto; }
-}
 .o_jnd_actions {
     display: flex; flex-wrap: wrap; gap: 6px;
     .btn { border-radius: 10px; }
@@ -74,21 +70,22 @@ $jn-red: #d9480f;     // negative margin
     display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
     padding: 8px 12px;
     .o_jnd_filter_fields {
-        display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
-        .o_field_widget { min-width: 140px; width: auto; }
+        flex: 1 1 0; min-width: 0;
+        display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap;
     }
-    .o_field_many2many_tags { min-width: 240px; }
     .btn-link { margin-left: auto; }
 }
-// Company of the company switcher (read-only here)
-.o_jnd_filters .o_jnd_filter_fields .o_jnd_company_chip {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 3px 10px; border-radius: 10px; cursor: help;
-    background: var(--bs-tertiary-bg, #f6f7f9);
-    border: 1px solid var(--bs-border-color, #e5e7eb);
-    font-weight: 600; white-space: nowrap;
-    > .oi { color: $jn-brand-blue; font-size: 16px; }
-    .o_field_widget { min-width: 0; width: auto; }
+// "Year: ____"
+.o_jnd_filters .o_jnd_filter {
+    display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto;
+    label { margin: 0; font-weight: 600; white-space: nowrap; color: var(--bs-secondary-color, #6c757d); }
+    label sup { display: none; }
+    .o_field_widget {
+        width: 120px; min-width: 0; margin: 0;
+        border-bottom: 1px solid var(--bs-border-color, #e5e7eb);
+    }
+    &:last-child { flex: 1 1 260px; }
+    .o_field_many2many_tags { width: auto; flex: 1 1 auto; }
 }
 
 // KPI cards
@@ -167,21 +164,13 @@ $jn-red: #d9480f;     // negative margin
     padding: 24px 0; color: var(--bs-secondary-color, #6c757d);
 }
 
-// Document tiles - two labelled groups:
-//   Booked (income green / cost orange) and Commitments (blue).
+// Document tiles - two groups, told apart by colour:
+//   booked (income green / cost orange) and commitments (blue).
 // Label and icon share one row, so a long label can never run under the icon.
 .o_jnd_docs_row {
     display: grid; gap: 14px 20px;
     @media (min-width: 1200px) { grid-template-columns: 4fr 3fr; }
 }
-.o_jnd_docs_title {
-    display: flex; align-items: center; gap: 6px; margin-bottom: 8px;
-    font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
-    color: var(--bs-secondary-color, #6c757d);
-    .oi { font-size: 16px; }
-}
-.o_jnd_docs_title_booked .oi { color: $jn-green; }
-.o_jnd_docs_title_commit .oi { color: $jn-brand-blue; }
 .o_jnd_docs {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -241,7 +230,7 @@ button.o_jnd_doc:has(.o_jnd_doc_empty_mark) {
 }
 .o_jnd_col {
     display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-    gap: 4px; height: 100%; min-width: 58px;
+    gap: 4px; height: 100%; flex: 1 0 auto; min-width: 58px;
     b { font-size: .72rem; font-weight: 600; white-space: nowrap; }
     span { font-size: .72rem; color: var(--bs-secondary-color, #6c757d); white-space: nowrap; }
 }
@@ -259,22 +248,6 @@ button.o_jnd_doc:has(.o_jnd_doc_empty_mark) {
     font-size: .8125rem; color: var(--bs-secondary-color, #6c757d);
     i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
     .o_jnd_note { margin: 0; }
-}
-
-// Month chart and companies in one row (stacked below 1200px).
-.o_jnd_row {
-    display: flex; flex-direction: column; gap: 16px;
-    @media (min-width: 1200px) {
-        flex-direction: row;
-        > .o_jnd_card { flex: 11 1 0; }
-        > .o_jnd_card:first-child { flex-grow: 13; }
-        .o_jnd_cols { gap: 4px; }
-        .o_jnd_col { flex: 1 0 auto; min-width: 46px; b { font-size: .66rem; } }
-        .o_jnd_table { font-size: .8rem; }
-        .o_jnd_table th { white-space: normal; font-size: .68rem; vertical-align: bottom; }
-        .o_jnd_table th, .o_jnd_table td { padding-left: 5px; padding-right: 5px; }
-        .o_jnd_table td.text-end { white-space: nowrap; }
-    }
 }
 
 // Tables

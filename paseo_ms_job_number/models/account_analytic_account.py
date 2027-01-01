@@ -14,6 +14,14 @@ class AccountAnalyticAccount(models.Model):
             ('cancel','Cancel'),
         ], default="draft", string="state", copy=False)
 
+    job_number_type = fields.Selection(
+        [
+            ('onsite', 'Onsite'),
+            ('home', 'Home'),
+            ('office', 'Office'),
+            ('home_office', 'Home and Office'),
+        ], string='Job Number Type', default='onsite', tracking=True)
+
     user_id = fields.Many2one(
         'res.users', string='Responsible', copy=False,
         index='btree_not_null',

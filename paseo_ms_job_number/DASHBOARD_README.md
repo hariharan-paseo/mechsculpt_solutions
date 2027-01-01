@@ -1,7 +1,15 @@
 # Job Number Dashboard
 
-Added to `paseo_ms_job_number` in `20.0.2.0.0`, current version `20.0.2.3.2`.
+Added to `paseo_ms_job_number` in `20.0.2.0.0`, current version `20.0.2.5.0`.
 Built for **Odoo 20**.
+
+## 2.4.0
+
+* Company / period line, company chip, tile group titles and the commitments
+  note removed; the company is the one shown in the switcher (top right).
+* Every filter has a label: Year, Quarter, Month, State, Job number.
+* *All allowed companies* renamed *All selected companies*, shown below
+  *Income and cost per month*, both full width.
 
 ## 2.3.0
 
@@ -158,7 +166,7 @@ current company's part (`job_filter_ids`, computed with an inverse). Switching
 away and back brings the selection back.
 
 Administrators with several companies ticked in the switcher get an extra
-"All allowed companies" block at the bottom: one line per company, **each in
+"All selected companies" block at the bottom: one line per company, **each in
 its own currency**, never added together.
 
 ## Filters (requirement 3)
