@@ -43,6 +43,10 @@ MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
 
 
 
+# Rows per page of the job-wise summary.
+JOBS_PER_PAGE = 40
+
+
 class JobNumberDashboard(models.Model):
     _name = 'job.number.dashboard'
     _description = 'Job Number Dashboard'
@@ -91,6 +95,9 @@ class JobNumberDashboard(models.Model):
         [('all', 'All'), ('draft', 'In use'), ('done', 'Done'), ('cancel', 'Cancel')],
         string="Status", required=True, default='all')
 
+    # Current page of the job-wise summary (back to 1 when a filter changes).
+    jobs_page = fields.Integer(default=1)
+
     date_from = fields.Date(compute='_compute_dates')
     date_to = fields.Date(compute='_compute_dates')
     period_label = fields.Char(compute='_compute_dates')
@@ -125,6 +132,8 @@ class JobNumberDashboard(models.Model):
     trend_label = fields.Char(compute='_compute_dashboard')
 
     html_trend = fields.Html(compute='_compute_dashboard', sanitize=False)
+    jobs_page_count = fields.Integer(compute='_compute_dashboard')
+    jobs_range_label = fields.Char(compute='_compute_dashboard')
     html_jobs = fields.Html(compute='_compute_dashboard', sanitize=False)
     html_companies = fields.Html(compute='_compute_dashboard', sanitize=False)
 
@@ -136,6 +145,8 @@ class JobNumberDashboard(models.Model):
         dashboard = self.search([('user_id', '=', self.env.uid)], limit=1, order='id')
         if not dashboard:
             dashboard = self.create({'user_id': self.env.uid})
+        elif dashboard.jobs_page != 1:
+            dashboard.jobs_page = 1
         return {
             'type': 'ir.actions.act_window',
             'name': self.env._("Job Number Dashboard"),
@@ -152,8 +163,27 @@ class JobNumberDashboard(models.Model):
         # record again, which recomputes every figure.
         return True
 
+    @api.onchange('year', 'quarter', 'month', 'job_filter_ids', 'state_filter')
+    def _onchange_filters(self):
+        self.jobs_page = 1
+
+    def action_jobs_previous(self):
+        return self._move_jobs_page(-1)
+
+    def action_jobs_next(self):
+        return self._move_jobs_page(1)
+
+    def _move_jobs_page(self, step):
+        """Previous / next page; wraps around like the standard Odoo pager."""
+        self.ensure_one()
+        count = self.jobs_page_count
+        page = min(max(self.jobs_page, 1), count)
+        self.jobs_page = (page - 1 + step) % count + 1
+        return True
+
     def action_reset_filters(self):
         self.write({
+            'jobs_page': 1,
             'year': str(fields.Date.context_today(self).year),
             'quarter': 'all', 'month': 'all',
             'job_filter_ids': [Command.clear()], 'state_filter': 'all',
@@ -301,7 +331,7 @@ class JobNumberDashboard(models.Model):
     # Single compute
     # ------------------------------------------------------------------
     @api.depends('company_id', 'year', 'quarter', 'month', 'job_filter_ids', 'state_filter',
-                 'date_from', 'date_to', 'is_manager')
+                 'date_from', 'date_to', 'is_manager', 'jobs_page')
     @api.depends_context('uid', 'company', 'allowed_company_ids')
     def _compute_dashboard(self):
         for rec in self:
@@ -363,7 +393,7 @@ class JobNumberDashboard(models.Model):
                 'count': sum(m.get(job.id, (0.0, 0))[1] for m in doc_maps),
             })
         # Loss-making jobs first (largest loss on top), then the others by
-        # income, so a loss is never cut off by the 40-row limit.
+        # income, so the losses are always on the first page.
         rows.sort(key=lambda r: (0, r['margin']) if r['margin'] < 0 else (1, -r['income']))
 
         vals = {
@@ -400,7 +430,13 @@ class JobNumberDashboard(models.Model):
                     'kpi_expense', 'kpi_labour', 'kpi_sale_order', 'kpi_purchase_order'):
             vals[key] = round(vals[key])
         vals['html_trend'] = self._render_trend(jobs)
-        vals['html_jobs'] = self._render_jobs(rows)
+        page_count = max(1, -(-len(rows) // JOBS_PER_PAGE))
+        start = (min(max(self.jobs_page, 1), page_count) - 1) * JOBS_PER_PAGE
+        page_rows = rows[start:start + JOBS_PER_PAGE]
+        vals['jobs_page_count'] = page_count
+        vals['jobs_range_label'] = '%d-%d / %d' % (
+            start + 1 if rows else 0, start + len(page_rows), len(rows))
+        vals['html_jobs'] = self._render_jobs(page_rows)
         vals['html_companies'], vals['show_companies'] = self._render_companies()
         return vals
 
@@ -527,7 +563,7 @@ class JobNumberDashboard(models.Model):
         state_labels = dict(self.env['account.analytic.account']._fields['state']
                             ._description_selection(self.env))
         body = []
-        for r in rows[:40]:
+        for r in rows:
             job, margin = r['job'], r['margin']
             state = Markup('<span class="o_jnd_tag o_jnd_tag_%s">%s</span>') % (
                 job.state or 'draft',
@@ -547,19 +583,14 @@ class JobNumberDashboard(models.Model):
                 'neg' if margin < 0 else 'pos', self._money(margin),
                 'neg' if margin < 0 else 'pos',
                 ('%.1f%%' % r['pct']) if r['income'] else '-'))
-        more = Markup('')
-        if len(rows) > 40:
-            more = Markup('<div class="o_jnd_note">%s</div>') % self.env._(
-                "Showing 40 of %(total)s job numbers: loss-making ones first, then by "
-                "income. Use the Job Numbers filter above to narrow the list.", total=len(rows))
         return Markup(
-            '<div class="o_jnd_table_scroll"><table class="o_jnd_table"><thead><tr><th>%s</th><th>%s</th>'
+            '<div class="o_jnd_table_scroll o_jnd_jobs_box"><table class="o_jnd_table"><thead><tr><th>%s</th><th>%s</th>'
             '<th class="text-center">%s</th><th class="text-end">%s</th><th class="text-end">%s</th>'
             '<th class="text-end">%s</th><th class="text-end">%s</th></tr></thead>'
-            '<tbody>%s</tbody></table></div>%s') % (
+            '<tbody>%s</tbody></table></div>') % (
             self.env._("Job Number"), self.env._("Responsible"), self.env._("Documents"),
             self.env._("Income"), self.env._("Cost"), self.env._("Gross Margin"),
-            self.env._("Margin %"), Markup('').join(body), more)
+            self.env._("Margin %"), Markup('').join(body))
 
     def _render_companies(self):
         """Managers with several companies allowed: one line per company, each

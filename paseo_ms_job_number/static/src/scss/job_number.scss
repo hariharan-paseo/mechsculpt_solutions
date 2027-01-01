@@ -71,21 +71,24 @@ $jn-red: #d9480f;     // negative margin
     padding: 8px 12px;
     .o_jnd_filter_fields {
         flex: 1 1 0; min-width: 0;
-        display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap;
+        display: flex; align-items: baseline; gap: 8px 18px; flex-wrap: wrap;
     }
     .btn-link { margin-left: auto; }
 }
-// "Year: ____"
+// "Year: ____" - dropdowns of equal width, label and value on one baseline.
 .o_jnd_filters .o_jnd_filter {
-    display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto;
-    label { margin: 0; font-weight: 600; white-space: nowrap; color: var(--bs-secondary-color, #6c757d); }
+    display: flex; align-items: baseline; gap: 8px;
+    flex: 1 1 160px; min-width: 0; max-width: 230px;
+    &:last-child { flex: 1.8 1 270px; max-width: 380px; }   // room for a full job number
+    label {
+        margin: 0; padding: 0; flex: 0 0 auto; line-height: 1.5;
+        font-weight: 600; white-space: nowrap; color: var(--bs-secondary-color, #6c757d);
+    }
     label sup { display: none; }
     .o_field_widget {
-        width: 120px; min-width: 0; margin: 0;
+        flex: 1 1 0; width: auto; min-width: 0; margin: 0;
         border-bottom: 1px solid var(--bs-border-color, #e5e7eb);
     }
-    &:last-child { flex: 1 1 260px; }
-    .o_field_many2many_tags { width: auto; flex: 1 1 auto; }
 }
 
 // KPI cards
@@ -252,6 +255,23 @@ button.o_jnd_doc:has(.o_jnd_doc_empty_mark) {
 
 // Tables
 .o_jnd_table_scroll { overflow-x: auto; }
+// Job-wise summary: scrolls inside the card, so the sections below stay close.
+.o_jnd_jobs_box {
+    max-height: 420px; overflow-y: auto;
+    scrollbar-width: thin;
+    thead th {
+        position: sticky; top: 0; z-index: 1; border-bottom: 0;
+        background: var(--o-view-background-color, var(--bs-body-bg, #fff));
+        box-shadow: inset 0 -1px 0 var(--bs-border-color, #e5e7eb);
+    }
+}
+.o_jnd_head_right, .o_jnd_pager { display: inline-flex; align-items: center; gap: 6px; }
+.o_jnd_head_right { gap: 14px; }
+.o_jnd_pager {
+    font-size: .8125rem; font-weight: 400;
+    .o_field_widget { width: auto; margin: 0; white-space: nowrap; }
+    .btn { padding: 2px 6px; }
+}
 .o_jnd_table {
     width: 100%; border-collapse: collapse; font-size: .875rem;
     th {

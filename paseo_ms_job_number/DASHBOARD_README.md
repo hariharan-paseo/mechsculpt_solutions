@@ -1,7 +1,14 @@
 # Job Number Dashboard
 
-Added to `paseo_ms_job_number` in `20.0.2.0.0`, current version `20.0.2.5.0`.
+Added to `paseo_ms_job_number` in `20.0.2.0.0`, current version `20.0.2.6.0`.
 Built for **Odoo 20**.
+
+## 2.6.0
+
+* Filter dropdowns of equal width, shorter Job number field, labels aligned with their values.
+* *Job-wise summary*: 40 job numbers per page (previous / next), loss-making
+  ones first; the table scrolls inside its card with a fixed header. Changing
+  a filter goes back to page 1.
 
 ## 2.4.0
 

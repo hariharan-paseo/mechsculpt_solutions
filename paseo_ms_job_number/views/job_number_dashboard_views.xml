@@ -20,6 +20,8 @@
                 <field name="date_from" invisible="1"/>
                 <field name="date_to" invisible="1"/>
                 <field name="show_companies" invisible="1"/>
+                <field name="jobs_page" invisible="1"/>
+                <field name="jobs_page_count" invisible="1"/>
                 <div class="o_jnd_wrap">
 
                     <!-- ===== Header ===== -->
@@ -200,8 +202,17 @@
                         <div class="o_jnd_card_head">
                             <span><i class="oi" data-icon="table_rows" title="Job numbers"/> Job-wise summary
                                 <span class="o_jnd_count"><field name="kpi_job_count" class="d-inline"/></span></span>
-                            <button name="action_open_jobs" type="object" class="btn btn-link btn-sm"
-                                    string="All job numbers" icon="arrow_forward"/>
+                            <span class="o_jnd_head_right">
+                                <span class="o_jnd_pager" invisible="jobs_page_count &lt; 2">
+                                    <field name="jobs_range_label" class="d-inline"/>
+                                    <button name="action_jobs_previous" type="object" class="btn btn-secondary btn-sm"
+                                            icon="chevron_left" title="Previous page"/>
+                                    <button name="action_jobs_next" type="object" class="btn btn-secondary btn-sm"
+                                            icon="chevron_right" title="Next page"/>
+                                </span>
+                                <button name="action_open_jobs" type="object" class="btn btn-link btn-sm"
+                                        string="All job numbers" icon="arrow_forward"/>
+                            </span>
                         </div>
                         <field name="html_jobs" nolabel="1" readonly="1"/>
                     </div>

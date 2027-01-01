@@ -4,9 +4,16 @@
     'author': 'Paseo',
     'summary': 'Track all income and expenses under a single entity: the Job Number',
     'category': 'Account',
-    'version': '20.0.2.5.0',
+    'version': '20.0.2.6.0',
     'website': 'https://paseo.org.in/',
     'description': """Customisation
+
+2.6.0
+-----
+* Dashboard filters: dropdowns of equal width, labels aligned with their
+  values, shorter Job number field.
+* Job-wise summary: 40 job numbers per page with previous / next buttons, and
+  the table scrolls inside its card.
 
 2.5.0
 -----
