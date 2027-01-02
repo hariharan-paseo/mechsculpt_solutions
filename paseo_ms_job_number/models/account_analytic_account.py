@@ -34,14 +34,10 @@ class AccountAnalyticAccount(models.Model):
         """Onsite location of the current company."""
         return self.env['hr.work.location']._get_onsite_location(self.env.company)
 
-    @api.depends_context('job_number_only')
+    @api.depends('name')
     def _compute_display_name(self):
-        """Standard name is "[code] name - customer". With ``job_number_only``
-        in the context (sales order form) only the job number is shown."""
-        super()._compute_display_name()
-        if self.env.context.get('job_number_only'):
-            for account in self:
-                account.display_name = account.name
+        for account in self:
+            account.display_name = account.name or "Job number"
 
     def action_set_done(self):
         self.write({'state': 'done'})
