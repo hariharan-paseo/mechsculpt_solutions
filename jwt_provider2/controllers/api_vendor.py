@@ -14,6 +14,7 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.http import request
 
 from .. import util
+from .api_ess_common import _gst_status
 from .api_mech import _response, _body, _json_api, _pagination, _page_info, _search_term
 from .api_employee import _current_employee, _input, _to_bool
 from .expense_api import _claim_company, _company_domain, _person_code
@@ -43,6 +44,7 @@ def _vendor_data(partner):
         'city': partner.city or None,
         'phone': partner.phone or None,
         'gstin': partner.vat or None,
+        'gst_status': partner.gst_status or None,
         'email': partner.email or None,
     }
 
@@ -107,6 +109,11 @@ class MechVendorController(http.Controller):
             return error
         Partner = request.env['res.partner'].sudo().with_company(company)
         domain = _vendor_domain(company)
+        if kw.get('gst_status') not in (None, ''):
+            gst_status = _gst_status(kw.get('gst_status'))
+            if not gst_status:
+                return _response(False, 400, {'message': "gst_status must be GST or NONGST"})
+            domain.append(('gst_status', '=', gst_status))
         term = _search_term(kw)
         if term:
             digits = re.sub(r'\D', '', term)
@@ -140,6 +147,12 @@ class MechVendorController(http.Controller):
         phone = str(_input(body, kw, 'phone') or '').strip()
         gstin = re.sub(r'\s+', '', str(_input(body, kw, 'gstin') or '')).upper()
         email = str(_input(body, kw, 'email') or '').strip()
+        raw_status = _input(body, kw, 'gst_status')
+        gst_status = _gst_status(raw_status)
+        if raw_status not in (None, '') and not gst_status:
+            return _response(False, 400, {'message': "gst_status must be GST or NONGST"})
+        if not gst_status and gstin:
+            gst_status = 'GST'
         if not name or not phone:
             return _response(False, 400, {'message': "Please enter the vendor name and phone number"})
         if len(name) > NAME_MAX:
@@ -158,6 +171,12 @@ class MechVendorController(http.Controller):
         found = vendors.filtered(lambda p: (gstin and (p.vat or '').upper() == gstin)
                                  or (p.phone and _phone_key(p.phone, company) == key))[:1]
         if found:
+            if gst_status and not found.gst_status:
+                found.gst_status = gst_status
+            elif gst_status and found.gst_status != gst_status and raw_status not in (None, ''):
+                return _response(False, 409, {
+                    'message': "%s is already saved as a %s vendor" % (found.name, found.gst_status),
+                    'vendor': _vendor_data(found)})
             return _response(True, 200, {'vendor': _vendor_data(found), 'existing': True})
 
         try:
@@ -166,6 +185,7 @@ class MechVendorController(http.Controller):
                     'name': name,
                     'phone': phone,
                     'vat': gstin or False,
+                    'gst_status': gst_status or False,
                     'email': email or False,
                     'company_id': company.id,
                     'country_id': company.country_id.id,

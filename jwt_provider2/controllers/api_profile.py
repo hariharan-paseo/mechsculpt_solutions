@@ -18,7 +18,7 @@ from odoo import http
 from odoo.http import request
 
 from .api_mech import _response, _body, _json_api
-from .api_employee import _current_employee, _input
+from .api_employee import _current_employee, _input, _blood_group
 from .api_ess_common import _local_today, _ordinal, _time12, _employee_code
 
 _logger = logging.getLogger(__name__)
@@ -180,6 +180,7 @@ def profile_extras(employee):
             'name': emp.name,
             'role': role or None,                       # "Service Engineer · Field Service"
             'code': _employee_code(emp),               # "EMP-0142"
+            'bloodGroup': _blood_group(emp),
             'isActive': bool(emp.active),
         },
         'workDetails': {

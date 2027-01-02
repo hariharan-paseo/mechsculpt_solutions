@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hr_work_location_form_job_number" model="ir.ui.view">
+        <field name="name">hr.work.location.form.job.number</field>
+        <field name="model">hr.work.location</field>
+        <field name="inherit_id" ref="hr.hr_work_location_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group name="job_number_group" string="Job Number">
+                    <field name="default_job_number_id"
+                           options="{'no_create': True}" context="{'job_number_only': True}"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="hr_work_location_list_job_number" model="ir.ui.view">
+        <field name="name">hr.work.location.list.job.number</field>
+        <field name="model">hr.work.location</field>
+        <field name="inherit_id" ref="hr.hr_work_location_tree_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="inside">
+                <field name="default_job_number_id" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

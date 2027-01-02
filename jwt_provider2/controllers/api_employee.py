@@ -54,7 +54,8 @@ from odoo.tools.sql import escape_like_value
 from .. import util
 from ..models.access_token import token_hash
 from .api_mech import (_response, _body, _json_api, _pagination, _page_info,
-                       PIN_MAX_FAILURES, PIN_LOCK_SECONDS)
+                       PIN_MAX_FAILURES, PIN_LOCK_SECONDS,
+                       _company_display)
 
 _logger = logging.getLogger(__name__)
 
@@ -341,6 +342,7 @@ def _issue_login(employee, company, remember_me, login_type):
         'employee_name': employee.name,
         'company_id': company.id,
         'company_name': company.name,
+        'company_display_name': _company_display(company),
         # sign-in success screen (photo ring, name, "Signed in to {company} · {city}") - 20.0.1.8.0
         'employee': login_employee_data(employee),
     })
@@ -388,8 +390,10 @@ def login_employee_data(employee):
         'job_title': emp.job_title or emp.job_id.name or None,
         'company_id': company.id,
         'company_name': company.name,
+        'company_country': company.country_id.name or None,
+        'company_display_name': _company_display(company),
         'city': city,
-        'signedInLabel': "Signed in to %s" % ' · '.join(p for p in (company.name, city) if p),
+        'signedInLabel': "Signed in to %s" % _company_display(company),
     }
 
 
@@ -577,6 +581,13 @@ def _field(record, name):
     return value or None
 
 
+def _blood_group(employee):
+    """"O+" ... from the employee form (paseo_ms_hrms), None when not filled."""
+    employee = employee.sudo()
+    value = employee.hrms_blood_group
+    return dict(employee._fields['hrms_blood_group'].selection).get(value) if value else None
+
+
 def _employee_data(employee):
     image = employee.image_128
     return {
@@ -593,6 +604,7 @@ def _employee_data(employee):
         'workPhone': _field(employee, 'work_phone'),
         'mobilePhone': _field(employee, 'mobile_phone'),
         'workLocation': _field(employee, 'work_location_id'),
+        'blood_group': _blood_group(employee),
         'company': {'id': employee.company_id.id, 'name': employee.company_id.name},
         # base64, 128px. Odoo 20 returns binary fields as raw BinaryValue: encode it (it used to
         # be sent as-is, which made this route fail for employees with a photo).

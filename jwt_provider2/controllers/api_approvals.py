@@ -4,6 +4,8 @@ MechSculpt ESS - Approvals menu (new in 20.0.1.31.0)        Bearer <employee acc
 
 GET  /api/mech/approvals/summary                     pending count per enabled module
 GET  /api/mech/approvals/<module>?page=1&limit=20    pending requests assigned to me
+     crm only: &state=submitted|approved|rejected &date_from= &date_to= (or &month=YYYY-MM) &salesperson_id=5,8
+GET  /api/mech/approvals/crm/salespersons            employees ticked Is Salesperson, for the filter
 GET  /api/mech/approvals/<module>/<id>               one of them, with its details and files
 GET  /api/mech/approvals/<module>/<id>/attachments/<attachment_id>      download a file
 POST /api/mech/approvals/<module>/<id>/approve       {} (overtime: "approved_hours"; expense: "confirm_duplicate")
@@ -12,6 +14,7 @@ POST /api/mech/approvals/<module>/<id>/reject        {"reason": "..."}
 <module> = crm | overtime | leave | expense. Rules: models/mobile_approval.py.
 """
 import logging
+from datetime import datetime, time, timedelta
 
 from odoo import http
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -21,6 +24,7 @@ from odoo.tools import html2plaintext
 from ..models.mobile_approval import MODEL_NAMES, MODULES
 from .api_mech import _response, _body, _json_api, _pagination, _page_info
 from .api_employee import _current_employee, _iso, _to_bool
+from .api_ess_common import _gst_status, _to_utc
 
 _logger = logging.getLogger(__name__)
 
@@ -63,6 +67,67 @@ def _find(module, user, record_id):
     return None, _response(False, 404, {'message': "Request not found"})
 
 
+CRM_STATES = {'submitted': "Pending", 'approved': "Approved", 'rejected': "Rejected"}
+
+
+def _salesperson_domain(user):
+    return [('is_crm_salesperson', '=', True), ('company_id', 'in', user.company_ids.ids)]
+
+
+def _crm_filters(employee, kw):
+    """(state, extra domain, None) or (None, None, error). Calendar = day the RFQ was submitted."""
+    fail = lambda message: (None, None, _response(False, 400, {'message': message}))
+    state = str(kw.get('state') or 'submitted').strip().lower()
+    if state not in CRM_STATES:
+        return fail("state must be submitted, approved or rejected")
+    first = last = None
+    try:
+        month = str(kw.get('month') or '').strip()
+        if month:
+            first = datetime.strptime(month, '%Y-%m').date()
+            last = (first + timedelta(days=31)).replace(day=1) - timedelta(days=1)
+        if kw.get('date_from'):
+            first = datetime.strptime(str(kw['date_from']).strip(), '%Y-%m-%d').date()
+        if kw.get('date_to'):
+            last = datetime.strptime(str(kw['date_to']).strip(), '%Y-%m-%d').date()
+    except ValueError:
+        return fail("Use date_from / date_to as YYYY-MM-DD and month as YYYY-MM")
+    if first and last and first > last:
+        return fail("date_from cannot be after date_to")
+    domain = []
+    if first:
+        domain.append(('rfq_submitted_on', '>=', _to_utc(employee, datetime.combine(first, time.min))))
+    if last:
+        domain.append(('rfq_submitted_on', '<', _to_utc(employee, datetime.combine(last + timedelta(days=1), time.min))))
+    ids = [part.strip() for part in str(kw.get('salesperson_id') or '').split(',') if part.strip()]
+    if ids:
+        if not all(part.isdigit() for part in ids):
+            return fail("salesperson_id must be a number, or numbers separated by commas")
+        ids = [int(part) for part in ids]
+        # no Sales Person on the RFQ: the employee who submitted it from the app counts
+        domain += ['|', ('sales_employee_id', 'in', ids),
+                   '&', ('sales_employee_id', '=', False), ('mech_submitted_by_id', 'in', ids)]
+    return state, domain, None
+
+
+def _crm_records(user, state, extra):
+    Lead = request.env['crm.lead'].sudo()
+    order = 'id' if state == 'submitted' else 'rfq_submitted_on desc, id desc'
+    return Lead.search(request.env['mech.approval']._crm_domain(user, state) + extra, order=order)
+
+
+def _find_readable(module, user, record_id):
+    """Like _find, but decided RFQs of this approver can be opened too (history tabs)."""
+    if module == 'crm':
+        Approval = request.env['mech.approval']
+        for state in ('approved', 'rejected'):
+            record = request.env['crm.lead'].sudo().search(
+                Approval._crm_domain(user, state) + [('id', '=', record_id)], limit=1)
+            if record:
+                return record, None
+    return _find(module, user, record_id)
+
+
 def _named(record):
     return {'id': record.id, 'name': record.display_name} if record else None
 
@@ -102,7 +167,9 @@ def _item(record, module):
                 'date': _day(record.date_deadline),
                 'amount': _money(record.expected_revenue, record.company_id.currency_id)
                 if record.expected_revenue else None,
-                'hours': None, 'status': 'pending', 'statusLabel': "Pending"}
+                'hours': None, 'status': 'pending' if record.rfq_approval_state == 'submitted'
+                else record.rfq_approval_state, 'statusLabel': CRM_STATES[record.rfq_approval_state],
+                'salesperson': _named(record.sales_employee_id)}
     elif module == 'overtime':
         employee = record.employee_id
         data = {'reference': record.name, 'title': employee.name,
@@ -136,7 +203,9 @@ def _details(record, module):
                 'email': record.email_from or None, 'deadline': _day(record.date_deadline),
                 'salesperson': record.sales_employee_id.name or record.user_id.name or None,
                 'remarks': (html2plaintext(record.description).strip() or None) if record.description else None,
-                'resubmitCount': record.rfq_resubmit_count}
+                'resubmitCount': record.rfq_resubmit_count,
+                'decidedBy': (record.rfq_approved_by_id.name or None)
+                if record.rfq_approval_state == 'approved' else None}
     if module == 'overtime':
         return {'start': _iso(record.start_datetime), 'end': _iso(record.end_datetime),
                 'hours': round(record.hours, 2), 'approvedHours': round(record.approved_hours or record.hours, 2),
@@ -155,7 +224,8 @@ def _details(record, module):
             if record.payment_mode == 'company_account' else None,
             'purchasePerson': _person(record.mobile_purchase_person_id or record.employee_id),
             'vendor': _named(record.vendor_id), 'invoiceNumber': record.mobile_invoice_number or None,
-            'job': _named(record.job_id), 'notes': record.description or None}
+            'job': _named(record.job_id), 'notes': record.description or None,
+            'gstStatus': _gst_status(record.gst_status)}
 
 
 def _full(record, module):
@@ -232,6 +302,19 @@ class MechApprovalController(http.Controller):
             'modules': [{'module': code, 'name': MODULE_NAMES[code], 'pendingCount': count}
                         for code, count in counts.items()]})
 
+    @http.route(PATH + '/crm/salespersons', methods=['GET'], **ROUTE)
+    @_json_api
+    def approval_salespersons(self, **kw):
+        _employee, user, error = _approver(kw, 'crm')
+        if error:
+            return error
+        people = request.env['hr.employee'].sudo().search(_salesperson_domain(user), order='name, id')
+        return _response(True, 200, {
+            'message': "Salespersons fetched successfully",
+            'salespersons': [{'id': p.id, 'name': p.name, 'jobTitle': p.job_title or p.job_id.name or None,
+                              'company': _named(p.company_id)} for p in people],
+            'count': len(people)})
+
     @http.route(PATH + '/<string:module>', methods=['GET'], **ROUTE)
     @_json_api
     def approval_list(self, module, **kw):
@@ -241,10 +324,19 @@ class MechApprovalController(http.Controller):
         page, limit, offset, error = _pagination(kw)
         if error:
             return error
-        records = request.env['mech.approval']._pending(module, user)
+        extra_data = {}
+        if module == 'crm':
+            state, extra, error = _crm_filters(_employee, kw)
+            if error:
+                return error
+            records = _crm_records(user, state, extra)
+            extra_data = {'state': state, 'stateCounts': {
+                key: len(_crm_records(user, key, extra)) for key in CRM_STATES}}
+        else:
+            records = request.env['mech.approval']._pending(module, user)
         return _response(True, 200, {
             'message': "Approvals fetched successfully",
-            'module': module,
+            'module': module, **extra_data,
             'items': [_item(r, module) for r in records[offset:offset + limit]],
             'pagination': _page_info(page, limit, len(records))})
 
@@ -254,7 +346,7 @@ class MechApprovalController(http.Controller):
         _employee, user, error = _approver(kw, module)
         if error:
             return error
-        record, error = _find(module, user, record_id)
+        record, error = _find_readable(module, user, record_id)
         if error:
             return error
         return _response(True, 200, {'message': "Request fetched successfully", 'item': _full(record, module)})
@@ -266,7 +358,7 @@ class MechApprovalController(http.Controller):
         _employee, user, error = _approver(kw, module)
         if error:
             return error
-        record, error = _find(module, user, record_id)
+        record, error = _find_readable(module, user, record_id)
         if error:
             return error
         attachment = _files(record, module).filtered(lambda a: a.id == attachment_id)

@@ -359,3 +359,13 @@ def _send_document_email(employee, email_to, subject, intro, files, res_model, r
     _logger.info("ESS e-mail queued: %s to employee %s (id %s), mail id %s",
                  subject, employee.name, employee.id, mail.id)
     return mail
+
+
+# API value (same as the vendors) -> value of hr.expense.gst_status (paseo_ms_expense)
+EXPENSE_GST_VALUES = {'GST': 'gst', 'NONGST': 'non_gst'}
+
+
+def _gst_status(value):
+    """"GST", "NONGST" (also "non gst", "NON_GST") or None for anything else."""
+    text = re.sub(r'[\s_-]', '', str(value or '')).upper()
+    return text if text in ('GST', 'NONGST') else None

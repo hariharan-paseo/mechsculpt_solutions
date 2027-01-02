@@ -1448,3 +1448,44 @@ Body `{"reason": "Not planned"}` (required). Returns `"status": "rejected"`.
 | 403 | Approvals / module not enabled, no Related User, or the user has no Odoo rights |
 | 404 | request not found or not assigned to this approver |
 | 409 | already decided; or `"duplicate": true` for an expense (send `confirm_duplicate`) |
+
+## 20.0.1.32.0
+
+### CRM approval filters
+`GET /api/mech/approvals/crm?state=&date_from=&date_to=&month=&salesperson_id=&page=&limit=`
+
+| parameter | meaning |
+|---|---|
+| state | `submitted` (default), `approved` or `rejected` |
+| date_from, date_to | YYYY-MM-DD, both included; the day the RFQ was submitted |
+| month | YYYY-MM, instead of the two dates |
+| salesperson_id | one id, or several separated by commas |
+
+The response also has `state` and `stateCounts` (`{"submitted": 2, "approved": 1, "rejected": 0}`, with the same
+date and salesperson filter). Items have `status` pending / approved / rejected and `salesperson`.
+Approved and rejected RFQs can be opened (detail, files) but not decided again.
+
+`GET /api/mech/approvals/crm/salespersons` : employees ticked **Is Salesperson** in the approver's companies.
+`{"salespersons": [{"id": 5, "name": "Ravi Kumar", "jobTitle": null, "company": {"id": 1, "name": "..."}}], "count": 1}`
+
+### GST / Non GST
+- `POST /api/mech/expense/create` and `/api/mech/expenses/{id}/update` accept `gst_status` = `GST` or `NONGST`.
+  The chosen vendor must have the same GST-Status, else 400 "<vendor> is not a GST vendor". Claims return `gst_status`.
+  Without `gst_status` the claim takes it from the vendor (Odoo default: Non-GST). The field is
+  `hr.expense.gst_status` of paseo_ms_expense (stored as gst / non_gst).
+- `GET /api/mech/vendors?gst_status=GST|NONGST` lists only that kind. Vendors return `gst_status`.
+- `POST /api/mech/vendors` accepts `gst_status` (with a GSTIN and no value it is GST). An existing vendor of the
+  other kind answers 409.
+
+### Profile
+`GET /api/mech/employee/profile` returns `employee.blood_group` and `header.bloodGroup` (`"O+"` or null).
+
+### Company - Country
+Companies list / search return `country` and `displayName`. Login returns `company_display_name`,
+and `employee.signedInLabel` is now `"Signed in to <Company> - <Country>"`.
+
+### Default job number
+- `GET /api/mech/work-locations` returns `default_job_number` `{id, name}` or null for each location.
+- `GET /api/mech/jobs` (and `/jobs/search`) accept `work_location_id` or `location_type`
+  (`onsite`, `home`, `office`, `other`): only the job numbers of that location, the default first with
+  `isDefault: true`; the response has `default_job_number`.

@@ -14,6 +14,7 @@
                             <field name="hrms_work_permit_expiry"/>
                         </group>
                         <group string="Medical Certificate">
+                            <field name="hrms_blood_group"/>
                             <field name="hrms_medical_certificate_name" invisible="1"/>
                             <field name="hrms_medical_certificate" filename="hrms_medical_certificate_name"/>
                             <field name="hrms_medical_certificate_date"/>

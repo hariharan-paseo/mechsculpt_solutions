@@ -23,7 +23,17 @@ def _address(partner):
     return ', '.join(p for p in parts if p) or None
 
 
+def _default_job(location):
+    """The Default Job Number of a work location, while it is still open and in the same company."""
+    location = location.sudo()
+    job = location.default_job_number_id
+    if not job or job.state != 'draft' or (job.company_id and job.company_id != location.company_id):
+        return job.browse()
+    return job
+
+
 def _work_location_data(location):
+    job = _default_job(location)
     partner = location.address_id if 'address_id' in location._fields else None
     return {
         'id': location.id,
@@ -31,6 +41,7 @@ def _work_location_data(location):
         'type': location.location_type if 'location_type' in location._fields else None,
         'locationNumber': (location.location_number or None) if 'location_number' in location._fields else None,
         'company_id': location.company_id.id if location.company_id else None,
+        'default_job_number': {'id': job.id, 'name': job.name} if job else None,
         'address_id': partner.id if partner else None,
         'address': _address(partner),
         'latitude': (partner.partner_latitude or None) if partner and 'partner_latitude' in partner._fields else None,

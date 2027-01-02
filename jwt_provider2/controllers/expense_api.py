@@ -34,6 +34,7 @@ from odoo import Command, fields, http
 from odoo.exceptions import UserError, ValidationError
 from odoo.http import request
 
+from .api_ess_common import EXPENSE_GST_VALUES, _gst_status
 from .api_mech import _response, _body, _json_api
 from .api_employee import _current_employee, _iso, _to_bool
 from ..models.hr_expense import invoice_key
@@ -162,6 +163,7 @@ def _claim_info(exp):
         'job_name': job.name if job else None,
         'job_partner_name': job.partner_id.name if job and job.partner_id else None,
         'claim_number': exp.mobile_claim_number or None,
+        'gst_status': _gst_status(exp.gst_status),
         'payment_mode': exp.payment_mode,
         'paid_by': dict(PAYMENT_MODES).get(exp.payment_mode),
         'payment_method': _payment_method_data(exp.payment_method_line_id)
@@ -170,6 +172,7 @@ def _claim_info(exp):
                     'currency': {'code': company.currency_id.name, 'symbol': company.currency_id.symbol}},
         'purchase_person': _person(exp.mobile_purchase_person_id or exp.employee_id, with_code=True),
         'vendor': {'id': vendor.id, 'name': vendor.name, 'city': vendor.city or None,
+                   'gst_status': vendor.gst_status or None,
                    'phone': vendor.phone or None} if vendor else None,
         'invoice_number': exp.mobile_invoice_number or None,
         'submitted_by': _person(exp.mobile_submitted_by_id or exp.employee_id),
@@ -350,6 +353,14 @@ def _expense_values(kw, employee, expense=None):
                 return fail(404, 'Purchase person not found')
         vals['mobile_purchase_person_id'] = person.id
 
+    # ---- GST / non GST (20.0.1.32.0): optional; when set, the vendor must be of the same kind
+    gst_status = None          # only what the app sends now; a stored value never blocks an app without it
+    if kw.get('gst_status') not in (None, ''):
+        gst_status = _gst_status(kw.get('gst_status'))
+        if not gst_status:
+            return fail(400, 'gst_status must be GST or NONGST')
+        vals['gst_status'] = EXPENSE_GST_VALUES[gst_status]
+
     # ---- vendor and invoice number
     if sent('vendor_id'):
         vendor = False
@@ -360,6 +371,13 @@ def _expense_values(kw, employee, expense=None):
         vals['vendor_id'] = vendor.id if vendor else False
     elif changed_company and expense.vendor_id.company_id and expense.vendor_id.company_id != company:
         return fail(404, 'Vendor not found')
+    chosen = vals['vendor_id'] if 'vendor_id' in vals else (expense.vendor_id.id if not creating else False)
+    vendor = request.env['res.partner'].sudo().browse(chosen or [])
+    if gst_status:
+        if vendor and vendor.gst_status != gst_status:
+            return fail(400, '%s is not a %s vendor' % (vendor.name, gst_status))
+    elif 'vendor_id' in vals and vendor.gst_status:
+        vals['gst_status'] = EXPENSE_GST_VALUES[vendor.gst_status]      # follow the vendor
     if sent('invoice_number'):
         number = str(kw.get('invoice_number') or '').strip()
         if len(number) > INVOICE_MAX:

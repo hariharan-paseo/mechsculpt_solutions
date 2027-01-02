@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import ValidationError
 
 # Work locations offered as job number types, in every company.
 JOB_NUMBER_TYPES = [
@@ -46,3 +47,24 @@ class HrWorkLocation(models.Model):
                     })
                 elif location_type == 'onsite' and not self._get_onsite_location(company):
                     location.location_type = 'onsite'
+
+    default_job_number_id = fields.Many2one(
+        'account.analytic.account', string='Default Job Number', copy=False, ondelete='set null',
+        domain="[('job_number_type', 'in', [id]), ('company_id', '=', company_id), ('state', '=', 'draft')]",
+        help="Shown first and preselected in the mobile app when job numbers are listed for this "
+             "work location. Choose an open job number that has this work location as Job Number Type.")
+
+    @api.constrains('default_job_number_id', 'company_id')
+    def _check_default_job_number(self):
+        for location in self.sudo():
+            job = location.default_job_number_id
+            if not job:
+                continue
+            if job.company_id and job.company_id != location.company_id:
+                raise ValidationError(_(
+                    "The default job number of %(location)s must belong to %(company)s.",
+                    location=location.name, company=location.company_id.name))
+            if location not in job.job_number_type:
+                raise ValidationError(_(
+                    "Job number %(job)s does not have %(location)s as Job Number Type.",
+                    job=job.name, location=location.name))

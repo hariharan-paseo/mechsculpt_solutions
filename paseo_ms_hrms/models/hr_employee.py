@@ -55,6 +55,10 @@ class HrEmployeeEducation(models.Model):
 class HrEmployee(models.Model):
     _inherit = 'hr.employee'
 
+    hrms_blood_group = fields.Selection(
+        [('a+', 'A+'), ('a-', 'A-'), ('b+', 'B+'), ('b-', 'B-'),
+         ('ab+', 'AB+'), ('ab-', 'AB-'), ('o+', 'O+'), ('o-', 'O-')],
+        string='Blood Group', groups='hr.group_hr_user', tracking=True)
     hrms_work_permit_no = fields.Char(string='Work Permit No.', groups='hr.group_hr_user', tracking=True)
     hrms_work_permit_expiry = fields.Date(string='Work Permit Expiry', groups='hr.group_hr_user', tracking=True)
     hrms_work_permit_notified = fields.Date(groups='hr.group_hr_user', copy=False,

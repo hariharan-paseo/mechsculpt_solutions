@@ -119,6 +119,12 @@ def _create_token(user, employee, remember_me):
     return token
 
 
+def _company_display(company):
+    """"Company name - Country" for the welcome screens; the name alone without a country."""
+    company = company.sudo()
+    return ' - '.join(p for p in (company.name, company.country_id.name) if p)
+
+
 def _login_data(user, employee, token):
     from .api_employee import login_employee_data      # late import: api_employee imports this module
     return {
@@ -134,6 +140,7 @@ def _login_data(user, employee, token):
         'employee_name': employee.name,
         'company_id': employee.company_id.id,
         'company_name': employee.company_id.name,
+        'company_display_name': _company_display(employee.company_id),
     }
 
 
@@ -155,6 +162,8 @@ class MechLoginController(http.Controller):
             'companies': [{
                 'id': company.id,
                 'name': company.name,
+                'country': company.country_id.name or None,
+                'displayName': _company_display(company),
                 'code': company.code or None,
                 'logoUrl': '%s/web/binary/company_logo?company=%d' % (base_url, company.id),
                 'email': company.email or None,

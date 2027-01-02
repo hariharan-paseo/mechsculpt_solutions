@@ -4,9 +4,13 @@
     'author': 'Paseo',
     'summary': 'Track all income and expenses under a single entity: the Job Number',
     'category': 'Account',
-    'version': '20.0.2.8.2',
+    'version': '20.0.2.9.0',
     'website': 'https://paseo.org.in/',
     'description': """Customisation
+
+2.9.0
+-----
+* Work locations: new field "Default Job Number", preselected by the mobile app.
 
 2.8.2
 -----
@@ -127,6 +131,7 @@
         'views/purchase_order_views.xml',
         'views/job_number_dashboard_views.xml',
         'views/account_analytic_account_views.xml',
+        'views/hr_work_location_views.xml',
         'security/ir.access.csv',
     ],
     'assets': {

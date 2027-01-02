@@ -65,6 +65,18 @@ class MechApproval(models.AbstractModel):
         return records
 
     @api.model
+    def _crm_domain(self, user, state):
+        """RFQs of the companies ``user`` approves for, by approval state (history for approved/rejected)."""
+        if state == 'submitted':
+            return self._pending_domain('crm', user)
+        domain = [('company_id', 'in', user.company_ids.ids), ('company_id.rfq_approver_id', '=', user.id),
+                  ('type', '=', 'opportunity'), ('rfq_approval_state', '=', state),
+                  '|', ('active', '=', True), ('won_status', '=', 'lost')]
+        if state == 'approved':          # only those that went through the approval
+            domain.append(('rfq_approved_by_id', '!=', False))
+        return domain
+
+    @api.model
     def _pending_counts(self, employee):
         """{code: count} for the modules of the employee ({} when Approvals is off)."""
         employee = employee.sudo()

@@ -4,6 +4,7 @@ from odoo.http import request
 from .api_mech import (_response as _json_response, _json_api, _pagination, _page_info,
                        _search_term)
 from .api_employee import _current_employee
+from .api_work_location import _default_job
 
 
 def _response(success, status_code, data):
@@ -87,6 +88,8 @@ class MechAPI(http.Controller):
 # GET /api/mech/jobs/search?q=JO-0012&page=1&limit=20[&partner_id=7]
 #
 # Only job orders of the logged-in employee's company are returned.
+# 20.0.1.32.0: &work_location_id=3 (or &location_type=onsite|home|office|other) lists the job numbers
+# of that work location, its Default Job Number first (isDefault true).
 # Search looks in job name, reference code, customer name and customer city.
 # ---------------------------------------------------------------------------
 def _draft_only(JobOrder, domain):
@@ -120,6 +123,27 @@ def _job_data(order):
 
 class MechJobListAPI(http.Controller):
 
+    def _work_locations(self, employee, kw):
+        """(locations asked for, None) or (None, error). No parameter: (None, None)."""
+        location_id = str(kw.get('work_location_id') or kw.get('workLocationId') or '').strip()
+        location_type = str(kw.get('location_type') or kw.get('locationType') or '').strip().lower()
+        if not location_id and not location_type:
+            return None, None
+        Location = request.env['hr.work.location'].sudo()
+        domain = [('company_id', '=', employee.company_id.id)]
+        if location_id:
+            if not location_id.isdigit():
+                return None, _json_response(False, 400, {'message': "work_location_id must be a number"})
+            domain.append(('id', '=', int(location_id)))
+        elif location_type not in dict(Location._fields['location_type']._description_selection(request.env)):
+            return None, _json_response(False, 400, {'message': "Unknown location_type"})
+        if location_type:
+            domain.append(('location_type', '=', location_type))
+        locations = Location.search(domain, order='id')
+        if not locations:
+            return None, _json_response(False, 404, {'message': "Work location not found"})
+        return locations, None
+
     def _job_page(self, kw, search=False):
         record, employee, error = _current_employee(kw)
         if error:
@@ -142,11 +166,31 @@ class MechJobListAPI(http.Controller):
                        if f.split('.')[0] in JobOrder._fields]
             domain += ['|'] * (len(fields_) - 1) + [(f, 'ilike', term) for f in fields_]
 
+        locations, error = self._work_locations(employee, kw)
+        if error:
+            return error
+        default = JobOrder.browse()
+        if locations is not None:
+            # one default: the first of the asked locations that has one
+            default = next((job for job in map(_default_job, locations) if job), default)
+            domain += ['|', ('job_number_type', 'in', locations.ids), ('id', 'in', default.ids)]
+
         total = JobOrder.search_count(domain)
-        orders = JobOrder.search(domain, offset=offset, limit=limit, order='create_date desc, id desc')
+        order_by = 'create_date desc, id desc'
+        # the default leads the whole list, so it is taken out of the paging of the others
+        if default and JobOrder.search_count(domain + [('id', '=', default.id)]):
+            others = domain + [('id', '!=', default.id)]
+            if offset:
+                orders = JobOrder.search(others, offset=offset - 1, limit=limit, order=order_by)
+            else:
+                orders = default + (JobOrder.search(others, limit=limit - 1, order=order_by)
+                                    if limit > 1 else JobOrder.browse())
+        else:
+            orders = JobOrder.search(domain, offset=offset, limit=limit, order=order_by)
 
         data = {
-            'job_orders': [_job_data(order) for order in orders],
+            'job_orders': [dict(_job_data(order), isDefault=order == default) for order in orders],
+            'default_job_number': {'id': default.id, 'name': default.name} if default else None,
             'count': len(orders),
             'pagination': _page_info(page, limit, total),
         }
