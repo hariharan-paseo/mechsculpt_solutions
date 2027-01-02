@@ -14,4 +14,6 @@ access_mech_mobile_password_wizard,HR officer: change app password,mech.mobile.p
 access_mech_mobile_password_wizard_line,HR officer: change app password lines,mech.mobile.password.line,hr.group_hr_user,cru,
 access_mech_time_report_wizard_attendance,Attendance officer: download reports,mech.time.report.wizard,hr_attendance.group_hr_attendance_user,cru,
 access_mech_time_report_wizard_hr,HR officer: download reports,mech.time.report.wizard,hr.group_hr_user,cru,
+access_mech_approval_module_hr_user,HR officer: approval modules,mech.approval.module,hr.group_hr_user,r,
+access_mech_approval_module_system,Admin: approval modules,mech.approval.module,base.group_system,crud,
 access_mech_mobile_login_wizard,HR officer: send app login details,mech.mobile.login.wizard,hr.group_hr_user,cru,

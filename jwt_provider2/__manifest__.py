@@ -19,6 +19,8 @@
            shift start (check-in) and shift end (check-out)
          - 20.0.1.16.0: every push names the app's own sound (channel general_v2, mech_chime / mech_chime.caf),
            one channel + sound per notification type (general_v2, alert_v2, success_v2, pop_v2)
+         - 20.0.1.31.0: Approvals menu: APIs to approve / reject CRM (RFQ), overtime, leave and expense requests;
+           employee boolean "Approvals" with the modules to show.
          - 20.0.1.30.0: second check-in / check-out reminder at the shift start and end time, only when the
            employee still has not checked in / out.
          - 20.0.1.29.0: automatic attendance check-out switched off; contact persons of a customer
@@ -42,7 +44,7 @@
     'license': 'LGPL-3',
 
     'category': 'Uncategorized',
-    'version': '20.0.1.30.0',
+    'version': '20.0.1.31.0',
 
     'depends': ['web', 'base_setup', 'auth_signup', 'mail', 'hr', 'hr_attendance', 'hr_expense', 'hr_holidays', 'hr_payroll', 'crm', 'paseo_ms_hrms', 'paseo_ms_target', 'paseo_ms_job_number'],
 
@@ -53,6 +55,7 @@
         'security/ir.access.csv',
         'data/fcm_parameters.xml',
         'data/schedule_reminder_data.xml',
+        'data/approval_module_data.xml',
         'data/mobile_credentials_mail.xml',
         'views/user_view.xml',
         'views/res_company_views.xml',

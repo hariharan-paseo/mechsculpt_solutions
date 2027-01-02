@@ -29,3 +29,4 @@ from . import api_menu_privileges
 from . import api_sessions
 from . import api_payslip_code
 from . import api_vendor
+from . import api_approvals

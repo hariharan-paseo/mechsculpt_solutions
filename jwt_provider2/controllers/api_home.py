@@ -211,6 +211,7 @@ class MechHomeController(http.Controller):
             return error
         notices = notices_unread_count(employee)
         notifications = notifications_unread_count(employee)
+        approvals = sum(request.env['mech.approval']._pending_counts(employee).values())
         return _response(True, 200, {
             'message': "Home fetched successfully",
             'employee': login_employee_data(employee),
@@ -220,6 +221,7 @@ class MechHomeController(http.Controller):
                 'notices': _badge(notices),
                 'notifications_unread': notifications,
                 'notifications': _badge(notifications),
+                'approvals': _badge(approvals),
             },
             'isAdmin': _is_app_admin(employee),
             'serverTime': _iso(fields.Datetime.now()),

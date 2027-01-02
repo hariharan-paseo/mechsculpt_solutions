@@ -40,6 +40,19 @@
                 <field name="mobile_menu_payslip"/>
                 <field name="mobile_menu_attendance"/>
                 <field name="mobile_menu_notices"/>
+                <field name="mobile_menu_approvals"/>
+              </group>
+            </group>
+            <group string="Approvals shown in the app" invisible="not mobile_menu_approvals">
+              <group>
+                <field name="mobile_approval_module_ids" widget="many2many_checkboxes" string="Modules"/>
+                <field name="user_id" string="Approves as (Related User)" readonly="1"/>
+              </group>
+              <group>
+                <div class="text-muted" colspan="2">
+                  The app shows only the requests this user has to approve: RFQ Approver and Overtime
+                  Approver of the company, Time Off and Expense approver of the employees.
+                </div>
               </group>
             </group>
             <group string="App Preferences (set by the employee)">

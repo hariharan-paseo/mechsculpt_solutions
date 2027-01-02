@@ -70,6 +70,23 @@ class HrEmployee(models.Model):
     mobile_menu_attendance = fields.Boolean(groups='hr.group_hr_user', string='My Attendances', default=True)
     mobile_menu_notices = fields.Boolean(groups='hr.group_hr_user', string='Notices', default=True)
 
+    # Approvals menu (20.0.1.31.0), see models/mobile_approval.py
+    mobile_menu_approvals = fields.Boolean(
+        groups='hr.group_hr_user', string='Approvals', default=False,
+        help="Shows the Approvals menu in the app. The employee needs a Related User, and sees only "
+             "the requests that user has to approve in Odoo.")
+    mobile_approval_module_ids = fields.Many2many(
+        'mech.approval.module', 'hr_employee_mech_approval_rel', 'employee_id', 'module_id',
+        groups='hr.group_hr_user', string='Approval Modules')
+
+    def _mobile_approval_codes(self):
+        """Approval modules switched on for the employee, in menu order."""
+        self.ensure_one()
+        employee = self.sudo()
+        if not employee.mobile_menu_approvals:
+            return []
+        return employee.mobile_approval_module_ids.sorted(lambda m: (m.sequence, m.id)).mapped('code')
+
     @api.depends('is_crm_salesperson')
     def _compute_mobile_menu_crm(self):
         for employee in self:
@@ -87,6 +104,8 @@ class HrEmployee(models.Model):
             'payslip': employee.mobile_menu_payslip,
             'my_attendances': employee.mobile_menu_attendance,
             'notices': employee.mobile_menu_notices,
+            'approvals': bool(employee._mobile_approval_codes()),
+            'approval_modules': employee._mobile_approval_codes(),
         }
 
     @api.depends('mobile_password_hash')

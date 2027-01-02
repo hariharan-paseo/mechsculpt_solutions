@@ -1383,3 +1383,68 @@ Expense create / update / resubmit also take `payment_mode` (`own_account`, defa
 
 ### Companies
 `GET /api/mech/companies` now returns `code` for each company (null when not set).
+
+## Approvals (20.0.1.31.0)
+
+Header on every call: `Authorization: Bearer <employee accessToken>`.
+
+**Setup (HR):** employee form > Mobile App tab > Menu Privileges > tick **Approvals**, then choose the modules.
+The employee needs a Related User, and that user must be the approver in Odoo:
+
+| module | what is listed | approver |
+|---|---|---|
+| crm | RFQs submitted for approval | Company > RFQ Approver |
+| overtime | submitted overtime requests | Company > OT Approver |
+| leave | time off waiting for (first or second) approval | Odoo's responsible: Time Off approver / manager / HR Responsible |
+| expense | submitted expense claims | Approver (manager) on the expense |
+
+`GET /api/mech/menu-privileges` now also returns `"approvals": true, "approval_modules": ["crm","overtime","leave","expense"]`.
+`GET /api/mech/home` now also returns `badges.approvals` = `{"count": 3, "display": "3", "visible": true}`.
+
+### GET /api/mech/approvals/summary
+```json
+{"total": 3, "modules": [{"module": "crm", "name": "CRM", "pendingCount": 2},
+                          {"module": "leave", "name": "Leave", "pendingCount": 1}]}
+```
+
+### GET /api/mech/approvals/{module}?page=1&limit=20
+```json
+{"module": "overtime",
+ "items": [{"id": 1, "module": "overtime", "reference": "OT/2027/00001", "title": "Staff Emp",
+            "subtitle": "Rig 1", "requestedBy": {"id": 5, "name": "Staff Emp", "jobTitle": null, "department": null},
+            "requestedOn": "2027-01-02T09:06:24Z", "date": "2027-01-01",
+            "amount": null, "hours": 2.0, "status": "pending", "statusLabel": "Pending",
+            "company": {"id": 1, "name": "My Company"}}],
+ "pagination": {"page": 1, "limit": 20, "total": 1, "totalPages": 1, "hasNext": false, "hasPrevious": false}}
+```
+`amount` (crm, expense) is `{"amount": 100.0, "currency": "INR", "currencySymbol": "₹"}`.
+
+### GET /api/mech/approvals/{module}/{id}
+`item` = the list fields plus `details` and `attachments` `[{id, name, mimetype, size, url}]`.
+
+| module | details |
+|---|---|
+| crm | customer, customerName, contactName, phone, email, deadline, salesperson, remarks, resubmitCount |
+| overtime | start, end, hours, approvedHours, dayType, site, reason, job, task |
+| leave | leaveType, dateFrom, dateTo, numberOfDays, numberOfHours, duration, reason, validationType, firstApprovedBy |
+| expense | category, expenseDate, amount, paidBy, paymentMethod, purchasePerson, vendor, invoiceNumber, job, notes |
+
+### GET /api/mech/approvals/{module}/{id}/attachments/{attachmentId}
+Downloads the file (same Authorization header).
+
+### POST /api/mech/approvals/{module}/{id}/approve
+Body `{}`. Optional: overtime `{"approved_hours": 1.5}`, expense `{"confirm_duplicate": true}`.
+```json
+{"message": "Request approved", "id": 1, "module": "overtime", "status": "approved", "pendingCount": 0}
+```
+Two-step leave returns `"status": "second_approval"` after the first approval.
+
+### POST /api/mech/approvals/{module}/{id}/reject
+Body `{"reason": "Not planned"}` (required). Returns `"status": "rejected"`.
+
+| code | meaning |
+|---|---|
+| 400 | reason missing, bad value, or Odoo refused the action (message says why) |
+| 403 | Approvals / module not enabled, no Related User, or the user has no Odoo rights |
+| 404 | request not found or not assigned to this approver |
+| 409 | already decided; or `"duplicate": true` for an expense (send `confirm_duplicate`) |

@@ -18,4 +18,5 @@ from . import hr_overtime
 from . import time_report
 from . import schedule_reminder
 from . import hr_expense
+from . import mobile_approval
 from . import payslip_code

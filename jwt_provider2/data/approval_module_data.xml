@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="approval_module_crm" model="mech.approval.module">
+            <field name="name">CRM</field>
+            <field name="code">crm</field>
+            <field name="sequence">1</field>
+        </record>
+        <record id="approval_module_overtime" model="mech.approval.module">
+            <field name="name">Overtime</field>
+            <field name="code">overtime</field>
+            <field name="sequence">2</field>
+        </record>
+        <record id="approval_module_leave" model="mech.approval.module">
+            <field name="name">Leave</field>
+            <field name="code">leave</field>
+            <field name="sequence">3</field>
+        </record>
+        <record id="approval_module_expense" model="mech.approval.module">
+            <field name="name">Expense</field>
+            <field name="code">expense</field>
+            <field name="sequence">4</field>
+        </record>
+    </data>
+</odoo>
