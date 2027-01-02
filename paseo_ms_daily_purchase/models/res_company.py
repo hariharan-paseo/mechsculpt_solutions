@@ -14,7 +14,7 @@ class ResCompany(models.Model):
         string='Daily Purchase Prefix',
         size=10,
         help="Company code used in the Daily Purchase reference: "
-             "DP-<PREFIX>-<YY>-<00001>. Example: MS gives DP-MS-26-00001.",
+             "DP-<PREFIX>-<0001>-<YY>. Example: MS gives DP-MS-26-00001.",
     )
 
     @api.constrains('daily_purchase_prefix')
@@ -67,7 +67,7 @@ class ResCompany(models.Model):
                 'code': DP_SEQUENCE_CODE,
                 'company_id': self.id,
                 'prefix': False,
-                'padding': 5,
+                'padding': 4,
                 'number_next': 1,
                 'number_increment': 1,
                 'implementation': 'standard',

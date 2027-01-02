@@ -95,7 +95,7 @@ class ResCompany(models.Model):
                 'name': _("CRM Lead RFQ Number - %s", self.name),
                 'code': RFQ_SEQUENCE_CODE,
                 'prefix': False,
-                'padding': 5,
+                'padding': 4,
                 'number_increment': 1,
                 'number_next': self._paseo_rfq_next_number(),
                 'company_id': self.id,
@@ -223,7 +223,7 @@ class CrmLead(models.Model):
                 if sequence:
                     prefix = company.rfq_prefix or 'XX'
                     year = today.strftime('%y')
-                    vals['rfq_sequence'] = f"RFQ-{prefix.upper()}-{year}-{sequence}"
+                    vals['rfq_sequence'] = f"RFQ-{prefix.upper()}-{sequence}-{year}"
 
             # RFQ deadline = creation date + the company's "RFQ Deadline (Days)"
             if not vals.get('date_deadline'):

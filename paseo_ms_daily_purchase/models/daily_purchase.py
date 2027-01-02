@@ -144,7 +144,7 @@ class DailyPurchase(models.Model):
 
     @api.model
     def _next_reference(self, vals):
-        """DP-<COMPANY PREFIX>-<YY>-<5-digit running number per company>.
+        """DP-<COMPANY PREFIX>-<4-digit running number per company>-<YY>
 
         The year follows the document date, not "now".
         """
@@ -160,7 +160,7 @@ class DailyPurchase(models.Model):
             ))
         doc_date = fields.Date.to_date(vals.get('date')) or fields.Date.context_today(self)
         number = company._get_daily_purchase_sequence().next_by_id()
-        return 'DP-%s-%s-%s' % (prefix, doc_date.strftime('%y'), number)
+        return 'DP-%s-%s-%s' % (prefix, number, doc_date.strftime('%y'))
 
     def write(self, vals):
         if ADMIN_ONLY_FIELDS.intersection(vals) and not self._is_admin():
