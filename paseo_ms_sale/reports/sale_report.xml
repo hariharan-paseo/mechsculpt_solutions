@@ -82,7 +82,10 @@
                     vertical-align: top !important; word-wrap: break-word; }
                 .o_lines_grid.o_ignore_layout_styling tr.o_item_start > td { border-top: 1px solid #000 !important; padding-top: 6px !important; }
                 .o_lines_grid.o_ignore_layout_styling tr.o_item_end > td { padding-bottom: 6px !important; }
-                /* Quantity, unit price, taxes and amount never wrap */
+                /* Description and taxes wrap; long words and pasted no-wrap text break too */
+                .o_lines_grid.o_ignore_layout_styling .o_text, .o_lines_grid.o_ignore_layout_styling .o_text * {
+                    white-space: normal !important; word-wrap: break-word !important; max-width: 100% !important; }
+                /* Quantity, unit price and amount never wrap */
                 .o_lines_grid.o_ignore_layout_styling .o_num { text-align: right !important; white-space: nowrap !important; }
                 .o_lines_grid.o_ignore_layout_styling .o_mid { text-align: center !important; white-space: nowrap !important; }
                 /* Top and bottom line of the table, repeated on every page */
@@ -102,6 +105,8 @@
             <!-- Quantity: as narrow as its longest "quantity + unit" text allows (10% to 24%) -->
             <t t-set="qty_chars" t-value="max([len('%.2f' % l.product_uom_qty) + (1 if abs(l.product_uom_qty) &gt;= 1000 else 0) + 1 + len(l.product_uom_id.name or '') for l in lines_to_report if not l.display_type] or [0])"/>
             <t t-set="qty_width" t-value="min(max(round(qty_chars * 0.9 + 1.8, 1), 10), 24)"/>
+            <!-- Taxes: a bit wider when a tax name is long -->
+            <t t-set="tax_width" t-value="13 if any(len(tax.tax_label or '') &gt; 9 for l in lines_to_report for tax in l.tax_ids) else 10"/>
             <!-- Serial number: counts product lines only (notes/sections are skipped) -->
             <t t-set="product_line_no" t-value="0"/>
 
@@ -117,7 +122,7 @@
                         <td t-if="show_hsn" style="width:11%;"/>
                         <td t-attf-style="width:#{qty_width}%;"/>
                         <td t-attf-style="width:#{price_width}%;"/>
-                        <td style="width:10%;"/>
+                        <td t-attf-style="width:#{tax_width}%;"/>
                         <td t-attf-style="width:#{amount_width}%;"/>
                     </tr>
                 </thead>
@@ -151,7 +156,7 @@
                         <t t-elif="line.display_type == 'line_note'">
                             <tr t-foreach="text_lines" t-as="text_line" t-attf-class="#{'o_item_start' if text_line_first else ''} #{'o_item_end' if text_line_last else ''}">
                                 <td/>
-                                <td style="font-style:italic;"><span t-out="text_line or '&#160;'">A note</span></td>
+                                <td class="o_text" style="font-style:italic;"><span t-out="text_line or '&#160;'">A note</span></td>
                                 <td t-foreach="range(extra_columns)" t-as="blank_col"/>
                             </tr>
                         </t>
@@ -160,13 +165,16 @@
                             <t t-set="product_line_no" t-value="product_line_no + 1"/>
 
                             <!-- Print the product description only when it is not the same text as the line -->
-                            <t t-set="desc_text" t-value="line.product_description or ''"/>
-                            <t t-if="desc_text and line._fields['product_description'].type == 'html'" t-set="desc_text" t-value="desc_text.striptags()"/>
-                            <t t-set="show_description" t-value="bool(desc_text) and ' '.join(desc_text.split()).lower() not in ' '.join((line.label or '').split()).lower()"/>
+                            <!-- (tags are removed; only letters and digits are compared) -->
+                            <t t-set="desc_html" t-value="line.product_description or ''"/>
+                            <t t-set="desc_text" t-value="' '.join([part.split('&gt;')[-1] for part in desc_html.split('&lt;')]).replace('&amp;nbsp;', ' ').replace('&amp;amp;', '')"/>
+                            <t t-set="desc_key" t-value="''.join([ch for ch in desc_text.lower() if ch.isalnum()])"/>
+                            <t t-set="label_key" t-value="''.join([ch for ch in (line.label or '').lower() if ch.isalnum()])"/>
+                            <t t-set="show_description" t-value="desc_key not in label_key or '&lt;img' in desc_html"/>
 
                             <tr t-attf-class="o_item_start #{'o_item_end' if len(text_lines) == 1 and not show_description else ''}">
                                 <td class="o_mid"><span t-out="product_line_no">1</span></td>
-                                <td style="font-weight:700;"><span t-out="text_lines[0]">Bacon Burger</span></td>
+                                <td class="o_text" style="font-weight:700;"><span t-out="text_lines[0]">Bacon Burger</span></td>
                                 <td t-if="show_hsn" class="o_mid">
                                     <!-- check the exact field name in your l10n_in version -->
                                     <span t-out="line.product_id.l10n_in_hsn_code or ''"/>
@@ -178,8 +186,8 @@
                                 <td class="o_num">
                                     <span t-field="line.price_unit">25.00</span>
                                 </td>
-                                <td class="o_num">
-                                    <!-- one tax per text line, so several taxes stay inside the cell -->
+                                <td class="o_text" style="text-align:right;">
+                                    <!-- each tax starts on its own line; long tax names wrap inside the cell -->
                                     <div t-foreach="line.tax_ids.filtered('tax_label')" t-as="tax" t-out="tax.tax_label"/>
                                 </td>
                                 <td class="o_num">
@@ -189,12 +197,12 @@
                             <tr t-foreach="text_lines[1:]" t-as="text_line"
                                 t-attf-class="#{'o_item_end' if text_line_last and not show_description else ''}">
                                 <td/>
-                                <td style="font-weight:700;"><span t-out="text_line or '&#160;'"/></td>
+                                <td class="o_text" style="font-weight:700;"><span t-out="text_line or '&#160;'"/></td>
                                 <td t-foreach="range(extra_columns)" t-as="blank_col"/>
                             </tr>
                             <tr t-if="show_description" class="o_item_end" style="page-break-inside:auto;">
                                 <td/>
-                                <td t-out="line._get_description_plain_html()" style="font-weight:normal; white-space:normal;"/>
+                                <td class="o_text" t-out="line._get_description_plain_html()" style="font-weight:normal;"/>
                                 <td t-foreach="range(extra_columns)" t-as="blank_col"/>
                             </tr>
                         </t>
