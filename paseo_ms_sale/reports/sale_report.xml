@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- Company address + GST/UEN at the right end of the header (sale orders and delivery slips) -->
+    <template id="external_layout_standard_inherit_paseo_sale_report"
+        inherit_id="web.external_layout_standard">
+        <xpath expr="//t[@t-call='web.company_address_list']/.." position="attributes">
+            <attribute name="class"/>
+            <attribute name="t-attf-class">align-top w-100 #{'text-end' if o and o._name in ('sale.order', 'stock.picking') else 'text-start'}</attribute>
+        </xpath>
+    </template>
+
     <template id="report_saleorder_document_inherit"
         inherit_id="sale.report_saleorder_document">
 
@@ -43,7 +52,7 @@
                     <strong t-if="is_proforma">Issued Date</strong>
                     <strong t-elif="doc.state in ['draft', 'sent']">Quotation Date</strong>
                     <strong t-else="">Order Date</strong>
-                    <div t-if="doc.date_order" t-field="doc.date_order" t-options='{"widget": "date"}' class="m-0">2023-12-31</div>
+                    <div t-if="doc.date_order" t-field="doc.date_order" t-options='{"widget": "date", "format": "dd/MM/yyyy"}' class="m-0">31/12/2023</div>
                     <div t-else="" class="m-0">-</div>
                 </div>
                 <div class="col-3" name="delivery_date"/>
@@ -59,107 +68,161 @@
                 <span style="font-weight:bold; font-size:20px; color:orange;" t-out="doc.product_id.name"/>
             </div>
 
+            <style>
+                /* Lines table: every cell has a single border.
+                   !important keeps it the same whatever table style the company uses. */
+                table.o_lines_grid.o_ignore_layout_styling { width: 100%; table-layout: fixed; margin: 0;
+                    border: none !important; border-collapse: collapse !important; }
+                .o_lines_grid.o_ignore_layout_styling thead, .o_lines_grid.o_ignore_layout_styling tbody, .o_lines_grid.o_ignore_layout_styling tfoot, .o_lines_grid.o_ignore_layout_styling tr { border: none !important; }
+                .o_lines_grid.o_ignore_layout_styling tr { page-break-inside: avoid; }
+                .o_lines_grid.o_ignore_layout_styling th, .o_lines_grid.o_ignore_layout_styling td { background: none !important; color: #000 !important;
+                    border: none !important; border-left: 1px solid #000 !important; border-right: 1px solid #000 !important; }
+                .o_lines_grid.o_ignore_layout_styling th { padding: 6px !important; font-weight: bold !important; text-transform: none !important; }
+                .o_lines_grid.o_ignore_layout_styling td { padding: 1px 6px !important; font-size: inherit !important;
+                    vertical-align: top !important; word-wrap: break-word; }
+                .o_lines_grid.o_ignore_layout_styling tr.o_item_start > td { border-top: 1px solid #000 !important; padding-top: 6px !important; }
+                .o_lines_grid.o_ignore_layout_styling tr.o_item_end > td { padding-bottom: 6px !important; }
+                /* Quantity, unit price, taxes and amount never wrap */
+                .o_lines_grid.o_ignore_layout_styling .o_num { text-align: right !important; white-space: nowrap !important; }
+                .o_lines_grid.o_ignore_layout_styling .o_mid { text-align: center !important; white-space: nowrap !important; }
+                /* Top and bottom line of the table, repeated on every page */
+                .o_lines_grid.o_ignore_layout_styling tr.o_edge > td { border: none !important; border-top: 1px solid #000 !important;
+                    padding: 0 !important; height: 0 !important; font-size: 0 !important; line-height: 0 !important; }
+            </style>
+
             <t t-set="show_hsn" t-value="doc.company_id.country_id.code == 'IN'"/>
-            <table style="width:100%; table-layout:fixed; border-collapse:collapse; font-weight:bold; margin-bottom:0;">
-                <tr>
-                    <td style="border:1px solid #000; padding:4px; width:35px;">No.</td>
-                    <td style="border:1px solid #000; padding:4px; text-align:center;">Description</td>
-                    <td t-if="show_hsn" style="border:1px solid #000; padding:4px; text-align:right; width:90px;">HSN/SAC Code</td>
-                    <td style="border:1px solid #000; padding:4px; text-align:right; width:85px;">Quantity</td>
-                    <td style="border:1px solid #000; padding:4px; text-align:right; width:90px;">Unit Price</td>
-                    <td style="border:1px solid #000; padding:4px; text-align:right; width:60px;">Taxes</td>
-                    <td style="border:1px solid #000; padding:4px; text-align:right; width:100px;">Amount</td>
-                </tr>
-            </table>
+            <!-- Number of columns after Description (left empty on text-only rows) -->
+            <t t-set="extra_columns" t-value="4 + (1 if show_hsn else 0)"/>
+            <!-- Description takes the rest of the width. Unit Price and Amount only
+                 get their wider size when a value is 10 million or more. -->
+            <t t-set="big_price" t-value="any(abs(l.price_unit) &gt;= 10000000 for l in lines_to_report if not l.display_type)"/>
+            <t t-set="big_amount" t-value="any(abs(l.price_subtotal) &gt;= 10000000 for l in lines_to_report if not l.display_type)"/>
+            <t t-set="price_width" t-value="(15 if show_hsn else 16.5) if big_price else 13.5"/>
+            <t t-set="amount_width" t-value="(18.5 if show_hsn else 20) if big_amount else 17"/>
+            <!-- Quantity: as narrow as its longest "quantity + unit" text allows (10% to 24%) -->
+            <t t-set="qty_chars" t-value="max([len('%.2f' % l.product_uom_qty) + (1 if abs(l.product_uom_qty) &gt;= 1000 else 0) + 1 + len(l.product_uom_id.name or '') for l in lines_to_report if not l.display_type] or [0])"/>
+            <t t-set="qty_width" t-value="min(max(round(qty_chars * 0.9 + 1.8, 1), 10), 24)"/>
+            <!-- Serial number: counts product lines only (notes/sections are skipped) -->
+            <t t-set="product_line_no" t-value="0"/>
 
-            <t t-foreach="lines_to_report" t-as="line">
+            <!-- thead/tfoot repeat on every page, so the grid is closed at each page break.
+                 Long texts use one row per text line, so they can split across pages. -->
+            <table class="o_lines_grid o_ignore_layout_styling">
+                <thead style="display: table-header-group">
+                    <!-- Only this thin border row repeats on each page. A full header row here
+                         makes wkhtmltopdf leave a gap at some page breaks. It also sets the column widths. -->
+                    <tr class="o_edge">
+                        <td style="width:5%;"/>
+                        <td/>
+                        <td t-if="show_hsn" style="width:11%;"/>
+                        <td t-attf-style="width:#{qty_width}%;"/>
+                        <td t-attf-style="width:#{price_width}%;"/>
+                        <td style="width:10%;"/>
+                        <td t-attf-style="width:#{amount_width}%;"/>
+                    </tr>
+                </thead>
+                <tfoot style="display: table-footer-group">
+                    <tr class="o_edge"><td t-att-colspan="extra_columns + 2"/></tr>
+                </tfoot>
+                <tbody>
+                    <tr>
+                        <th class="o_mid">No.</th>
+                        <th class="o_mid">Description</th>
+                        <th t-if="show_hsn" class="o_mid">HSN/SAC</th>
+                        <th class="o_num">Quantity</th>
+                        <th class="o_num">Unit Price</th>
+                        <th class="o_num">Taxes</th>
+                        <th class="o_num">Amount</th>
+                    </tr>
+                    <t t-foreach="lines_to_report" t-as="line">
 
-                <!-- Odoo 20: the description text lives in line.label (not line.name) -->
-                <t t-if="line.display_type in ('line_section', 'line_subsection')">
-                    <div style="font-weight:bolder; margin-top:10px;">
-                        <span t-field="line.label">A section title</span>
-                    </div>
-                </t>
+                        <!-- Odoo 20: the full text is in line.label (product name + description) -->
+                        <t t-set="text_lines" t-value="(line.label or '').splitlines() or ['']"/>
 
-                <t t-elif="line.display_type == 'line_note'">
-                    <div style="font-style:italic;">
-                        <span t-field="line.label">A note</span>
-                    </div>
-                </t>
-
-                <t t-else="">
-                    <div style="padding:0;">
-                        <table style="width:100%; table-layout:fixed; border-collapse:collapse; margin-top:0;">
-                            <tr>
-                                <td style="border:none; padding:6px 4px; width:35px; vertical-align:top;">
-                                    <span t-field="line.sale_sequence_number">1</span>
+                        <t t-if="line.display_type in ('line_section', 'line_subsection')">
+                            <tr class="o_item_start o_item_end">
+                                <td t-att-colspan="extra_columns + 2"
+                                    t-attf-style="font-weight:bold; #{'padding-left:20px !important;' if line.display_type == 'line_subsection' else ''}">
+                                    <span t-field="line.label">A section title</span>
                                 </td>
-                                <td style="border:none; padding:6px 4px; font-weight:700; vertical-align:top; word-wrap:break-word;">
-                                    <span t-field="line.label">Product</span>
-                                </td>
-                                <td t-if="show_hsn" style="border:none; padding:6px 4px; text-align:right; width:90px; vertical-align:top;">
+                            </tr>
+                        </t>
+
+                        <t t-elif="line.display_type == 'line_note'">
+                            <tr t-foreach="text_lines" t-as="text_line" t-attf-class="#{'o_item_start' if text_line_first else ''} #{'o_item_end' if text_line_last else ''}">
+                                <td/>
+                                <td style="font-style:italic;"><span t-out="text_line or '&#160;'">A note</span></td>
+                                <td t-foreach="range(extra_columns)" t-as="blank_col"/>
+                            </tr>
+                        </t>
+
+                        <t t-else="">
+                            <t t-set="product_line_no" t-value="product_line_no + 1"/>
+
+                            <!-- Print the product description only when it is not the same text as the line -->
+                            <t t-set="desc_text" t-value="line.product_description or ''"/>
+                            <t t-if="desc_text and line._fields['product_description'].type == 'html'" t-set="desc_text" t-value="desc_text.striptags()"/>
+                            <t t-set="show_description" t-value="bool(desc_text) and ' '.join(desc_text.split()).lower() not in ' '.join((line.label or '').split()).lower()"/>
+
+                            <tr t-attf-class="o_item_start #{'o_item_end' if len(text_lines) == 1 and not show_description else ''}">
+                                <td class="o_mid"><span t-out="product_line_no">1</span></td>
+                                <td style="font-weight:700;"><span t-out="text_lines[0]">Bacon Burger</span></td>
+                                <td t-if="show_hsn" class="o_mid">
                                     <!-- check the exact field name in your l10n_in version -->
                                     <span t-out="line.product_id.l10n_in_hsn_code or ''"/>
                                 </td>
-                                <td style="border:none; padding:6px 4px; text-align:right; width:85px; vertical-align:top;">
+                                <td class="o_num">
                                     <span t-field="line.product_uom_qty">1</span>
-                                    <span t-field="line.product_uom_id">Units</span>
+                                    <span t-field="line.product_uom_id">units</span>
                                 </td>
-                                <td style="border:none; padding:6px 4px; text-align:right; width:90px; vertical-align:top;">
-                                    <span t-field="line.price_unit">0.00</span>
+                                <td class="o_num">
+                                    <span t-field="line.price_unit">25.00</span>
                                 </td>
-                                <td style="border:none; padding:6px 4px; text-align:right; width:60px; vertical-align:top;">
-                                    <span t-out="', '.join(tax.tax_label for tax in line.tax_ids if tax.tax_label)"/>
+                                <td class="o_num">
+                                    <!-- one tax per text line, so several taxes stay inside the cell -->
+                                    <div t-foreach="line.tax_ids.filtered('tax_label')" t-as="tax" t-out="tax.tax_label"/>
                                 </td>
-                                <td style="border:none; padding:6px 4px; text-align:right; width:100px; vertical-align:top;">
-                                    <span t-field="line.price_subtotal">0.00</span>
+                                <td class="o_num">
+                                    <span t-field="line.price_subtotal" class="text-nowrap">27.00</span>
                                 </td>
                             </tr>
-                        </table>
+                            <tr t-foreach="text_lines[1:]" t-as="text_line"
+                                t-attf-class="#{'o_item_end' if text_line_last and not show_description else ''}">
+                                <td/>
+                                <td style="font-weight:700;"><span t-out="text_line or '&#160;'"/></td>
+                                <td t-foreach="range(extra_columns)" t-as="blank_col"/>
+                            </tr>
+                            <tr t-if="show_description" class="o_item_end" style="page-break-inside:auto;">
+                                <td/>
+                                <td t-out="line._get_description_plain_html()" style="font-weight:normal; white-space:normal;"/>
+                                <td t-foreach="range(extra_columns)" t-as="blank_col"/>
+                            </tr>
+                        </t>
 
-                        <table t-if="line.product_description"
-                               style="width:100%; table-layout:fixed; border-collapse:collapse; margin:0;">
-                            <thead>
-                                <tr>
-                                    <th style="border-top:1px solid #000; padding:0; height:0; font-size:0; line-height:0;"/>
-                                </tr>
-                            </thead>
-                            <tfoot>
-                                <tr>
-                                    <td style="border-bottom:1px solid #000; padding:0; height:0; font-size:0; line-height:0;"/>
-                                </tr>
-                            </tfoot>
-                            <tbody>
-                                <tr>
-                                    <td t-out="line._get_description_plain_html()"
-                                        style="border-left:1px solid #000; border-right:1px solid #000;
-                                               font-weight:normal; white-space:normal;
-                                               padding:4px 4px 6px 43px; vertical-align:top;"/>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </t>
-
-            </t>
+                    </t>
+                </tbody>
+            </table>
         </xpath>
 
-        <!-- 3. Terms beside the totals -->
+        <!-- 3. Terms on the left, totals at the right end.
+             Floats instead of Bootstrap row/col, which stacked in the PDF. -->
         <xpath expr="//div[@id='total']" position="attributes">
-            <attribute name="class">row mt-4</attribute>
+            <attribute name="class">clearfix mt-4</attribute>
         </xpath>
 
         <xpath expr="//table[hasclass('o_total_table')]/.." position="attributes">
-            <!-- With no terms, push totals to the right half explicitly -->
-            <attribute name="t-attf-class">#{'col-6' if report_type != 'html' else 'col-sm-7 col-md-6'} #{'' if not is_html_empty(doc.note) else 'offset-6'}</attribute>
+            <attribute name="style">float:right; width:40%;</attribute>
         </xpath>
 
-        <xpath expr="//table[hasclass('o_total_table')]/.." position="before">
-            <div t-if="not is_html_empty(doc.note)"
-                 t-attf-class="#{'col-6' if report_type != 'html' else 'col-sm-5 col-md-6'}" name="terms_column">
+        <xpath expr="//table[hasclass('o_total_table')]" position="attributes">
+            <attribute name="class">o_total_table table table-borderless w-100</attribute>
+        </xpath>
+
+        <xpath expr="//table[hasclass('o_total_table')]/.." position="after">
+            <div t-if="not is_html_empty(doc.note)" name="terms_column" style="float:left; width:55%;">
                 <strong>Terms &amp; Conditions</strong>
-                <span t-field="doc.note"
-                      t-attf-style="#{'text-align:justify;text-justify:inter-word;' if doc.company_id.terms_type != 'html' else ''}"/>
+                <div t-field="doc.note"
+                     t-attf-style="#{'text-align:justify;text-justify:inter-word;' if doc.company_id.terms_type != 'html' else ''}"/>
             </div>
         </xpath>
 
