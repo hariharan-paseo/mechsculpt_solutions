@@ -7,7 +7,8 @@
         <field name="inherit_id" ref="sale.view_order_form" />
         <field name="arch" type="xml">
             <xpath expr="//group[@name='order_details']" position="inside">
-                <field name="job_number_id"/>
+                <field name="job_number_id"
+                       context="{'job_number_only': True}"/>
             </xpath>
         </field>
     </record>

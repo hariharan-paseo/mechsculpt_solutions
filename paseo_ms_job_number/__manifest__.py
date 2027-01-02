@@ -4,9 +4,14 @@
     'author': 'Paseo',
     'summary': 'Track all income and expenses under a single entity: the Job Number',
     'category': 'Account',
-    'version': '20.0.2.8.1',
+    'version': '20.0.2.8.2',
     'website': 'https://paseo.org.in/',
     'description': """Customisation
+
+2.8.2
+-----
+* Sales order: the Job number field shows the job number only, without the
+  customer name.
 
 2.8.1
 -----
