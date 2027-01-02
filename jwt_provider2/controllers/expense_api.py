@@ -292,6 +292,28 @@ def _expense_values(kw, employee, expense=None):
     elif changed_company:
         vals['total_amount_currency'] = expense.total_amount_currency
 
+    # ---- paid by (default: the employee) and, when the company pays, the payment method
+    mode = expense.payment_mode if not creating else 'own_account'
+    if 'payment_mode' in kw and kw.get('payment_mode') not in (None, ''):
+        mode = str(kw.get('payment_mode')).strip()
+        if mode not in dict(PAYMENT_MODES):
+            return fail(400, 'payment_mode must be own_account or company_account')
+        vals['payment_mode'] = mode
+    elif creating:
+        vals['payment_mode'] = mode
+    if mode == 'company_account':
+        method_ref = kw.get('payment_method_line_id')
+        methods = _payment_methods(company)
+        if method_ref not in (None, ''):
+            method = methods.filtered(lambda line: line.id == _to_id(method_ref))
+            if not method:
+                return fail(404, 'Payment method not found')
+            vals['payment_method_line_id'] = method.id
+        elif not methods:
+            return fail(400, 'No payment method is set up for company-paid expenses. Please contact Accounts')
+        elif creating or changed_company or expense.payment_mode != mode:
+            vals['payment_method_line_id'] = methods[0].id
+
     # ---- date (default today)
     if sent('date'):
         if kw.get('date'):
@@ -632,6 +654,29 @@ class MechExpenseAPI(http.Controller):
             'count': len(products),
         })
 
+    # ================= PAID BY / PAYMENT METHODS =================
+    @http.route('/api/mech/expense/payment-methods', type='http', auth='public', methods=['GET'],
+                csrf=False, cors='*', save_session=False)
+    @_json_api
+    def get_payment_methods(self, **kw):
+        employee, error = _get_employee(kw)
+        if error:
+            return error
+        company = employee.company_id
+        if kw.get('company_id') not in (None, ''):
+            company = _claim_company(kw.get('company_id'))
+            if not company:
+                return _response(False, 404, {'message': 'Company not found'})
+        methods = [_payment_method_data(line) for line in _payment_methods(company)]
+        return _response(True, 200, {
+            'paid_by': [{
+                'value': value,
+                'label': label,
+                'payment_methods': methods if value == 'company_account' else [],
+            } for value, label in PAYMENT_MODES if value == 'own_account' or methods],
+            'default': 'own_account',
+        })
+
     # ================= CREATE =================
     @http.route(
         '/api/mech/expense/create',
@@ -659,7 +704,7 @@ class MechExpenseAPI(http.Controller):
             error = _duplicate_invoice(vals)
             if error:
                 return error
-        vals.update(employee_id=employee.id, mobile_submitted_by_id=employee.id, payment_mode='own_account')
+        vals.update(employee_id=employee.id, mobile_submitted_by_id=employee.id)
 
         Expense = request.env['hr.expense'].sudo().with_company(company)
         try:

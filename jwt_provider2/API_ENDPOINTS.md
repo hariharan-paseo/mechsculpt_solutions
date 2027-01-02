@@ -1182,11 +1182,13 @@ A scheduled action ("Mobile App: check-in / check-out reminders") runs every min
 - **5 minutes before the shift starts** – `type: "checkin_reminder"`, title "Check-in reminder", body "Your shift starts at 9:00 AM. Don't forget to check in."
 - **5 minutes before the shift ends** – `type: "checkout_reminder"`, title "Check-out reminder", body "Your shift ends at 6:00 PM. Don't forget to check out."
 
+Since 20.0.1.30.0 the same notification is sent again **at the shift start time** (still not checked in) and **at the shift end time** (still checked in), up to 15 minutes late.
+
 Push data: `{ "type": "checkin_reminder", "time": "9:00 AM", "date": "2026-12-19", "deep_link": "app://attendance", "notification_id": "81" }`. Each reminder is also listed in `GET /api/mech/notifications`.
 
 Rules:
 - The time comes from the employee's working schedule of the day (first period start, last period end), in the employee's time zone. Texts follow the app language (English, Tamil, Hindi).
-- Once per employee, day and kind.
+- Before and at the time: each once per employee and day.
 - No check-in reminder if the employee already checked in today; no check-out reminder unless the employee is checked in.
 - Nothing on a week off, public holiday or day with leave, or for a flexible schedule.
 - Nothing for employees who switched notifications off in the app or have no registered phone.

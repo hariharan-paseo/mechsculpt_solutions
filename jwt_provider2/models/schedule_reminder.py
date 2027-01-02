@@ -7,13 +7,16 @@ reminders") runs every minute. For every employee who has a registered phone (an
 notifications off in the app) it looks at today's working schedule:
 
     LEAD minutes before the shift starts    push "Check-in reminder"
+    at the shift start time                 the same again, if still not checked in   (20.0.1.30.0)
     LEAD minutes before the shift ends      push "Check-out reminder"
+    at the shift end time                   the same again, if still checked in       (20.0.1.30.0)
 
 LEAD is the system parameter  mech.reminder_lead_minutes  (default 5).
 The whole feature can be stopped with  mech.reminders_enabled = False  (or by archiving the action).
 
-A reminder is sent once per employee, day and kind (mech.mobile.notification.dedupe_key), also when
-the scheduled action runs a little late. It is NOT sent when
+Each of the four is sent once per employee and day (mech.mobile.notification.dedupe_key), also when
+the scheduled action runs a little late: the "before" ones until the time itself, the "at the time"
+ones up to LATE_MINUTES after it. A reminder is NOT sent when
     * the schedule is flexible / has no fixed times, or today is a week off, public holiday or leave
     * check-in: the employee already checked in today
     * check-out: the employee is not checked in (never checked in, or already checked out)
@@ -31,6 +34,7 @@ _logger = logging.getLogger(__name__)
 ENABLED_PARAM = 'mech.reminders_enabled'
 LEAD_PARAM = 'mech.reminder_lead_minutes'
 DEFAULT_LEAD_MINUTES = 5
+LATE_MINUTES = 15      # the reminder at shift start / end is dropped when the action is later than this
 
 
 def reminder_due(local_now, tz, day, hour, lead_minutes):
@@ -42,6 +46,18 @@ def reminder_due(local_now, tz, day, hour, lead_minutes):
     """
     event = tz.localize(datetime.combine(day, time.min) + timedelta(hours=hour))
     return event - timedelta(minutes=lead_minutes) <= local_now < event, event
+
+
+def reminder_slot(local_now, tz, day, hour, lead_minutes):
+    """Which reminder of the float ``hour`` of ``day`` is due: 'before', 'at' (the time is reached) or None.
+    Returns (slot, local datetime of the event).
+    """
+    before, event = reminder_due(local_now, tz, day, hour, lead_minutes)
+    if before:
+        return 'before', event
+    if event <= local_now < event + timedelta(minutes=LATE_MINUTES):
+        return 'at', event
+    return None, event
 
 
 def clock_text(local_dt):
@@ -100,15 +116,20 @@ class MechScheduleReminder(models.AbstractModel):
         employee = employee.sudo()
         tz = pytz.timezone(employee._get_tz() or 'UTC')
         local_now = pytz.utc.localize(now).astimezone(tz)
-        day = local_now.date()
+        today = local_now.date()
+        # yesterday too: a shift ending at midnight gets its "at the time" reminder on the next date
+        return sum(self._remind_day(employee, day, local_now, tz, lead, cache)
+                   for day in (today - timedelta(days=1), today))
 
+    @api.model
+    def _remind_day(self, employee, day, local_now, tz, lead, cache):
         bounds = self._shift_bounds(employee, day, cache)
         if not bounds:
             return 0
         start_hour, end_hour = bounds
-        checkin_due, start_at = reminder_due(local_now, tz, day, start_hour, lead)
-        checkout_due, end_at = reminder_due(local_now, tz, day, end_hour, lead)
-        if not (checkin_due or checkout_due):
+        checkin_slot, start_at = reminder_slot(local_now, tz, day, start_hour, lead)
+        checkout_slot, end_at = reminder_slot(local_now, tz, day, end_hour, lead)
+        if not (checkin_slot or checkout_slot):
             return 0
 
         # only now the heavier checks (public holiday, leave, today's attendance)
@@ -118,17 +139,19 @@ class MechScheduleReminder(models.AbstractModel):
             return 0
 
         Notification = self.env['mech.mobile.notification'].sudo()
+
+        def notify(kind, slot, event_at):
+            key = kind if slot == 'before' else kind + '_at'
+            return bool(Notification._notify(
+                employee, '%s_reminder' % kind,
+                {'time': clock_text(event_at), 'date': day.isoformat()},
+                deep_link='app://attendance',
+                dedupe_key='%s:%s' % (key, day.isoformat())))
+
         created = 0
-        if checkin_due and not data['hasAttendance']:
-            created += bool(Notification._notify(
-                employee, 'checkin_reminder',
-                {'time': clock_text(start_at), 'date': day.isoformat()},
-                deep_link='app://attendance',
-                dedupe_key='checkin:%s' % day.isoformat()))
-        if checkout_due and data['isCheckedIn']:
-            created += bool(Notification._notify(
-                employee, 'checkout_reminder',
-                {'time': clock_text(end_at), 'date': day.isoformat()},
-                deep_link='app://attendance',
-                dedupe_key='checkout:%s' % day.isoformat()))
+        if checkin_slot and not data['hasAttendance']:
+            created += notify('checkin', checkin_slot, start_at)
+        # "missingCheckOut": still open, looked at after the day is over (shift ending at midnight)
+        if checkout_slot and (data['isCheckedIn'] or data['missingCheckOut']):
+            created += notify('checkout', checkout_slot, end_at)
         return created

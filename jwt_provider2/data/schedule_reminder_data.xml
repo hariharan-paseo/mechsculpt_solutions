@@ -12,7 +12,8 @@
         </record>
     </data>
 
-    <!-- Push reminder 5 minutes before the shift starts (check-in) and ends (check-out) -->
+    <!-- Push reminder 5 minutes before the shift starts (check-in) and ends (check-out),
+         and again at the start / end time when still not done -->
     <record id="ir_cron_schedule_reminders" model="ir.cron">
         <field name="name">Mobile App: check-in / check-out reminders</field>
         <field name="model_id" ref="model_mech_schedule_reminder"/>
