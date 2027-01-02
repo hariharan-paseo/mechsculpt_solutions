@@ -62,10 +62,10 @@ class stockmove(models.Model):
     
     product_description = fields.Html(string="Description")
 
-    @api.onchange('product_id', 'product_template_id')
+    @api.onchange('product_id')
     def onchange_product_description(self):
         for rec in self:
-            product = rec.product_id or rec.product_template_id
+            product = rec.product_id
             rec.product_description = (product.description_sale or '') if product else False
 
 
